@@ -8,6 +8,8 @@ import {
 import { AuthContext } from '@/auth/context/auth-context';
 import {
   AuthModel,
+  LoginResponse,
+  LoginResult,
   SessionItem,
   UserModel,
   UserProfile,
@@ -124,11 +126,47 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [verify, scheduleRefresh]);
 
+  const handleAuthSuccess = async (res: LoginResponse) => {
+    // Clear queryClient cache & set header immediately to prevent session bleed
+    queryClient.clear();
+    apiClient.defaults.headers.common.Authorization = `Bearer ${res.accessToken}`;
+
+    scheduleRefresh(res.expiresIn);
+
+    const userModel: UserModel = {
+      id: res.user.id,
+      username: res.user.username,
+      fullName: res.user.fullName,
+      fullname: res.user.fullName,
+      email: res.user.email,
+      roles: res.roles || [],
+      permissions: res.permissions || [],
+      is_admin: res.roles?.includes('admin'),
+    };
+
+    setUser(userModel);
+    setRoles(res.roles || []);
+    setPermissions(res.permissions || []);
+    setIsAuthenticated(true);
+
+    // Fetch profile in background
+    try {
+      const userProfile = await authService.getProfile();
+      setProfile(userProfile);
+      if (userProfile.email) {
+        userModel.email = userProfile.email;
+        setUser({ ...userModel });
+      }
+    } catch {
+      // Optional
+    }
+  };
+
   const login = async (
     username: string,
     password: string,
     audience?: 'web' | 'extension',
-  ) => {
+  ): Promise<LoginResult> => {
     try {
       setLoading(true);
       const res = await authService.login({
@@ -137,39 +175,27 @@ export function AuthProvider({ children }: PropsWithChildren) {
         audience: audience || 'web',
       });
 
-      // Clear queryClient cache & set header immediately to prevent session bleed
-      queryClient.clear();
-      apiClient.defaults.headers.common.Authorization = `Bearer ${res.accessToken}`;
-
-      scheduleRefresh(res.expiresIn);
-
-      const userModel: UserModel = {
-        id: res.user.id,
-        username: res.user.username,
-        fullName: res.user.fullName,
-        fullname: res.user.fullName,
-        email: res.user.email,
-        roles: res.roles || [],
-        permissions: res.permissions || [],
-        is_admin: res.roles?.includes('admin'),
-      };
-
-      setUser(userModel);
-      setRoles(res.roles || []);
-      setPermissions(res.permissions || []);
-      setIsAuthenticated(true);
-
-      // Fetch profile in background
-      try {
-        const userProfile = await authService.getProfile();
-        setProfile(userProfile);
-        if (userProfile.email) {
-          userModel.email = userProfile.email;
-          setUser({ ...userModel });
-        }
-      } catch {
-        // Optional
+      // If 2FA challenge is required, return directly without initializing session
+      if ('twoFactorRequired' in res && res.twoFactorRequired) {
+        return res;
       }
+
+      await handleAuthSuccess(res as LoginResponse);
+      return res;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const login2fa = async (
+    challengeToken: string,
+    code: string,
+  ): Promise<LoginResponse> => {
+    try {
+      setLoading(true);
+      const res = await authService.login2fa(challengeToken, code);
+      await handleAuthSuccess(res);
+      return res;
     } finally {
       setLoading(false);
     }
@@ -267,6 +293,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         permissions,
         isAdmin,
         login,
+        login2fa,
         logout,
         logoutAll,
         changePassword,

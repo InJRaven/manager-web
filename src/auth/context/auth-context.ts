@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import {
   AuthModel,
+  LoginResponse,
+  LoginResult,
   SessionItem,
   UserModel,
   UserProfile,
@@ -20,7 +22,11 @@ export interface AuthContextType {
     username: string,
     password: string,
     audience?: 'web' | 'extension',
-  ) => Promise<void>;
+  ) => Promise<LoginResult>;
+  login2fa: (
+    challengeToken: string,
+    code: string,
+  ) => Promise<LoginResponse>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<number>;
   changePassword: (
@@ -64,7 +70,8 @@ export const AuthContext = createContext<AuthContextType>({
   roles: [],
   permissions: [],
   isAdmin: false,
-  login: async () => {},
+  login: async () => ({} as LoginResult),
+  login2fa: async () => ({} as LoginResponse),
   logout: async () => {},
   logoutAll: async () => 0,
   changePassword: async () => {},

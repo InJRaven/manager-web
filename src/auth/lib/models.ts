@@ -23,6 +23,37 @@ export interface LoginResponse {
   permissions: string[];
 }
 
+export interface TwoFactorChallengeResponse {
+  twoFactorRequired: true;
+  challengeToken: string;
+  expiresInSeconds: number;
+}
+
+export type LoginResult = LoginResponse | TwoFactorChallengeResponse;
+
+export interface TwoFactorStatusResponse {
+  enabled: boolean;
+  enabledAt: string | null;
+  remainingRecoveryCodes: number;
+}
+
+export interface TwoFactorSetupResponse {
+  secret: string;
+  otpauthUri: string;
+  expiresInSeconds: number;
+}
+
+export interface TwoFactorEnableResponse {
+  code: string;
+  message: string;
+  recoveryCodes: string[];
+}
+
+export interface TwoFactorDisablePayload {
+  password: string;
+  code: string;
+}
+
 export interface RefreshResponse {
   accessToken: string;
   expiresIn: number; // in seconds

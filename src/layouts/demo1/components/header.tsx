@@ -41,33 +41,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
+import { getPageInfo } from '@/config/page-titles';
 import { SidebarMenu } from './sidebar-menu';
-
-// Helper to resolve route category and title for breadcrumb
-function getPageInfo(pathname: string): { title: string; category: string } {
-  if (pathname === '/' || pathname === '/dashboard') {
-    return { title: 'Dashboard', category: 'Dashboards' };
-  }
-  if (pathname.startsWith('/coursera/subjects')) {
-    return { title: 'Subjects', category: 'Coursera' };
-  }
-  if (pathname.startsWith('/settings/menus')) {
-    return { title: 'Menu Management', category: 'Settings' };
-  }
-  if (pathname.startsWith('/account')) {
-    return { title: 'Account Settings', category: 'Account' };
-  }
-  const parts = pathname.split('/').filter(Boolean);
-  if (parts.length === 0) return { title: 'Dashboard', category: 'Pages' };
-  const title = parts[parts.length - 1]
-    .replace(/-/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-  const category =
-    parts.length > 1
-      ? parts[0].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-      : 'Pages';
-  return { title, category };
-}
 
 export function Header() {
   const { user } = useAuth();

@@ -1,20 +1,22 @@
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { ShieldCheck } from 'lucide-react';
 import { formatRoleName } from '@/pages/users/types';
 
 interface RolesCardProps {
   roles?: Array<{ id?: number; name?: string; description?: string } | string>;
+  className?: string;
 }
 
-export function RolesCard({ roles = [] }: RolesCardProps) {
+export function RolesCard({ roles = [], className }: RolesCardProps) {
   const roleNames: string[] = roles.map((r) => {
     if (typeof r === 'string') return r;
     return r.name || '';
   }).filter(Boolean);
 
   return (
-    <Card className="border border-border shadow-xs">
+    <Card className={cn('border border-border shadow-xs flex flex-col', className)}>
       <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-border/60">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <ShieldCheck className="size-4 text-primary" />

@@ -61,7 +61,7 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Dashboards',
     icon: LayoutGrid,
     children: [
-      { title: 'Light Sidebar', path: '/' },
+      { title: 'Bảng điều khiển', path: '/' },
       { title: 'Dark Sidebar', path: '/dark-sidebar' },
     ],
   },
@@ -80,6 +80,11 @@ export const MENU_SIDEBAR: MenuConfig = [
         title: 'Môn học',
         path: '/coursera/subjects',
       },
+      {
+        key: 'coursera_customers',
+        title: 'Khách hàng',
+        path: '/coursera/customers',
+      },
     ],
   },
   {
@@ -90,7 +95,7 @@ export const MENU_SIDEBAR: MenuConfig = [
       {
         key: 'hr_employees',
         title: 'Nhân viên',
-        path: '/users/list',
+        path: '/users',
       },
       {
         key: 'hr_positions',
@@ -243,6 +248,7 @@ export const MENU_SIDEBAR: MenuConfig = [
       {
         title: 'Account',
         children: [
+          { title: 'Hồ sơ cá nhân', path: '/account/profile' },
           { title: 'Get Started', path: '/account/home/get-started' },
           { title: 'User Profile', path: '/account/home/user-profile' },
           { title: 'Company Profile', path: '/account/home/company-profile' },

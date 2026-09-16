@@ -1,7 +1,6 @@
 import { ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { MENU_SIDEBAR } from '@/config/menu.config';
-import { useMenu } from '@/hooks/use-menu';
+import { getPageInfo } from '@/config/page-titles';
 
 const Toolbar = ({ children }: { children: ReactNode }) => {
   return (
@@ -17,12 +16,11 @@ const ToolbarActions = ({ children }: { children: ReactNode }) => {
 
 const ToolbarPageTitle = ({ text }: { text?: string }) => {
   const { pathname } = useLocation();
-  const { getCurrentItem } = useMenu(pathname);
-  const item = getCurrentItem(MENU_SIDEBAR);
+  const pageInfo = getPageInfo(pathname);
 
   return (
     <h1 className="text-xl font-medium leading-none text-mono">
-      {text ?? item?.title}
+      {text ?? pageInfo.title}
     </h1>
   );
 };

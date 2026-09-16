@@ -1,4 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { PositionOption } from '@/pages/users/types';
 import { Briefcase } from 'lucide-react';
 import { UserProfileResponse } from '../types';
@@ -8,15 +9,16 @@ import { UserStatusBadge } from './user-status-badge';
 interface WorkInfoCardProps {
   user: UserProfileResponse;
   position?: PositionOption | null;
+  className?: string;
 }
 
-export function WorkInfoCard({ user, position }: WorkInfoCardProps) {
+export function WorkInfoCard({ user, position, className }: WorkInfoCardProps) {
   const formattedSalary = position?.defaultSalary
     ? formatVndString(position.defaultSalary)
     : null;
 
   return (
-    <Card className="border border-border shadow-xs">
+    <Card className={cn('border border-border shadow-xs flex flex-col', className)}>
       <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-border/60">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <Briefcase className="size-4 text-primary" />

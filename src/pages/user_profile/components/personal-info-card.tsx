@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 import { Eye, EyeOff, PlusCircle, User } from 'lucide-react';
 import { UserProfileResponse } from '../types';
 import { formatDateOnly, maskSensitiveNumber } from '../utils';
@@ -9,12 +10,14 @@ interface PersonalInfoCardProps {
   user: UserProfileResponse;
   onAddInfoClick?: () => void;
   canEdit?: boolean;
+  className?: string;
 }
 
 export function PersonalInfoCard({
   user,
   onAddInfoClick,
   canEdit = true,
+  className,
 }: PersonalInfoCardProps) {
   // CRITICAL RULE 4.1: Check if 'profile' key exists in user object
   if (!('profile' in user) || user.profile === undefined) {
@@ -38,7 +41,7 @@ export function PersonalInfoCard({
   const [showBankAccount, setShowBankAccount] = useState(false);
 
   return (
-    <Card className="border border-border shadow-xs">
+    <Card className={cn('border border-border shadow-xs flex flex-col', className)}>
       <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-border/60">
         <CardTitle className="text-base font-semibold flex items-center gap-2">
           <User className="size-4 text-primary" />

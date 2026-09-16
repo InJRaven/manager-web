@@ -14,7 +14,7 @@ import { Container } from '@/components/common/container';
 import { CustomerAccountTable } from './components/customer-account-table';
 import { CustomerOrderTable } from './components/customer-order-table';
 
-export function CustomerOrdersPage() {
+export const CustomerOrdersPage = () => {
   const { can, isAdmin } = useAuth();
   const canView = can('customer_orders:view') || isAdmin;
 
@@ -145,4 +145,4 @@ export function CustomerOrdersPage() {
       </Tabs>
     </Container>
   );
-}
+};

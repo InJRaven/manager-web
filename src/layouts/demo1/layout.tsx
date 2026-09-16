@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
 import { Helmet } from 'react-helmet-async';
 import { Outlet, useLocation } from 'react-router';
-import { MENU_SIDEBAR } from '@/config/menu.config';
-import { useMenu } from '@/hooks/use-menu';
+import { formatPageTitle, getPageInfo } from '@/config/page-titles';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useSettings } from '@/providers/settings-provider';
 import { Footer } from './components/footer';
@@ -12,8 +11,8 @@ import { Sidebar } from './components/sidebar';
 export function Demo1Layout() {
   const isMobile = useIsMobile();
   const { pathname } = useLocation();
-  const { getCurrentItem } = useMenu(pathname);
-  const item = getCurrentItem(MENU_SIDEBAR);
+  const pageInfo = getPageInfo(pathname);
+  const fullTitle = formatPageTitle(pageInfo.title);
   const { settings, setOption } = useSettings();
 
   useEffect(() => {
@@ -57,7 +56,7 @@ export function Demo1Layout() {
   return (
     <>
       <Helmet>
-        <title>{item?.title}</title>
+        <title>{fullTitle}</title>
       </Helmet>
 
       {!isMobile && <Sidebar />}

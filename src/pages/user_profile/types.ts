@@ -78,3 +78,26 @@ export interface UpdateUserProfileDto {
     bankName?: string | null;
   };
 }
+
+export interface TwoFactorStatusResponse {
+  enabled: boolean;
+  enabledAt: string | null;
+  remainingRecoveryCodes: number;
+}
+
+export interface TwoFactorSetupResponse {
+  secret: string;
+  otpauthUri: string;
+  expiresInSeconds: number;
+}
+
+export interface TwoFactorEnableResponse {
+  code: string;
+  message: string;
+  recoveryCodes: string[];
+}
+
+export interface TwoFactorDisablePayload {
+  password: string;
+  code: string;
+}

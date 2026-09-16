@@ -7,6 +7,8 @@ import { useMinDelay } from '@/hooks/use-min-delay';
 import { PositionOption } from '@/pages/users/types';
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
+import { Helmet } from 'react-helmet-async';
+import { formatPageTitle } from '@/config/page-titles';
 import { AccountProfileHero } from './components/account-profile-hero';
 import { EmailVerificationDialog } from './components/email-verification-dialog';
 import { PersonalInfoCard } from './components/personal-info-card';
@@ -14,6 +16,7 @@ import { ProfileEditDialog } from './components/profile-edit-dialog';
 import { PublicProfileHero } from './components/public-profile-hero';
 import { RolesCard } from './components/roles-card';
 import { SecurityCard } from './components/security-card';
+import { SessionsCard } from './components/sessions-card';
 import { UserProfileSkeleton } from './components/user-profile-skeleton';
 import { WorkInfoCard } from './components/work-info-card';
 import { UserProfileResponse } from './types';
@@ -166,18 +169,30 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
     );
   }
 
+  const dynamicTitle = formatPageTitle(
+    isMyProfile
+      ? 'Hồ sơ cá nhân'
+      : user?.fullName
+        ? `Hồ sơ: ${user.fullName}`
+        : 'Hồ sơ nhân sự',
+  );
+
   return (
-    <div className="container py-6 space-y-6 max-w-7xl mx-auto">
-      {/* 1. HERO SECTION */}
-      {isMyProfile ? (
-        <AccountProfileHero
-          user={user}
-          position={resolvedPosition}
-          onEditClick={() => setEditDialogOpen(true)}
-          onVerifyEmailClick={() => setEmailVerifyDialogOpen(true)}
-          canEdit={canUpdate}
-        />
-      ) : (
+    <>
+      <Helmet>
+        <title>{dynamicTitle}</title>
+      </Helmet>
+      <div className="container py-6 space-y-6 max-w-7xl mx-auto">
+        {/* 1. HERO SECTION */}
+        {isMyProfile ? (
+          <AccountProfileHero
+            user={user}
+            position={resolvedPosition}
+            onEditClick={() => setEditDialogOpen(true)}
+            onVerifyEmailClick={() => setEmailVerifyDialogOpen(true)}
+            canEdit={canUpdate}
+          />
+        ) : (
         <PublicProfileHero
           user={user}
           position={resolvedPosition}
@@ -186,29 +201,32 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
         />
       )}
 
-      {/* 2. TWO-COLUMN GRID (< 1024px: single column, left first, right second) */}
+      {/* 2. TWO-COLUMN GRID: Perfectly balanced and equal heights at bottom */}
       {isMyProfile ? (
-        // Mode "My Profile": Left = Personal + Work + Roles, Right = Security
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {/* Left Column */}
-          <div className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          {/* Left Column: Personal Info, Work Info, Roles */}
+          <div className="flex flex-col gap-6 h-full">
             <PersonalInfoCard
               user={user}
               onAddInfoClick={() => setEditDialogOpen(true)}
               canEdit={canUpdate}
             />
             <WorkInfoCard user={user} position={resolvedPosition} />
-            <RolesCard roles={resolvedRoles} />
+            <RolesCard roles={resolvedRoles} className="flex-1" />
           </div>
 
-          {/* Right Column: Security Card (Visible in My Profile) */}
-          <div className="space-y-6">
-            <SecurityCard user={user} onProfileRefresh={() => refetch()} />
+          {/* Right Column: Security (Password + Email + 2FA), Sessions (Thiết bị đăng nhập) */}
+          <div className="flex flex-col gap-6 h-full">
+            <SecurityCard
+              user={user}
+              onProfileRefresh={() => refetch()}
+            />
+            <SessionsCard className="flex-1" />
           </div>
         </div>
       ) : (
         // Mode "Admin View": Left = Personal Info (if permitted), Right = Work + Roles
-        // STRICT REQUIREMENT: Security Card is COMPLETELY HIDDEN
+        // STRICT REQUIREMENT: Security, 2FA, Sessions are COMPLETELY HIDDEN
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
           <div className="space-y-6">
             <PersonalInfoCard
@@ -245,5 +263,6 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
         />
       )}
     </div>
+    </>
   );
 }

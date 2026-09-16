@@ -12,6 +12,7 @@ import { SettingsProvider } from './providers/settings-provider';
 import { ThemeProvider } from './providers/theme-provider';
 import { TooltipsProvider } from './providers/tooltips-provider';
 
+import { PageTitleManager } from './providers/page-title-manager';
 import { queryClient } from './providers/query-client';
 
 const { BASE_URL } = import.meta.env;
@@ -29,6 +30,7 @@ export function App() {
                     <LoadingBarContainer>
                       <BrowserRouter basename={BASE_URL}>
                         <Toaster />
+                        <PageTitleManager />
                         <ModulesProvider>
                           <AppRouting />
                         </ModulesProvider>

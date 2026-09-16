@@ -5,6 +5,10 @@ import {
   EmailVerificationConfirmResponse,
   EmailVerificationRequestResponse,
   SessionItem,
+  TwoFactorDisablePayload,
+  TwoFactorEnableResponse,
+  TwoFactorSetupResponse,
+  TwoFactorStatusResponse,
   UpdateMyProfileDto,
   UpdateUserProfileDto,
   UserProfileResponse,
@@ -81,6 +85,13 @@ export const profileService = {
   },
 
   /**
+   * Alias for logoutAll
+   */
+  async logoutAllSessions(): Promise<{ revoked: number }> {
+    return await this.logoutAll();
+  },
+
+  /**
    * POST /auth/change-password
    * Changes password (204 No Content, all other sessions revoked)
    */
@@ -109,5 +120,42 @@ export const profileService = {
       '/auth/verify-email',
       { code },
     );
+  },
+
+  /**
+   * GET /auth/2fa
+   * Get 2FA status for the current user
+   */
+  async get2faStatus(): Promise<TwoFactorStatusResponse> {
+    return await api.get<TwoFactorStatusResponse>('/auth/2fa');
+  },
+
+  /**
+   * POST /auth/2fa/setup
+   * Generate 2FA secret and OTP auth URI
+   */
+  async setup2fa(): Promise<TwoFactorSetupResponse> {
+    return await api.post<TwoFactorSetupResponse>('/auth/2fa/setup');
+  },
+
+  /**
+   * POST /auth/2fa/enable
+   * Verify code and enable 2FA, receiving recovery codes
+   */
+  async enable2fa(code: string): Promise<TwoFactorEnableResponse> {
+    return await api.post<TwoFactorEnableResponse>('/auth/2fa/enable', {
+      code: code.trim(),
+    });
+  },
+
+  /**
+   * POST /auth/2fa/disable
+   * Disable 2FA using password and verification code
+   */
+  async disable2fa(payload: TwoFactorDisablePayload): Promise<void> {
+    await apiClient.post('/auth/2fa/disable', {
+      password: payload.password,
+      code: payload.code.trim(),
+    });
   },
 };

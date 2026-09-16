@@ -3,9 +3,15 @@ import {
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
+  LoginResult,
   RefreshResponse,
   SessionItem,
   SessionMeResponse,
+  TwoFactorChallengeResponse,
+  TwoFactorDisablePayload,
+  TwoFactorEnableResponse,
+  TwoFactorSetupResponse,
+  TwoFactorStatusResponse,
   UserProfile,
 } from '@/auth/lib/models';
 import { api, apiClient } from '@/lib/axios.config';
@@ -15,22 +21,84 @@ export const authService = {
   /**
    * POST /auth/login
    * Body: { username, password, audience? }
+   * Returns LoginResponse or TwoFactorChallengeResponse (when twoFactorRequired: true)
    */
-  async login(credentials: LoginRequest): Promise<LoginResponse> {
+  async login(credentials: LoginRequest): Promise<LoginResult> {
     const payload: LoginRequest = {
       username: credentials.username,
       password: credentials.password,
       audience: credentials.audience || 'web',
     };
 
-    const response = await api.post<LoginResponse>('/auth/login', payload);
-    const { accessToken, expiresIn } = response;
+    const response = await api.post<LoginResult>('/auth/login', payload);
+
+    // If 2FA challenge is required, DO NOT set access token or authorization header
+    if ('twoFactorRequired' in response && response.twoFactorRequired) {
+      return response;
+    }
+
+    const { accessToken } = response as LoginResponse;
 
     // Save access token to RAM and set default header
     tokenStore.setAccessToken(accessToken);
     apiClient.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
 
     return response;
+  },
+
+  /**
+   * POST /auth/login/2fa
+   * Body: { challengeToken, code }
+   * Second step of 2FA login (returns same shape as login)
+   */
+  async login2fa(challengeToken: string, code: string): Promise<LoginResponse> {
+    const response = await api.post<LoginResponse>('/auth/login/2fa', {
+      challengeToken,
+      code: code.trim(),
+    });
+
+    const { accessToken } = response;
+    tokenStore.setAccessToken(accessToken);
+    apiClient.defaults.headers.common.Authorization = `Bearer ${accessToken}`;
+
+    return response;
+  },
+
+  /**
+   * GET /auth/2fa
+   * Returns current 2FA status
+   */
+  async get2faStatus(): Promise<TwoFactorStatusResponse> {
+    return await api.get<TwoFactorStatusResponse>('/auth/2fa');
+  },
+
+  /**
+   * POST /auth/2fa/setup
+   * Step 1: Start 2FA setup and get QR / secret
+   */
+  async setup2fa(): Promise<TwoFactorSetupResponse> {
+    return await api.post<TwoFactorSetupResponse>('/auth/2fa/setup');
+  },
+
+  /**
+   * POST /auth/2fa/enable
+   * Step 2: Confirm 2FA setup with 6-digit code and get recovery codes
+   */
+  async enable2fa(code: string): Promise<TwoFactorEnableResponse> {
+    return await api.post<TwoFactorEnableResponse>('/auth/2fa/enable', {
+      code: code.trim(),
+    });
+  },
+
+  /**
+   * POST /auth/2fa/disable
+   * Disable 2FA with current password and code (TOTP or recovery code)
+   */
+  async disable2fa(payload: TwoFactorDisablePayload): Promise<void> {
+    await apiClient.post('/auth/2fa/disable', {
+      password: payload.password,
+      code: payload.code.trim(),
+    });
   },
 
   /**
