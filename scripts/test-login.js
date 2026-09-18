@@ -1,8 +1,8 @@
 import http from 'http';
 
 const data = JSON.stringify({
-  username: 'InJ',
-  password: 'Revenger2004',
+  username: process.env.TEST_USERNAME || '',
+  password: process.env.TEST_PASSWORD || '',
   audience: 'web',
 });
 

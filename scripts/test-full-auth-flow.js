@@ -22,8 +22,8 @@ function request(options, postData) {
 async function testFullFlow() {
   console.log('=== TEST 1: POST /auth/login ===');
   const loginData = JSON.stringify({
-    username: 'InJ',
-    password: 'Revenger2004',
+    username: process.env.TEST_USERNAME || '',
+    password: process.env.TEST_PASSWORD || '',
     audience: 'web',
   });
 

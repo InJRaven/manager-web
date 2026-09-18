@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "create-demo-user": "tsx scripts/create-demo-user.js",
     "debug-auth": "tsx scripts/debug-auth.js",
-    "bundle-keenicons": "node scripts/bundle-keenicons.js"
+    "bundle-keenicons": "node scripts/bundle-keenicons.js",
+    "docker:clean": "docker image prune -f && docker builder prune -f --filter until=168h",
+    "docker:deploy": "docker compose -f docker/docker-compose.yml up -d --build --force-recreate"
   },
   "dependencies": {
     "@auth0/auth0-spa-js": "^2.3.0",
