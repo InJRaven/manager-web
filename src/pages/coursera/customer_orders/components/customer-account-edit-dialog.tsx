@@ -49,7 +49,7 @@ export function CustomerAccountEditDialog({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<UpdateCustomerAccountFormValues>({
-    resolver: zodResolver(updateCustomerAccountSchema),
+    resolver: zodResolver(updateCustomerAccountSchema) as any,
     defaultValues: {
       customerName: '',
       courseraAccount: '',
@@ -103,7 +103,7 @@ export function CustomerAccountEditDialog({
       }
 
       if (Object.keys(patchDto).length === 0) {
-        toast.info('Không có thay đổi nào để lưu.');
+        toast.info('No changes to save.');
         onOpenChange(false);
         return;
       }
@@ -111,8 +111,8 @@ export function CustomerAccountEditDialog({
       await api.patch(`/coursera/customer-accounts/${account.id}`, patchDto);
       toast.success(
         values.passwordAction === 'change'
-          ? `Đã cập nhật tài khoản và đổi mật khẩu cho ${orderCount} đơn hàng.`
-          : 'Đã cập nhật thông tin tài khoản thành công.',
+          ? `Updated account and changed password for ${orderCount} order(s).`
+          : 'Account details updated successfully.',
       );
       onSuccess();
       onOpenChange(false);
@@ -121,12 +121,12 @@ export function CustomerAccountEditDialog({
       const msg = err?.response?.data?.message;
 
       if (code === 'ACCOUNT_NOTHING_TO_UPDATE') {
-        toast.info('Không có trường nào để cập nhật.');
+        toast.info('No fields to update.');
         onOpenChange(false);
       } else if (code === 'DUPLICATE_RESOURCE') {
-        setErrorMsg('Email tài khoản này đã tồn tại trong hệ thống.');
+        setErrorMsg('This account email already exists in the system.');
       } else {
-        setErrorMsg(msg || 'Có lỗi xảy ra khi cập nhật tài khoản.');
+        setErrorMsg(msg || 'An error occurred while updating the account.');
       }
     }
   };
@@ -137,10 +137,10 @@ export function CustomerAccountEditDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <User className="size-5 text-primary" />
-            <span>Chỉnh sửa tài khoản #{account?.id}</span>
+            <span>Edit Account #{account?.id}</span>
           </DialogTitle>
           <DialogDescription>
-            Cập nhật tên khách hàng, email và mật khẩu tài khoản Coursera. Mọi thay đổi sẽ áp dụng đồng bộ cho tất cả các môn đang học của khách.
+            Update customer name, email, and Coursera password. Changes will sync across all courses for this customer.
           </DialogDescription>
         </DialogHeader>
 
@@ -157,12 +157,12 @@ export function CustomerAccountEditDialog({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="acc-name" className="text-xs font-semibold">
-                  Tên khách hàng <span className="text-destructive">*</span>
+                  Customer Name <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="acc-name"
                   {...register('customerName')}
-                  placeholder="e.g. Nguyễn Văn A"
+                  placeholder="e.g. John Doe"
                   className={`h-9 text-xs ${
                     errors.customerName ? 'border-destructive' : ''
                   }`}
@@ -177,12 +177,12 @@ export function CustomerAccountEditDialog({
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="acc-email" className="text-xs font-semibold">
-                  Tài khoản Coursera (Email) <span className="text-destructive">*</span>
+                  Coursera Account (Email) <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="acc-email"
                   {...register('courseraAccount')}
-                  placeholder="e.g. vana@gmail.com"
+                  placeholder="e.g. johndoe@gmail.com"
                   className={`font-mono h-9 text-xs ${
                     errors.courseraAccount ? 'border-destructive' : ''
                   }`}
@@ -201,7 +201,7 @@ export function CustomerAccountEditDialog({
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold flex items-center gap-1.5">
                   <Lock className="size-3.5 text-primary" />
-                  Mật khẩu tài khoản
+                  Account Password
                 </Label>
                 <div className="flex items-center gap-1.5 text-xs">
                   <button
@@ -213,7 +213,7 @@ export function CustomerAccountEditDialog({
                         : 'bg-muted hover:bg-muted/80 text-muted-foreground'
                     }`}
                   >
-                    Giữ nguyên
+                    Keep
                   </button>
                   <button
                     type="button"
@@ -224,7 +224,7 @@ export function CustomerAccountEditDialog({
                         : 'bg-muted hover:bg-muted/80 text-muted-foreground'
                     }`}
                   >
-                    Đổi mật khẩu
+                    Change Password
                   </button>
                   <button
                     type="button"
@@ -235,14 +235,14 @@ export function CustomerAccountEditDialog({
                         : 'bg-muted hover:bg-muted/80 text-muted-foreground'
                     }`}
                   >
-                    Xoá mật khẩu
+                    Delete Password
                   </button>
                 </div>
               </div>
 
               {watchedPasswordAction === 'keep' && (
                 <p className="text-[11px] text-muted-foreground italic">
-                  Mật khẩu đang lưu được giữ nguyên. Trạng thái kiểm tra không đổi.
+                  Saved password is kept unchanged. Check status remains unchanged.
                 </p>
               )}
 
@@ -253,11 +253,11 @@ export function CustomerAccountEditDialog({
                     <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                     <div>
                       <p className="font-semibold">
-                        Cảnh báo đổi mật khẩu chung
+                        Shared Password Change Warning
                       </p>
                       <p className="text-[11px] mt-0.5 leading-relaxed">
-                        Mật khẩu này đang dùng cho <strong>{orderCount} đơn hàng</strong>. Đổi sẽ áp dụng cho cả {orderCount} đơn của khách này.
-                        Hệ thống sẽ tự động chuyển trạng thái kiểm tra về <em>Chưa kiểm tra</em>.
+                        This password is currently used for <strong>{orderCount} order(s)</strong>. Changing it will apply to all {orderCount} order(s) of this customer.
+                        System will reset check status to <em>Unverified</em>.
                       </p>
                     </div>
                   </div>
@@ -266,7 +266,7 @@ export function CustomerAccountEditDialog({
                     <Input
                       type={showPassword ? 'text' : 'password'}
                       {...register('password')}
-                      placeholder="Nhập mật khẩu mới cho tài khoản..."
+                      placeholder="Enter new account password..."
                       className={`font-mono h-9 text-xs pr-9 ${
                         errors.password ? 'border-destructive' : ''
                       }`}
@@ -277,7 +277,7 @@ export function CustomerAccountEditDialog({
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                      title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? (
                         <EyeOff className="size-4" />
@@ -298,7 +298,7 @@ export function CustomerAccountEditDialog({
                 <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-start gap-2">
                   <AlertTriangle className="size-4 shrink-0 mt-0.5" />
                   <p className="text-[11px] leading-relaxed">
-                    Mật khẩu đã lưu sẽ bị xoá vĩnh viễn khỏi hệ thống cho cả <strong>{orderCount} đơn hàng</strong>.
+                    Saved password will be permanently deleted from the system for all <strong>{orderCount} order(s)</strong>.
                   </p>
                 </div>
               )}
@@ -307,12 +307,12 @@ export function CustomerAccountEditDialog({
             {/* Note */}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="acc-note" className="text-xs font-semibold">
-                Ghi chú tài khoản
+                Account Note
               </Label>
               <Textarea
                 id="acc-note"
                 {...register('note')}
-                placeholder="Ghi chú về khách hàng, tài khoản..."
+                placeholder="Notes about customer, account..."
                 className="text-xs min-h-[60px] resize-none"
                 disabled={isSubmitting}
               />
@@ -326,18 +326,18 @@ export function CustomerAccountEditDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Hủy
+              Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting} className="gap-1.5">
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Đang lưu...</span>
+                  <span>Saving...</span>
                 </>
               ) : (
                 <>
                   <Save className="size-4" />
-                  <span>Lưu thay đổi</span>
+                  <span>Save Changes</span>
                 </>
               )}
             </Button>

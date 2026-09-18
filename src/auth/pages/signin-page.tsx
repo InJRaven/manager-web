@@ -46,8 +46,8 @@ export function SignInPage() {
   const form = useForm<SigninSchemaType>({
     resolver: zodResolver(getSigninSchema()),
     defaultValues: {
-      username: 'InJ',
-      password: 'Revenger2004',
+      identifier: '',
+      password: '',
       rememberMe: true,
     },
   });
@@ -87,7 +87,7 @@ export function SignInPage() {
       setErrorMessage(null);
 
       // Sign in using InJ Auth Context
-      const result = await login(values.username.trim(), values.password, 'web');
+      const result = await login(values.identifier.trim(), values.password, 'web');
 
       // Check if 2FA is required before touching accessToken
       if (result && 'twoFactorRequired' in result && result.twoFactorRequired) {
@@ -109,7 +109,7 @@ export function SignInPage() {
       const data = err?.response?.data;
 
       if (status === 401) {
-        setErrorMessage('Tên đăng nhập hoặc mật khẩu không chính xác.');
+        setErrorMessage('Email hoặc mật khẩu không đúng');
       } else if (status === 403) {
         const msg = data?.message;
         if (msg === 'This account is disabled') {
@@ -295,13 +295,14 @@ export function SignInPage() {
 
         <FormField
           control={form.control}
-          name="username"
+          name="identifier"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Username</FormLabel>
+              <FormLabel>Email hoặc tên đăng nhập</FormLabel>
               <FormControl>
                 <Input
-                  placeholder="Enter username"
+                  placeholder="Nhập email hoặc tên đăng nhập"
+                  type="text"
                   autoComplete="username"
                   autoFocus
                   {...field}

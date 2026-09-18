@@ -53,6 +53,22 @@ apiClient.interceptors.request.use(
     } else {
       delete config.headers.Authorization;
     }
+
+    // Enforce backend pagination limit constraints across all endpoints: min 10, max 100, default 10
+    if (config.params && typeof config.params === 'object' && 'limit' in config.params) {
+      const lim = Number(config.params.limit);
+      if (!isNaN(lim)) {
+        config.params.limit = Math.min(Math.max(lim, 10), 100);
+      }
+    }
+
+    if (config.url && config.url.includes('limit=')) {
+      config.url = config.url.replace(/([?&]limit=)(\d+)/, (_, prefix, num) => {
+        const clamped = Math.min(Math.max(Number(num), 10), 100);
+        return `${prefix}${clamped}`;
+      });
+    }
+
     return config;
   },
   (error) => Promise.reject(error),

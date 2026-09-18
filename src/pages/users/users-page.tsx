@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
@@ -7,50 +8,50 @@ import {
   ToolbarDescription,
 } from '@/partials/common/toolbar';
 import { useAuth } from '@/auth/context/auth-context';
-import { ShieldAlert, Users, UserCheck } from 'lucide-react';
+import { Briefcase, ShieldAlert, Users } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { UserTable } from './components/user-table';
-import { CollaboratorTable } from './components/collaborator-table';
+import { PositionsPanel } from './components/positions-panel';
 
 export function UsersPage() {
   const { can, isAdmin, hasRole } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const canViewUsers = can('users:view') || hasRole('admin') || isAdmin;
-  const canViewCollaborators =
-    can('collaborators:view') || hasRole('admin') || isAdmin;
+  const canViewPositions = can('positions:view') || hasRole('admin') || isAdmin;
 
-  // Determine current active tab from URL query param
-  const rawTab = searchParams.get('tab');
-  const activeTab =
-    rawTab === 'collaborators' && canViewCollaborators
-      ? 'collaborators'
+  // Determine initial tab from URL param or first available permission
+  const paramTab = searchParams.get('tab');
+  const defaultTab =
+    paramTab === 'positions' && canViewPositions
+      ? 'positions'
       : canViewUsers
         ? 'users'
-        : canViewCollaborators
-          ? 'collaborators'
+        : canViewPositions
+          ? 'positions'
           : 'users';
 
-  const handleTabChange = (newTab: string) => {
-    const nextParams = new URLSearchParams(searchParams);
-    if (newTab === 'collaborators') {
-      nextParams.set('tab', 'collaborators');
-    } else {
-      nextParams.delete('tab');
-    }
-    // Spec requirement: replace URL, don't push so browser back exits the page
-    setSearchParams(nextParams, { replace: true });
+  const [currentTab, setCurrentTab] = useState<'users' | 'positions'>(defaultTab);
+
+  const handleTabChange = (val: string) => {
+    const tab = val as 'users' | 'positions';
+    setCurrentTab(tab);
+    setSearchParams((prev) => {
+      const p = new URLSearchParams(prev);
+      p.set('tab', tab);
+      return p;
+    });
   };
 
-  if (!canViewUsers && !canViewCollaborators) {
+  if (!canViewUsers && !canViewPositions) {
     return (
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
           <ToolbarHeading>
             <ToolbarPageTitle text="Nhân sự" />
             <ToolbarDescription>
-              Quản lý tài khoản nhân viên và danh sách cộng tác viên.
+              Quản lý tài khoản nhân viên, phân quyền và chức vụ hệ thống.
             </ToolbarDescription>
           </ToolbarHeading>
         </Toolbar>
@@ -65,8 +66,8 @@ export function UsersPage() {
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
               Bạn không có quyền (<code>users:view</code> hoặc{' '}
-              <code>collaborators:view</code>) để xem thông tin nhân sự. Vui
-              lòng liên hệ quản trị viên hệ thống để được cấp quyền.
+              <code>positions:view</code>) để xem thông tin nhân sự hoặc chức
+              vụ. Vui lòng liên hệ quản trị viên hệ thống để được cấp quyền.
             </p>
           </CardContent>
         </Card>
@@ -78,48 +79,55 @@ export function UsersPage() {
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Nhân sự" />
+          <ToolbarPageTitle text="Quản lý Nhân sự" />
           <ToolbarDescription>
-            Quản lý thông tin tài khoản nhân viên, hồ sơ cá nhân và đối tác cộng
-            tác viên.
+            Quản lý tài khoản nhân viên, hồ sơ cá nhân, phân quyền và danh mục chức vụ công tác.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
 
-      {/* If user has permission to view Collaborators AND Users, show 2 tabs. 
-          If user lacks collaborators:view, hide the tab bar completely (Spec 1.3). */}
-      {canViewCollaborators && canViewUsers ? (
+      {canViewUsers && canViewPositions ? (
         <Tabs
-          value={activeTab}
+          value={currentTab}
           onValueChange={handleTabChange}
-          className="w-full space-y-4"
+          className="w-full flex flex-col gap-4"
         >
           <TabsList variant="line" size="md" className="border-b border-border">
-            <TabsTrigger value="users" className="gap-2 cursor-pointer">
+            <TabsTrigger
+              value="users"
+              className="gap-2 text-xs font-semibold py-2.5"
+            >
               <Users className="size-4" />
-              Nhân viên
+              <span>Danh sách nhân sự</span>
             </TabsTrigger>
-            <TabsTrigger value="collaborators" className="gap-2 cursor-pointer">
-              <UserCheck className="size-4" />
-              Cộng tác viên
+            <TabsTrigger
+              value="positions"
+              className="gap-2 text-xs font-semibold py-2.5"
+            >
+              <Briefcase className="size-4" />
+              <span>Chức vụ / Vị trí</span>
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="users" className="mt-0 focus-visible:outline-none">
+          <TabsContent value="users" className="m-0 focus-visible:outline-none">
             <UserTable />
           </TabsContent>
 
           <TabsContent
-            value="collaborators"
-            className="mt-0 focus-visible:outline-none"
+            value="positions"
+            className="m-0 focus-visible:outline-none"
           >
-            <CollaboratorTable />
+            <PositionsPanel
+              onFilterUsersByPosition={() => {
+                handleTabChange('users');
+              }}
+            />
           </TabsContent>
         </Tabs>
-      ) : canViewCollaborators ? (
-        <CollaboratorTable />
-      ) : (
+      ) : canViewUsers ? (
         <UserTable />
+      ) : (
+        <PositionsPanel />
       )}
     </Container>
   );

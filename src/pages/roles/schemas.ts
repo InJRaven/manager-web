@@ -14,9 +14,8 @@ export const createRoleSchema = z.object({
     .string()
     .trim()
     .max(255, 'Description cannot exceed 255 characters')
-    .optional()
-    .default(''),
-  permissionIds: z.array(z.number()).default([]),
+    .optional(),
+  permissionIds: z.array(z.number()),
 });
 
 export type CreateRoleFormValues = z.infer<typeof createRoleSchema>;
@@ -35,8 +34,7 @@ export const updateRoleSchema = z.object({
     .string()
     .trim()
     .max(255, 'Description cannot exceed 255 characters')
-    .optional()
-    .default(''),
+    .optional(),
 });
 
 export type UpdateRoleFormValues = z.infer<typeof updateRoleSchema>;

@@ -43,9 +43,12 @@ function DataGridPagination(props: DataGridPaginationProps) {
   const to = Math.min((pageIndex + 1) * pageSize, recordCount);
   const pageCount = table.getPageCount();
 
-  // Ensure current pageSize is always present in selectable sizes
+  // Ensure current pageSize is always present in selectable sizes (constrained between 10 and 100)
+  const clampedPageSize = Math.min(Math.max(pageSize, 10), 100);
+  const rawSizes = mergedProps?.sizes || [10, 20, 50, 100];
+  const validSizes = rawSizes.filter((s) => s >= 10 && s <= 100);
   const availableSizes = Array.from(
-    new Set([...(mergedProps?.sizes || [10, 20, 50, 100]), pageSize]),
+    new Set([...(validSizes.length > 0 ? validSizes : [10, 20, 50, 100]), clampedPageSize]),
   ).sort((a, b) => a - b);
 
   // Replace placeholders in paginationInfo

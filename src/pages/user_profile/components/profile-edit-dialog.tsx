@@ -53,7 +53,7 @@ export function ProfileEditDialog({
     : '';
 
   const form = useForm<ProfileFormValues>({
-    resolver: zodResolver(profileFormSchema),
+    resolver: zodResolver(profileFormSchema) as any,
     defaultValues: {
       phone: profile?.phone || '',
       avatarUrl: profile?.avatarUrl || '',

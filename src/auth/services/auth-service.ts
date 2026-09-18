@@ -20,12 +20,12 @@ import { tokenStore } from './token-store';
 export const authService = {
   /**
    * POST /auth/login
-   * Body: { username, password, audience? }
+   * Body: { identifier, password, audience? }
    * Returns LoginResponse or TwoFactorChallengeResponse (when twoFactorRequired: true)
    */
   async login(credentials: LoginRequest): Promise<LoginResult> {
     const payload: LoginRequest = {
-      username: credentials.username,
+      identifier: credentials.identifier,
       password: credentials.password,
       audience: credentials.audience || 'web',
     };

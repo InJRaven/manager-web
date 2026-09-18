@@ -13,7 +13,7 @@ export interface UserProfileData {
 export interface UserProfileResponse {
   id: number;
   username: string;
-  email: string | null;
+  email: string;
   emailVerified?: boolean;
   mustChangePassword?: boolean;
   fullName: string;

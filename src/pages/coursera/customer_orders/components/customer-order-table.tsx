@@ -42,6 +42,7 @@ import {
   CardTable,
   CardToolbar,
 } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
@@ -73,39 +74,24 @@ import { CustomerOrderFormDialog } from './customer-order-form-dialog';
 import { CustomerOrderImportDialog } from './customer-order-import-dialog';
 import { CustomerOrderTableSkeleton } from './customer-order-table-skeleton';
 
-function formatDate(dateString?: string | null): string {
-  if (!dateString) return '—';
-  try {
-    const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    return new Intl.DateTimeFormat('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    }).format(d);
-  } catch {
-    return dateString;
-  }
-}
-
 /**
  * Account cell with quick copy button on hover
  */
 function AccountCell({ account }: { account: string }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toast.success('Đã sao chép tài khoản'),
+    onCopy: () => toast.success('Account copied to clipboard'),
   });
 
   return (
     <div className="flex items-center gap-1.5 font-mono text-xs text-foreground group">
-      <span className="truncate max-w-[170px]" title={account}>
+      <span className="truncate max-w-[240px]" title={account}>
         {account}
       </span>
       <button
         type="button"
         onClick={() => copyToClipboard(account)}
         className="opacity-0 group-hover:opacity-100 size-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-all cursor-pointer shrink-0"
-        title="Sao chép tài khoản"
+        title="Copy account"
       >
         {isCopied ? (
           <Check className="size-3 text-emerald-500" />
@@ -127,7 +113,7 @@ function AccountCell({ account }: { account: string }) {
 function PasswordCell({ order }: { order: CustomerOrderItem }) {
   const [revealed, setRevealed] = useState(false);
   const { isCopied, copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toast.success('Đã sao chép mật khẩu'),
+    onCopy: () => toast.success('Password copied to clipboard'),
   });
 
   const account = order.account;
@@ -138,17 +124,15 @@ function PasswordCell({ order }: { order: CustomerOrderItem }) {
       return (
         <span
           className="inline-flex items-center gap-1 text-muted-foreground text-[11px] font-medium"
-          title="Đã có mật khẩu lưu trong hệ thống"
+          title="Password stored in system"
         >
           <Lock className="size-3 text-primary/70" />
-          <span>Có mật khẩu</span>
+          <span>Has password</span>
         </span>
       );
     }
     return (
-      <span className="text-muted-foreground/60 italic text-[11px]">
-        Chưa có
-      </span>
+      <span className="text-muted-foreground/60 italic text-[11px]">None</span>
     );
   }
 
@@ -158,9 +142,9 @@ function PasswordCell({ order }: { order: CustomerOrderItem }) {
       <Badge
         variant="destructive"
         className="text-[10px] py-0 px-1.5 font-normal cursor-help"
-        title="Không đọc được mật khẩu đã lưu, liên hệ quản trị"
+        title="Cannot decrypt saved password, contact admin"
       >
-        Lỗi giải mã
+        Decryption error
       </Badge>
     );
   }
@@ -168,9 +152,7 @@ function PasswordCell({ order }: { order: CustomerOrderItem }) {
   // 3. Empty password or hasPassword false
   if (!account.password || account.hasPassword === false) {
     return (
-      <span className="text-muted-foreground/60 italic text-[11px]">
-        Chưa có
-      </span>
+      <span className="text-muted-foreground/60 italic text-[11px]">None</span>
     );
   }
 
@@ -184,7 +166,7 @@ function PasswordCell({ order }: { order: CustomerOrderItem }) {
         type="button"
         onClick={() => setRevealed(!revealed)}
         className="size-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-        title={revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        title={revealed ? 'Hide password' : 'Show password'}
       >
         {revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
       </button>
@@ -192,7 +174,7 @@ function PasswordCell({ order }: { order: CustomerOrderItem }) {
         type="button"
         onClick={() => copyToClipboard(account.password || '')}
         className="size-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-        title="Sao chép mật khẩu"
+        title="Copy password"
       >
         {isCopied ? (
           <Check className="size-3 text-emerald-500" />
@@ -230,11 +212,11 @@ function NoteCell({
       await api.patch(`/coursera/customer-orders/${order.id}`, {
         note: noteText.trim() || null,
       });
-      toast.success(`Đã cập nhật ghi chú đơn #${order.id}`);
+      toast.success(`Note updated for order #${order.id}`);
       setIsOpen(false);
       onSaved();
     } catch {
-      toast.error('Không thể cập nhật ghi chú.');
+      toast.error('Failed to update note.');
     } finally {
       setIsSaving(false);
     }
@@ -258,7 +240,7 @@ function NoteCell({
       <PopoverTrigger asChild>
         <div
           className="flex items-center gap-1.5 py-1 px-2 rounded-md max-w-[180px] cursor-pointer hover:bg-muted/70 transition-colors group select-none"
-          title={order.note || 'Bấm để thêm ghi chú nhanh'}
+          title={order.note || 'Click to add note'}
         >
           {order.note ? (
             <span className="truncate text-xs text-foreground font-normal">
@@ -266,7 +248,7 @@ function NoteCell({
             </span>
           ) : (
             <span className="text-muted-foreground/50 text-[11px] italic">
-              + Ghi chú...
+              + Note...
             </span>
           )}
           <Edit3 className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 shrink-0 transition-opacity ml-auto" />
@@ -275,16 +257,16 @@ function NoteCell({
       <PopoverContent className="w-72 p-3 space-y-2.5" align="start">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-foreground">
-            Ghi chú đơn #{order.id}
+            Note for order #{order.id}
           </span>
           <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[120px]">
-            {order.account?.customerName || order.customerName || 'Khách'}
+            {order.account?.customerName || order.customerName || 'Customer'}
           </span>
         </div>
         <Textarea
           value={noteText}
           onChange={(e) => setNoteText(e.target.value)}
-          placeholder="Nhập ghi chú cho đơn hàng..."
+          placeholder="Enter order note..."
           className="text-xs min-h-[70px] resize-none"
           autoFocus
         />
@@ -296,7 +278,7 @@ function NoteCell({
             className="h-7 text-xs px-2"
             onClick={() => setIsOpen(false)}
           >
-            Hủy
+            Cancel
           </Button>
           <Button
             type="button"
@@ -306,11 +288,62 @@ function NoteCell({
             disabled={isSaving}
           >
             {isSaving && <Loader2 className="size-3 animate-spin" />}
-            Lưu
+            Save
           </Button>
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function ToggleStatusCell({
+  checked,
+  disabled,
+  title,
+  checkedColor,
+  onToggle,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  title: string;
+  checkedColor?: string;
+  onToggle: (checked: boolean) => Promise<void>;
+}) {
+  const [isLoading, setIsLoading] = useState(false);
+  const [currentChecked, setCurrentChecked] = useState(checked);
+
+  useEffect(() => {
+    setCurrentChecked(checked);
+  }, [checked]);
+
+  const handleChange = async (val: boolean) => {
+    if (disabled || isLoading) return;
+    setCurrentChecked(val);
+    setIsLoading(true);
+    try {
+      await onToggle(val);
+    } catch {
+      setCurrentChecked(checked);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-center">
+      {isLoading ? (
+        <Loader2 className="size-4 animate-spin text-primary" />
+      ) : (
+        <Checkbox
+          checked={currentChecked}
+          disabled={disabled}
+          onCheckedChange={(c) => handleChange(Boolean(c))}
+          size="sm"
+          title={title}
+          className={`cursor-pointer ${checkedColor || ''}`}
+        />
+      )}
+    </div>
   );
 }
 
@@ -328,6 +361,7 @@ export function CustomerOrderTable({
 
   const canCreate = can('customer_orders:create') || isAdmin;
   const canUpdate = can('customer_orders:update') || isAdmin;
+  const canManage = canUpdate;
   const canViewUsers = can('users:view') || isAdmin;
 
   // Dialog states
@@ -531,65 +565,55 @@ export function CustomerOrderTable({
         ),
       },
 
-      // 2. Customer Name (Read from order.account.customerName, no sorting on customer_name)
-      {
-        id: 'customer_name',
-        enableSorting: false,
-        header: () => <span>Khách hàng</span>,
-        cell: ({ row }) => {
-          const customerName =
-            row.original.account?.customerName ||
-            row.original.customerName ||
-            '—';
-          return (
-            <div className="flex flex-col min-w-[120px] max-w-[200px]">
-              <span
-                className="font-semibold text-xs text-foreground truncate"
-                title={customerName}
-              >
-                {customerName}
-              </span>
-              {row.original.account?.id && (
-                <span className="text-[10px] text-muted-foreground font-mono">
-                  TK #{row.original.account.id}
-                </span>
-              )}
-            </div>
-          );
-        },
-      },
-
-      // 3. Course Code (subject code badge)
+      // 2. Course Code (Centered)
       {
         id: 'course_code',
         accessorKey: 'courseCode',
         enableSorting: false,
-        header: () => <span>Mã môn</span>,
+        size: 130,
+        minSize: 110,
+        header: () => (
+          <span className="text-center block w-full">Course Code</span>
+        ),
         cell: ({ row }) => (
-          <Badge
-            variant="secondary"
-            className="font-mono text-xs font-semibold py-0.5 px-2 bg-primary/10 text-primary border-primary/20"
-          >
-            {row.original.courseCode}
-          </Badge>
+          <div className="flex justify-center">
+            <Badge
+              variant="secondary"
+              className="font-mono text-xs font-semibold py-0.5 px-2 bg-primary/10 text-primary border-primary/20"
+            >
+              {row.original.courseCode}
+            </Badge>
+          </div>
         ),
       },
 
-      // 4. Coursera Account with credential status chip
+      // 3. Coursera Account with credential status chip
       {
         id: 'coursera_account',
         enableSorting: false,
-        header: () => <span>Tài khoản Coursera</span>,
+        size: 260,
+        minSize: 220,
+        header: () => <span>Account</span>,
         cell: ({ row }) => {
           const account = row.original.account;
           const email =
             account?.courseraAccount || row.original.courseraAccount || '—';
+          const customerName =
+            account?.customerName || row.original.customerName;
           const status = account?.credentialStatus;
 
           return (
             <div className="flex flex-col gap-1">
               <AccountCell account={email} />
-              {status && (
+              {customerName && (
+                <span
+                  className="text-[11px] text-muted-foreground truncate max-w-[240px]"
+                  title={customerName}
+                >
+                  {customerName}
+                </span>
+              )}
+              {status && status !== 'unverified' && (
                 <div className="flex items-center gap-1">
                   {status === 'ok' && (
                     <Badge
@@ -597,8 +621,8 @@ export function CustomerOrderTable({
                       className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5 gap-1 font-normal w-fit"
                       title={
                         account?.credentialCheckedByName
-                          ? `Đăng nhập OK (bởi ${account.credentialCheckedByName})`
-                          : 'Đăng nhập OK'
+                          ? `Login OK (by ${account.credentialCheckedByName})`
+                          : 'Login OK'
                       }
                     >
                       <Check className="size-2.5" /> OK
@@ -608,15 +632,10 @@ export function CustomerOrderTable({
                     <Badge
                       variant="destructive"
                       className="text-[10px] py-0 px-1.5 gap-1 font-normal w-fit"
-                      title="Mật khẩu sai, cần liên hệ khách hàng"
+                      title="Invalid password, contact customer"
                     >
-                      <AlertTriangle className="size-2.5" /> Sai pass
+                      <AlertTriangle className="size-2.5" /> Wrong pass
                     </Badge>
-                  )}
-                  {status === 'unverified' && (
-                    <span className="text-[10px] text-muted-foreground/60 italic">
-                      Chưa thử
-                    </span>
                   )}
                 </div>
               )}
@@ -625,142 +644,198 @@ export function CustomerOrderTable({
         },
       },
 
-      // 5. Password (Secure Cell reading from order.account)
+      // 4. Password (Secure Cell reading from order.account)
       {
         id: 'password',
         enableSorting: false,
-        header: () => <span>Mật khẩu</span>,
+        size: 140,
+        minSize: 120,
+        header: () => <span>Password</span>,
         cell: ({ row }) => <PasswordCell order={row.original} />,
       },
 
-      // 6. Price (Sortable & keeps string format)
+      // 5. Price (Sortable & keeps string format)
       {
         id: 'price',
         accessorKey: 'price',
+        size: 120,
+        minSize: 100,
         header: ({ column }) => (
-          <DataGridColumnHeader
-            column={column}
-            title="Giá tiền"
-            className="justify-end text-right"
-          />
+          <div className="flex justify-end w-full">
+            <DataGridColumnHeader
+              column={column}
+              title="Price"
+              className="text-right"
+            />
+          </div>
         ),
         cell: ({ row }) => (
-          <div className="text-right font-mono font-semibold text-xs text-foreground">
+          <div className="text-right font-mono font-semibold text-xs text-foreground pr-2">
             {formatCurrencyVND(row.original.price)}
           </div>
         ),
       },
 
-      // 7. Assigned User
+      // 6. Assigned User
       {
         id: 'assigned_user',
         accessorKey: 'assignedUserName',
         enableSorting: false,
-        header: () => <span>Phụ trách</span>,
+        size: 180,
+        minSize: 150,
+        header: () => <span>Assignee</span>,
         cell: ({ row }) =>
           row.original.assignedUserName ? (
             <div className="flex items-center gap-1.5 text-xs">
               <span className="size-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px] shrink-0">
                 {row.original.assignedUserName.charAt(0).toUpperCase()}
               </span>
-              <span className="font-medium text-foreground truncate max-w-[120px]">
+              <span className="font-medium text-foreground truncate max-w-[170px]">
                 {row.original.assignedUserName}
               </span>
             </div>
           ) : (
             <span className="text-muted-foreground/60 italic text-[11px]">
-              Chưa giao
+              Unassigned
             </span>
           ),
       },
 
-      // 8. Completed Checkbox/Badge
+      // 7. Completed Checkbox
       {
         id: 'is_completed',
         accessorKey: 'isCompleted',
         enableSorting: false,
+        size: 95,
+        minSize: 85,
         header: () => (
-          <span className="text-center block w-full">Học xong</span>
+          <span className="text-center block w-full">Completed</span>
         ),
         cell: ({ row }) => (
-          <div className="flex justify-center">
-            {row.original.isCompleted ? (
-              <Badge
-                variant="secondary"
-                className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5 gap-1"
-              >
-                <Check className="size-3" /> Xong
-              </Badge>
-            ) : (
-              <span className="text-muted-foreground/40 text-xs font-mono">
-                —
-              </span>
-            )}
-          </div>
+          <ToggleStatusCell
+            checked={Boolean(row.original.isCompleted)}
+            disabled={!canManage}
+            title={
+              row.original.isCompleted
+                ? 'Completed (Click to uncheck)'
+                : 'Not completed (Click to check)'
+            }
+            checkedColor="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+            onToggle={async (newVal) => {
+              try {
+                await api.patch(
+                  `/coursera/customer-orders/${row.original.id}`,
+                  {
+                    isCompleted: newVal,
+                  },
+                );
+                toast.success(
+                  `Order #${row.original.id} marked as ${newVal ? 'completed' : 'incomplete'}`,
+                );
+                queryClient.invalidateQueries({
+                  queryKey: ['coursera', 'customer-orders'],
+                });
+              } catch {
+                toast.error('Failed to update completion status.');
+                throw new Error();
+              }
+            }}
+          />
         ),
       },
 
-      // 9. Certificate Checkbox/Badge
+      // 8. Certificate Checkbox
       {
         id: 'has_certificate',
         accessorKey: 'hasCertificate',
         enableSorting: false,
+        size: 95,
+        minSize: 85,
         header: () => (
-          <span className="text-center block w-full">Chứng chỉ</span>
+          <span className="text-center block w-full">Certificate</span>
         ),
         cell: ({ row }) => (
-          <div className="flex justify-center">
-            {row.original.hasCertificate ? (
-              <Badge
-                variant="secondary"
-                className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 text-[10px] py-0 px-1.5 gap-1"
-              >
-                <Award className="size-3" /> Có
-              </Badge>
-            ) : (
-              <span className="text-muted-foreground/40 text-xs font-mono">
-                —
-              </span>
-            )}
-          </div>
+          <ToggleStatusCell
+            checked={Boolean(row.original.hasCertificate)}
+            disabled={!canManage}
+            title={
+              row.original.hasCertificate
+                ? 'Certificate issued (Click to uncheck)'
+                : 'No certificate (Click to check)'
+            }
+            checkedColor="data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
+            onToggle={async (newVal) => {
+              try {
+                await api.patch(
+                  `/coursera/customer-orders/${row.original.id}`,
+                  {
+                    hasCertificate: newVal,
+                  },
+                );
+                toast.success(
+                  `Order #${row.original.id} certificate ${newVal ? 'marked' : 'unmarked'}`,
+                );
+                queryClient.invalidateQueries({
+                  queryKey: ['coursera', 'customer-orders'],
+                });
+              } catch {
+                toast.error('Failed to update certificate status.');
+                throw new Error();
+              }
+            }}
+          />
         ),
       },
 
-      // 10. Paid Checkbox/Badge
+      // 9. Paid Checkbox
       {
         id: 'is_paid',
         accessorKey: 'isPaid',
         enableSorting: false,
-        header: () => (
-          <span className="text-center block w-full">Thanh toán</span>
-        ),
+        size: 85,
+        minSize: 75,
+        header: () => <span className="text-center block w-full">Paid</span>,
         cell: ({ row }) => (
-          <div className="flex justify-center">
-            {row.original.isPaid ? (
-              <Badge
-                variant="secondary"
-                className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px] py-0 px-1.5 gap-1"
-              >
-                <CreditCard className="size-3" /> Đã thu
-              </Badge>
-            ) : (
-              <Badge
-                variant="outline"
-                className="text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] py-0 px-1.5"
-              >
-                Chưa
-              </Badge>
-            )}
-          </div>
+          <ToggleStatusCell
+            checked={Boolean(row.original.isPaid)}
+            disabled={!canManage}
+            title={
+              row.original.isPaid
+                ? 'Paid (Click to mark unpaid)'
+                : 'Unpaid (Click to mark paid)'
+            }
+            checkedColor="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
+            onToggle={async (newVal) => {
+              try {
+                await api.patch(
+                  `/coursera/customer-orders/${row.original.id}`,
+                  {
+                    isPaid: newVal,
+                  },
+                );
+                toast.success(
+                  `Order #${row.original.id} marked as ${newVal ? 'paid' : 'unpaid'}`,
+                );
+                queryClient.invalidateQueries({
+                  queryKey: ['coursera', 'customer-orders'],
+                });
+              } catch {
+                toast.error('Failed to update payment status.');
+                throw new Error();
+              }
+            }}
+          />
         ),
       },
 
-      // 11. Note Column
+      // 10. Note Column
       {
         id: 'note',
         accessorKey: 'note',
         enableSorting: false,
-        header: () => <span>Ghi chú</span>,
+        size: 190,
+        minSize: 150,
+        header: () => <span>Note</span>,
         cell: ({ row }) => (
           <NoteCell
             order={row.original}
@@ -774,26 +849,12 @@ export function CustomerOrderTable({
         ),
       },
 
-      // 12. Created At (Sortable)
-      {
-        id: 'created_at',
-        accessorKey: 'createdAt',
-        header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="Ngày tạo" />
-        ),
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground whitespace-nowrap">
-            {formatDate(row.original.createdAt)}
-          </span>
-        ),
-      },
-
-      // 13. Actions (Edit only, NO DELETE!)
+      // 11. Actions (Edit only, NO DELETE!)
       {
         id: 'actions',
         size: 60,
         enableSorting: false,
-        header: () => <span className="sr-only">Thao tác</span>,
+        header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) =>
           canUpdate && (
             <div className="flex items-center justify-center">
@@ -802,7 +863,7 @@ export function CustomerOrderTable({
                 size="sm"
                 className="size-7 p-0 text-muted-foreground hover:text-foreground"
                 onClick={() => setEditOrder(row.original)}
-                title="Chỉnh sửa đơn hàng"
+                title="Edit order"
               >
                 <Edit className="size-3.5" />
               </Button>
@@ -830,7 +891,7 @@ export function CustomerOrderTable({
 
   const handleRefresh = async () => {
     await refetch();
-    toast.success('Đã làm mới danh sách đơn hàng.');
+    toast.success('Order list refreshed.');
   };
 
   if (showInitialSkeleton) {
@@ -845,7 +906,7 @@ export function CustomerOrderTable({
           <div className="flex items-center gap-2">
             <User className="size-4 shrink-0" />
             <span>
-              Đang lọc danh sách các môn của tài khoản{' '}
+              Filtering courses for account{' '}
               <strong className="font-semibold">#{filterAccountId}</strong>
             </span>
           </div>
@@ -856,14 +917,14 @@ export function CustomerOrderTable({
             className="h-7 text-xs px-2.5 text-primary hover:bg-primary/20 gap-1"
           >
             <X className="size-3.5" />
-            <span>Xem tất cả đơn</span>
+            <span>View all orders</span>
           </Button>
         </div>
       )}
 
       <Card className="border border-border shadow-xs">
         {/* Card Header Toolbar & Filters */}
-        <CardHeader className="py-4 px-5 border-b border-border flex flex-col gap-3">
+        <CardHeader className="py-4 px-5 border-b border-border flex flex-col gap-3 items-stretch w-full">
           {/* Top Row: Search & Actions */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
             {/* Search Input (350ms debounce) */}
@@ -882,7 +943,7 @@ export function CustomerOrderTable({
                     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
                   }
                 }}
-                placeholder="Tìm theo tên khách hoặc email..."
+                placeholder="Search by customer name or email..."
                 className="h-9 pl-9 pr-8 text-xs bg-background"
               />
               {searchInput && (
@@ -920,7 +981,7 @@ export function CustomerOrderTable({
                     className="h-9 gap-1.5 text-xs"
                   >
                     <Plus className="size-4" />
-                    <span>Tạo đơn mới</span>
+                    <span>Create Order</span>
                   </Button>
                 </>
               )}
@@ -931,7 +992,7 @@ export function CustomerOrderTable({
                 onClick={handleRefresh}
                 disabled={isTableLoading}
                 className="h-9 px-2.5 text-xs"
-                title="Làm mới dữ liệu"
+                title="Refresh data"
               >
                 <RefreshCw
                   className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
@@ -940,132 +1001,142 @@ export function CustomerOrderTable({
             </CardToolbar>
           </div>
 
-          {/* Bottom Row: Multi-Filter Selects */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
-            {/* Course Filter */}
-            <Select value={courseFilter} onValueChange={setCourseFilter}>
-              <SelectTrigger className="h-8 text-xs w-[130px] bg-background">
-                <SelectValue placeholder="Môn: Tất cả" />
-              </SelectTrigger>
-              <SelectContent className="max-h-60">
-                <SelectItem value="all">Môn: Tất cả</SelectItem>
-                {subjects.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>
-                    <span className="font-mono">{s.code}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {/* Credential Status Filter */}
-            <Select
-              value={credentialStatusFilter}
-              onValueChange={setCredentialStatusFilter}
-            >
-              <SelectTrigger className="h-8 text-xs w-[145px] bg-background">
-                <SelectValue placeholder="Đăng nhập: Tất cả" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Đăng nhập: Tất cả</SelectItem>
-                <SelectItem value="ok">Đăng nhập OK</SelectItem>
-                <SelectItem value="invalid">Mật khẩu sai (Kẹt)</SelectItem>
-                <SelectItem value="unverified">Chưa kiểm tra</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* Quick Toggle Button for Stalled Orders (credentialStatus = invalid) */}
-            <Button
-              type="button"
-              variant={
-                credentialStatusFilter === 'invalid' ? 'destructive' : 'outline'
-              }
-              size="sm"
-              onClick={() =>
-                setCredentialStatusFilter((prev) =>
-                  prev === 'invalid' ? 'all' : 'invalid',
-                )
-              }
-              className="h-8 text-xs px-2.5 gap-1.5 font-medium"
-            >
-              <AlertTriangle className="size-3.5" />
-              <span>Đơn kẹt mật khẩu</span>
-            </Button>
-
-            {/* Assignee Filter (if canViewUsers) */}
-            {canViewUsers && (
-              <Select
-                value={assignedUserFilter}
-                onValueChange={setAssignedUserFilter}
-              >
-                <SelectTrigger className="h-8 text-xs w-36 bg-background">
-                  <SelectValue placeholder="Phụ trách: Tất cả" />
+          {/* Bottom Row: Secondary Filters & Record Count */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border/50 w-full">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Course Filter */}
+              <Select value={courseFilter} onValueChange={setCourseFilter}>
+                <SelectTrigger className="h-8 text-xs w-[130px] bg-background">
+                  <SelectValue placeholder="Course: All" />
                 </SelectTrigger>
                 <SelectContent className="max-h-60">
-                  <SelectItem value="all">Phụ trách: Tất cả</SelectItem>
-                  {assignees.map((u) => (
-                    <SelectItem key={u.id} value={String(u.id)}>
-                      {u.fullName || u.username}
+                  <SelectItem value="all">Course: All</SelectItem>
+                  {subjects.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>
+                      <span className="font-mono">{s.code}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-            )}
 
-            {/* Completed Filter */}
-            <Select value={completedFilter} onValueChange={setCompletedFilter}>
-              <SelectTrigger className="h-8 text-xs w-[130px] bg-background">
-                <SelectValue placeholder="Tiến độ: Tất cả" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tiến độ: Tất cả</SelectItem>
-                <SelectItem value="true">Đã học xong</SelectItem>
-                <SelectItem value="false">Chưa học xong</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* Certificate Filter */}
-            <Select
-              value={certificateFilter}
-              onValueChange={setCertificateFilter}
-            >
-              <SelectTrigger className="h-8 text-xs w-[135px] bg-background">
-                <SelectValue placeholder="Chứng chỉ: Tất cả" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Chứng chỉ: Tất cả</SelectItem>
-                <SelectItem value="true">Đã có chứng chỉ</SelectItem>
-                <SelectItem value="false">Chưa có chứng chỉ</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* Paid Filter */}
-            <Select value={paidFilter} onValueChange={setPaidFilter}>
-              <SelectTrigger className="h-8 text-xs w-[140px] bg-background">
-                <SelectValue placeholder="Thanh toán: Tất cả" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Thanh toán: Tất cả</SelectItem>
-                <SelectItem value="true">Đã thanh toán</SelectItem>
-                <SelectItem value="false">Chưa thanh toán</SelectItem>
-              </SelectContent>
-            </Select>
-
-            {/* Reset Filters Button */}
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleResetFilters}
-                className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+              {/* Credential Status Filter */}
+              <Select
+                value={credentialStatusFilter}
+                onValueChange={setCredentialStatusFilter}
               >
-                <X className="size-3 mr-1" />
-                Đặt lại lọc
-              </Button>
-            )}
+                <SelectTrigger className="h-8 text-xs w-[145px] bg-background">
+                  <SelectValue placeholder="Login: All" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Login: All</SelectItem>
+                  <SelectItem value="ok">Login OK</SelectItem>
+                  <SelectItem value="invalid">
+                    Wrong password (Stuck)
+                  </SelectItem>
+                  <SelectItem value="unverified">Unverified</SelectItem>
+                </SelectContent>
+              </Select>
 
-            <span className="ml-auto text-[11px] text-muted-foreground font-medium">
-              Tìm thấy <strong className="text-foreground">{totalCount}</strong>{' '}
-              đơn
+              {/* Quick Toggle Button for Stalled Orders (credentialStatus = invalid) */}
+              <Button
+                type="button"
+                variant={
+                  credentialStatusFilter === 'invalid'
+                    ? 'destructive'
+                    : 'outline'
+                }
+                size="sm"
+                onClick={() =>
+                  setCredentialStatusFilter((prev) =>
+                    prev === 'invalid' ? 'all' : 'invalid',
+                  )
+                }
+                className="h-8 text-xs px-2.5 gap-1.5 font-medium cursor-pointer"
+              >
+                <AlertTriangle className="size-3.5" />
+                <span>Stuck Orders</span>
+              </Button>
+
+              {/* Assignee Filter (if canViewUsers) */}
+              {canViewUsers && (
+                <Select
+                  value={assignedUserFilter}
+                  onValueChange={setAssignedUserFilter}
+                >
+                  <SelectTrigger className="h-8 text-xs w-36 bg-background">
+                    <SelectValue placeholder="Assignee: All" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-60">
+                    <SelectItem value="all">Assignee: All</SelectItem>
+                    {assignees.map((u) => (
+                      <SelectItem key={u.id} value={String(u.id)}>
+                        {u.fullName || u.username}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+
+              {/* Completed Filter */}
+              <Select
+                value={completedFilter}
+                onValueChange={setCompletedFilter}
+              >
+                <SelectTrigger className="h-8 text-xs w-[130px] bg-background">
+                  <SelectValue placeholder="Progress: All" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Progress: All</SelectItem>
+                  <SelectItem value="true">Completed</SelectItem>
+                  <SelectItem value="false">In Progress</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Certificate Filter */}
+              <Select
+                value={certificateFilter}
+                onValueChange={setCertificateFilter}
+              >
+                <SelectTrigger className="h-8 text-xs w-[135px] bg-background">
+                  <SelectValue placeholder="Certificate: All" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Certificate: All</SelectItem>
+                  <SelectItem value="true">Has Certificate</SelectItem>
+                  <SelectItem value="false">No Certificate</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Paid Filter */}
+              <Select value={paidFilter} onValueChange={setPaidFilter}>
+                <SelectTrigger className="h-8 text-xs w-[120px] bg-background">
+                  <SelectValue placeholder="Paid: All" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Paid: All</SelectItem>
+                  <SelectItem value="true">Paid</SelectItem>
+                  <SelectItem value="false">Unpaid</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Reset Filters Button */}
+              {hasActiveFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetFilters}
+                  className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="size-3 mr-1" />
+                  Reset filters
+                </Button>
+              )}
+            </div>
+
+            {/* Total record count right-aligned */}
+            <span className="text-[11px] text-muted-foreground font-medium shrink-0 ml-auto">
+              Found <strong className="text-foreground">{totalCount}</strong>{' '}
+              orders
             </span>
           </div>
         </CardHeader>
@@ -1076,7 +1147,7 @@ export function CustomerOrderTable({
             table={table}
             recordCount={totalCount}
             isLoading={isTableLoading}
-            emptyMessage="Không tìm thấy đơn hàng nào"
+            emptyMessage="No orders found"
           >
             <div className="w-full overflow-x-auto">
               <DataGridTable />

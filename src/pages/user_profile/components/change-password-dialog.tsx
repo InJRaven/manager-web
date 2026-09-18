@@ -31,7 +31,7 @@ export function ChangePasswordDialog({
   const [serverError, setServerError] = useState<string | null>(null);
 
   const form = useForm<ChangePasswordFormValues>({
-    resolver: zodResolver(changePasswordSchema),
+    resolver: zodResolver(changePasswordSchema) as any,
     defaultValues: {
       currentPassword: '',
       newPassword: '',

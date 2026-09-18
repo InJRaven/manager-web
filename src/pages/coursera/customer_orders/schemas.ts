@@ -12,35 +12,35 @@ export const createCustomerOrderSchema = z
     customerName: z
       .string()
       .trim()
-      .max(150, 'Tên khách hàng không quá 150 ký tự')
+      .max(150, 'Customer name cannot exceed 150 characters')
       .optional()
       .default(''),
     courseraAccount: z
       .string()
       .trim()
-      .max(255, 'Tài khoản không quá 255 ký tự')
+      .max(255, 'Account cannot exceed 255 characters')
       .optional()
       .default(''),
     password: z
       .string()
-      .max(255, 'Mật khẩu không quá 255 ký tự')
+      .max(255, 'Password cannot exceed 255 characters')
       .optional()
       .default(''),
     courseId: z
       .string()
-      .min(1, 'Vui lòng chọn môn học')
-      .refine((val) => Number(val) > 0, 'Vui lòng chọn môn học'),
+      .min(1, 'Please select a course')
+      .refine((val) => Number(val) > 0, 'Please select a course'),
     price: z
       .string()
       .refine(
         (val) => !isNaN(Number(val)) && Number(val) >= 0,
-        'Giá tiền phải là số hợp lệ không âm',
+        'Price must be a valid non-negative number',
       ),
     assignedUserId: z.string().default('none'),
     isCompleted: z.boolean().default(false),
     hasCertificate: z.boolean().default(false),
     isPaid: z.boolean().default(false),
-    note: z.string().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().default(''),
+    note: z.string().max(1000, 'Notes cannot exceed 1000 characters').optional().default(''),
   })
   .superRefine((data, ctx) => {
     // If no existing account was chosen, customerName and courseraAccount are mandatory
@@ -49,14 +49,14 @@ export const createCustomerOrderSchema = z
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['customerName'],
-          message: 'Tên khách hàng là bắt buộc',
+          message: 'Customer name is required',
         });
       }
       if (!data.courseraAccount || data.courseraAccount.trim() === '') {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['courseraAccount'],
-          message: 'Tài khoản Coursera là bắt buộc',
+          message: 'Coursera account is required',
         });
       }
     }
@@ -74,19 +74,19 @@ export type CreateCustomerOrderFormValues = z.infer<
 export const updateCustomerOrderSchema = z.object({
   courseId: z
     .string()
-    .min(1, 'Vui lòng chọn môn học')
-    .refine((val) => Number(val) > 0, 'Vui lòng chọn môn học'),
+    .min(1, 'Please select a course')
+    .refine((val) => Number(val) > 0, 'Please select a course'),
   price: z
     .string()
     .refine(
       (val) => !isNaN(Number(val)) && Number(val) >= 0,
-      'Giá tiền phải là số hợp lệ không âm',
+      'Price must be a valid non-negative number',
     ),
   assignedUserId: z.string().default('none'),
   isCompleted: z.boolean().default(false),
   hasCertificate: z.boolean().default(false),
   isPaid: z.boolean().default(false),
-  note: z.string().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().default(''),
+  note: z.string().max(1000, 'Notes cannot exceed 1000 characters').optional().default(''),
   accountId: z.number().optional(),
 });
 
@@ -101,19 +101,18 @@ export const createCustomerAccountSchema = z.object({
   customerName: z
     .string()
     .trim()
-    .min(1, 'Tên khách hàng là bắt buộc')
-    .max(150, 'Tên khách không quá 150 ký tự'),
+    .min(1, 'Customer name is required')
+    .max(150, 'Customer name cannot exceed 150 characters'),
   courseraAccount: z
     .string()
     .trim()
-    .min(1, 'Tài khoản Coursera là bắt buộc')
-    .max(255, 'Tài khoản không quá 255 ký tự'),
+    .min(1, 'Coursera account is required')
+    .max(255, 'Account cannot exceed 255 characters'),
   password: z
     .string()
-    .max(255, 'Mật khẩu không quá 255 ký tự')
-    .optional()
-    .default(''),
-  note: z.string().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().default(''),
+    .max(255, 'Password cannot exceed 255 characters')
+    .optional(),
+  note: z.string().max(1000, 'Notes cannot exceed 1000 characters').optional(),
 });
 
 export type CreateCustomerAccountFormValues = z.infer<
@@ -128,20 +127,19 @@ export const updateCustomerAccountSchema = z
     customerName: z
       .string()
       .trim()
-      .min(1, 'Tên khách hàng là bắt buộc')
-      .max(150, 'Tên khách không quá 150 ký tự'),
+      .min(1, 'Customer name is required')
+      .max(150, 'Customer name cannot exceed 150 characters'),
     courseraAccount: z
       .string()
       .trim()
-      .min(1, 'Tài khoản Coursera là bắt buộc')
-      .max(255, 'Tài khoản không quá 255 ký tự'),
-    passwordAction: z.enum(['keep', 'change', 'delete']).default('keep'),
+      .min(1, 'Coursera account is required')
+      .max(255, 'Account cannot exceed 255 characters'),
+    passwordAction: z.enum(['keep', 'change', 'delete']),
     password: z
       .string()
-      .max(255, 'Mật khẩu không quá 255 ký tự')
-      .optional()
-      .default(''),
-    note: z.string().max(1000, 'Ghi chú tối đa 1000 ký tự').optional().default(''),
+      .max(255, 'Password cannot exceed 255 characters')
+      .optional(),
+    note: z.string().max(1000, 'Notes cannot exceed 1000 characters').optional(),
   })
   .superRefine((data, ctx) => {
     if (
@@ -151,7 +149,7 @@ export const updateCustomerAccountSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['password'],
-        message: 'Vui lòng nhập mật khẩu mới hoặc chọn "Giữ nguyên"',
+        message: 'Please enter a new password or select "Keep"',
       });
     }
   });

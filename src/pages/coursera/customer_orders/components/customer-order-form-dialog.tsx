@@ -153,24 +153,24 @@ export function CustomerOrderFormDialog({
     const errors: Record<string, string> = {};
 
     if (!customerName.trim()) {
-      errors.customerName = 'Tên khách hàng là bắt buộc';
+      errors.customerName = 'Customer name is required';
     } else if (customerName.trim().length > 150) {
-      errors.customerName = 'Tên khách hàng không quá 150 ký tự';
+      errors.customerName = 'Customer name cannot exceed 150 characters';
     }
 
     if (!courseId) {
-      errors.courseId = 'Vui lòng chọn môn học';
+      errors.courseId = 'Please select a course';
     }
 
     if (!courseraAccount.trim()) {
-      errors.courseraAccount = 'Tài khoản Coursera là bắt buộc';
+      errors.courseraAccount = 'Coursera account is required';
     } else if (courseraAccount.trim().length > 255) {
-      errors.courseraAccount = 'Tài khoản không quá 255 ký tự';
+      errors.courseraAccount = 'Account cannot exceed 255 characters';
     }
 
     const numPrice = Number(priceInput);
     if (isNaN(numPrice) || numPrice < 0) {
-      errors.price = 'Giá tiền phải là số hợp lệ không âm';
+      errors.price = 'Price must be a valid non-negative number';
     }
 
     if (
@@ -179,7 +179,7 @@ export function CustomerOrderFormDialog({
       password &&
       password.length > 255
     ) {
-      errors.password = 'Mật khẩu không quá 255 ký tự';
+      errors.password = 'Password cannot exceed 255 characters';
     }
 
     setFieldErrors(errors);
@@ -220,7 +220,7 @@ export function CustomerOrderFormDialog({
           '/coursera/customer-orders',
           payload,
         );
-        toast.success(`Đã tạo đơn cho khách hàng "${res.customerName}"`);
+        toast.success(`Order created for customer "${res.customerName}"`);
         onSuccess(res);
         onOpenChange(false);
       } else if (order) {
@@ -274,7 +274,7 @@ export function CustomerOrderFormDialog({
 
         // Check if anything changed
         if (Object.keys(patchDto).length === 0) {
-          toast.info('Không có thay đổi nào để lưu.');
+          toast.info('No changes to save.');
           onOpenChange(false);
           return;
         }
@@ -283,7 +283,7 @@ export function CustomerOrderFormDialog({
           `/coursera/customer-orders/${order.id}`,
           patchDto,
         );
-        toast.success(`Đã cập nhật đơn hàng #${order.id}`);
+        toast.success(`Order #${order.id} updated`);
         onSuccess(res);
         onOpenChange(false);
       }
@@ -292,11 +292,11 @@ export function CustomerOrderFormDialog({
       const msg = err?.response?.data?.message;
 
       if (serverCode === 'RESOURCE_NOT_FOUND') {
-        setErrorMsg('Đơn hàng hoặc môn học không tồn tại trong hệ thống.');
+        setErrorMsg('Order or course does not exist in the system.');
       } else if (serverCode === 'FOREIGN_KEY_VIOLATION') {
-        setErrorMsg('Nhân viên phụ trách hoặc môn học không tồn tại.');
+        setErrorMsg('Assigned user or course does not exist.');
       } else {
-        setErrorMsg(msg || 'Có lỗi xảy ra, vui lòng kiểm tra lại dữ liệu.');
+        setErrorMsg(msg || 'An error occurred, please verify your data.');
       }
     } finally {
       setIsSubmitting(false);
@@ -311,19 +311,19 @@ export function CustomerOrderFormDialog({
             {isEditMode ? (
               <>
                 <BookOpen className="size-5 text-primary" />
-                <span>Chỉnh sửa đơn hàng #{order?.id}</span>
+                <span>Edit Order #{order?.id}</span>
               </>
             ) : (
               <>
                 <Plus className="size-5 text-primary" />
-                <span>Tạo đơn hàng khách lẻ mới</span>
+                <span>Create Customer Order</span>
               </>
             )}
           </DialogTitle>
           <DialogDescription>
             {isEditMode
-              ? 'Cập nhật thông tin chi tiết đơn hàng. Mọi thay đổi sẽ được lưu vào sổ sách hệ thống.'
-              : 'Nhập thông tin đơn hàng mới. Môn học và tài khoản Coursera là các trường bắt buộc.'}
+              ? 'Update order details. All changes will be saved to the system.'
+              : 'Enter new order details. Course and Coursera account are required fields.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -343,13 +343,13 @@ export function CustomerOrderFormDialog({
                   htmlFor="customer-name"
                   className="text-xs font-semibold"
                 >
-                  Tên khách hàng <span className="text-destructive">*</span>
+                  Customer Name <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="customer-name"
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="e.g. Nguyễn Văn A"
+                  placeholder="e.g. John Doe"
                   className={`h-9 text-xs ${
                     fieldErrors.customerName ? 'border-destructive' : ''
                   }`}
@@ -368,7 +368,7 @@ export function CustomerOrderFormDialog({
                   htmlFor="course-select"
                   className="text-xs font-semibold"
                 >
-                  Môn học <span className="text-destructive">*</span>
+                  Course <span className="text-destructive">*</span>
                 </Label>
                 <Select
                   value={courseId}
@@ -381,12 +381,12 @@ export function CustomerOrderFormDialog({
                       fieldErrors.courseId ? 'border-destructive' : ''
                     }`}
                   >
-                    <SelectValue placeholder="Chọn môn học (mã môn)" />
+                    <SelectValue placeholder="Select course (course code)" />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
                     {subjects.length === 0 ? (
                       <div className="p-2 text-xs text-muted-foreground text-center">
-                        Đang tải danh sách môn...
+                        Loading courses...
                       </div>
                     ) : (
                       subjects.map((s) => (
@@ -414,14 +414,14 @@ export function CustomerOrderFormDialog({
                   htmlFor="coursera-account"
                   className="text-xs font-semibold"
                 >
-                  Tài khoản Coursera (Email/User){' '}
+                  Coursera Account (Email/User){' '}
                   <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="coursera-account"
                   value={courseraAccount}
                   onChange={(e) => setCourseraAccount(e.target.value)}
-                  placeholder="e.g. vana@gmail.com"
+                  placeholder="e.g. johndoe@gmail.com"
                   className={`font-mono h-9 text-xs ${
                     fieldErrors.courseraAccount ? 'border-destructive' : ''
                   }`}
@@ -440,7 +440,7 @@ export function CustomerOrderFormDialog({
                     htmlFor="order-price"
                     className="text-xs font-semibold"
                   >
-                    Giá tiền (VNĐ)
+                    Price (VND)
                   </Label>
                   <span className="text-[11px] font-mono text-primary font-semibold">
                     {formatCurrencyVND(priceInput)}
@@ -470,7 +470,7 @@ export function CustomerOrderFormDialog({
               <div className="flex items-center justify-between">
                 <Label className="text-xs font-semibold flex items-center gap-1.5">
                   <Lock className="size-3.5 text-primary" />
-                  Mật khẩu tài khoản Coursera (Tuỳ chọn)
+                  Coursera Password (Optional)
                 </Label>
                 {isEditMode && (
                   <div className="flex items-center gap-1.5 text-xs">
@@ -483,7 +483,7 @@ export function CustomerOrderFormDialog({
                           : 'bg-muted hover:bg-muted/80 text-muted-foreground'
                       }`}
                     >
-                      Giữ nguyên
+                      Keep
                     </button>
                     <button
                       type="button"
@@ -494,7 +494,7 @@ export function CustomerOrderFormDialog({
                           : 'bg-muted hover:bg-muted/80 text-muted-foreground'
                       }`}
                     >
-                      Đổi mới
+                      Change
                     </button>
                     <button
                       type="button"
@@ -505,7 +505,7 @@ export function CustomerOrderFormDialog({
                           : 'bg-muted hover:bg-muted/80 text-muted-foreground'
                       }`}
                     >
-                      Xoá mật khẩu
+                      Delete
                     </button>
                   </div>
                 )}
@@ -518,7 +518,7 @@ export function CustomerOrderFormDialog({
                       type={showPassword ? 'text' : 'password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Nhập mật khẩu tài khoản khách..."
+                      placeholder="Enter customer account password..."
                       className="font-mono h-9 text-xs pe-10"
                       disabled={isSubmitting}
                     />
@@ -526,7 +526,7 @@ export function CustomerOrderFormDialog({
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
-                      title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                      title={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? (
                         <EyeOff className="size-4" />
@@ -536,21 +536,20 @@ export function CustomerOrderFormDialog({
                     </button>
                   </div>
                   <p className="text-[11px] text-muted-foreground">
-                    Mật khẩu sẽ được mã hoá hai chiều an toàn trên máy chủ.
+                    Password will be securely encrypted on the server.
                   </p>
                 </div>
               )}
 
               {isEditMode && passwordAction === 'keep' && (
                 <p className="text-[11px] text-muted-foreground italic">
-                  Mật khẩu hiện tại được giữ nguyên, không thay đổi trên máy
-                  chủ.
+                  Current password remains unchanged on the server.
                 </p>
               )}
 
               {isEditMode && passwordAction === 'delete' && (
                 <p className="text-[11px] text-destructive font-medium">
-                  Mật khẩu đã lưu sẽ bị xoá vĩnh viễn khỏi hệ thống khi lưu.
+                  Saved password will be permanently deleted upon saving.
                 </p>
               )}
             </div>
@@ -563,7 +562,7 @@ export function CustomerOrderFormDialog({
                   className="text-xs font-semibold flex items-center gap-1.5"
                 >
                   <User className="size-3.5 text-primary" />
-                  Nhân viên phụ trách
+                  Assignee
                 </Label>
                 <Select
                   value={assignedUserId}
@@ -571,12 +570,12 @@ export function CustomerOrderFormDialog({
                   disabled={isSubmitting}
                 >
                   <SelectTrigger id="assigned-user" className="h-9 text-xs">
-                    <SelectValue placeholder="Chọn nhân viên phụ trách" />
+                    <SelectValue placeholder="Select assignee" />
                   </SelectTrigger>
                   <SelectContent className="max-h-60">
                     <SelectItem value="none">
                       <span className="text-muted-foreground italic">
-                        Chưa phân công (Unassigned)
+                        Unassigned
                       </span>
                     </SelectItem>
                     {assignees.map((u) => (
@@ -596,14 +595,14 @@ export function CustomerOrderFormDialog({
             {/* Row 5: Three Independent Status Switches */}
             <div className="p-3.5 rounded-xl bg-muted/20 border border-border space-y-3">
               <span className="text-xs font-semibold uppercase tracking-wider text-foreground block">
-                Trạng thái tiến độ (Độc lập)
+                Progress Status (Independent)
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {/* Completed Switch */}
                 <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-background">
                   <div className="flex flex-col">
                     <span className="font-semibold text-xs text-foreground">
-                      Học xong
+                      Completed
                     </span>
                     <span className="text-[10px] text-muted-foreground">
                       isCompleted
@@ -620,7 +619,7 @@ export function CustomerOrderFormDialog({
                 <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-background">
                   <div className="flex flex-col">
                     <span className="font-semibold text-xs text-foreground">
-                      Chứng chỉ
+                      Certificate
                     </span>
                     <span className="text-[10px] text-muted-foreground">
                       hasCertificate
@@ -637,7 +636,7 @@ export function CustomerOrderFormDialog({
                 <div className="flex items-center justify-between p-2.5 rounded-lg border border-border bg-background">
                   <div className="flex flex-col">
                     <span className="font-semibold text-xs text-foreground">
-                      Thanh toán
+                      Payment
                     </span>
                     <span className="text-[10px] text-muted-foreground">
                       isPaid
@@ -655,13 +654,13 @@ export function CustomerOrderFormDialog({
             {/* Row 6: Note */}
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="order-note" className="text-xs font-semibold">
-                Ghi chú nội bộ
+                Internal Notes
               </Label>
               <Textarea
                 id="order-note"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Ghi chú về khách hàng, yêu cầu đặc biệt..."
+                placeholder="Notes about customer, special requests..."
                 className="text-xs min-h-[70px] resize-none"
                 disabled={isSubmitting}
               />
@@ -675,23 +674,23 @@ export function CustomerOrderFormDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Hủy
+              Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting} className="gap-1.5">
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Đang lưu...</span>
+                  <span>Saving...</span>
                 </>
               ) : isEditMode ? (
                 <>
                   <Save className="size-4" />
-                  <span>Lưu thay đổi</span>
+                  <span>Save Changes</span>
                 </>
               ) : (
                 <>
                   <Plus className="size-4" />
-                  <span>Tạo đơn hàng</span>
+                  <span>Create Order</span>
                 </>
               )}
             </Button>

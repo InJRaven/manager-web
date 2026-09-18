@@ -79,10 +79,10 @@ export const createUserSchema = z.object({
     .min(1, 'Full name is required')
     .max(100, 'Full name cannot exceed 100 characters'),
   email: z
-    .string({ required_error: 'Email là bắt buộc' })
+    .string({ required_error: 'Email is required' })
     .trim()
-    .min(1, 'Email là bắt buộc')
-    .email('Địa chỉ email không đúng định dạng'),
+    .min(1, 'Email is required')
+    .email('Invalid email address format'),
   employeeCode: z
     .string()
     .trim()
@@ -118,12 +118,10 @@ export const updateUserSchema = z.object({
     .min(1, 'Full name is required')
     .max(100, 'Full name cannot exceed 100 characters'),
   email: z
-    .string()
+    .string({ required_error: 'Email is required' })
     .trim()
-    .email('Invalid email address format')
-    .or(z.literal(''))
-    .optional()
-    .default(''),
+    .min(1, 'Email is required')
+    .email('Invalid email address format'),
   employeeCode: z
     .string()
     .trim()
@@ -232,3 +230,25 @@ export const updateCollaboratorSchema = z.object({
 export type UpdateCollaboratorFormValues = z.infer<
   typeof updateCollaboratorSchema
 >;
+
+/**
+ * Position Create & Update Schema
+ * - name: required, 1-50 chars
+ * - description: optional, <= 1000 chars
+ */
+export const positionFormSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Tên chức vụ là bắt buộc')
+    .max(50, 'Tên chức vụ không được vượt quá 50 ký tự'),
+  description: z
+    .string()
+    .trim()
+    .max(1000, 'Mô tả không được vượt quá 1000 ký tự')
+    .optional()
+    .nullable(),
+});
+
+export type PositionFormValues = z.infer<typeof positionFormSchema>;
+

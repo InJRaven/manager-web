@@ -97,14 +97,14 @@ export function SubjectCreateDialog({ open, onOpenChange, onSuccess }: Props) {
               <Label className="font-semibold text-xs text-foreground uppercase tracking-wider">
                 Course Code (Required)
               </Label>
-              <span className="text-[11px] text-muted-foreground font-mono">A-Z, 0-9</span>
+              <span className="text-[11px] text-muted-foreground font-mono">a-z, A-Z, 0-9</span>
             </div>
             <Input
               value={code}
               onChange={(e) =>
-                setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9._-]/g, ''))
+                setCode(e.target.value.replace(/[^a-zA-Z0-9._-]/g, ''))
               }
-              placeholder="e.g. BCJ201C, CS101"
+              placeholder="e.g. BCJ201c, CS101"
               disabled={isSubmitting}
               className="font-mono font-bold text-sm h-9 tracking-wide bg-background"
               autoFocus

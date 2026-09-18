@@ -52,7 +52,7 @@ export function RoleCreateDialog({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<CreateRoleFormValues>({
-    resolver: zodResolver(createRoleSchema),
+    resolver: zodResolver(createRoleSchema) as any,
     defaultValues: {
       name: '',
       description: '',

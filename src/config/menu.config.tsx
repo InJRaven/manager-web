@@ -82,8 +82,13 @@ export const MENU_SIDEBAR: MenuConfig = [
       },
       {
         key: 'coursera_customers',
-        title: 'Khách hàng',
+        title: 'Customer Orders',
         path: '/coursera/customers',
+      },
+      {
+        key: 'coursera_collaborator_orders',
+        title: 'Collaborator Orders',
+        path: '/coursera/collaborator-orders',
       },
     ],
   },
@@ -120,11 +125,6 @@ export const MENU_SIDEBAR: MenuConfig = [
         path: '/attendance',
       },
       {
-        key: 'att_approvals',
-        title: 'Duyệt ca',
-        path: '/attendance/approvals',
-      },
-      {
         key: 'att_shifts',
         title: 'Ca làm việc',
         path: '/shifts',
@@ -156,24 +156,19 @@ export const MENU_SIDEBAR: MenuConfig = [
         title: 'Cấu hình lương',
         children: [
           {
-            key: 'pay_cfg_salaries',
-            title: 'Lương cơ bản',
-            path: '/payroll/config/salaries',
-          },
-          {
             key: 'pay_cfg_rates',
             title: 'Đơn giá ca',
-            path: '/payroll/config/shift-rates',
+            path: '/salaries/config/shift-rates',
           },
           {
             key: 'pay_cfg_allowances',
             title: 'Phụ cấp trách nhiệm',
-            path: '/payroll/config/allowances',
+            path: '/salaries/config/allowances',
           },
           {
             key: 'pay_cfg_commissions',
             title: 'Hoa hồng',
-            path: '/payroll/config/commissions',
+            path: '/salaries/config/commissions',
           },
         ],
       },

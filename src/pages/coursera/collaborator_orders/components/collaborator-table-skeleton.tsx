@@ -25,22 +25,22 @@ export function CollaboratorTableSkeleton() {
             <thead>
               <tr className="border-b border-border bg-muted">
                 <th className="py-2.5 px-4 min-w-50 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Cộng tác viên
+                  Collaborator
                 </th>
                 <th className="py-2.5 px-4 min-w-37.5 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Số điện thoại
+                  Phone Number
                 </th>
                 <th className="py-2.5 px-4 min-w-55 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Ghi chú
+                  Note
                 </th>
                 <th className="py-2.5 px-3 w-27.5 min-w-26.25 max-w-28.75 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider text-center">
-                  Trạng thái
+                  Status
                 </th>
                 <th className="py-2.5 px-3 w-27.5 min-w-26.25 max-w-28.75 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider text-center">
-                  Ngày tạo
+                  Created At
                 </th>
                 <th className="py-2.5 px-2 w-13.75 min-w-12.5 max-w-15 text-center font-bold text-foreground text-xs uppercase tracking-wider">
-                  <span className="sr-only">Thao tác</span>
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>

@@ -51,7 +51,7 @@ export function CollaboratorDialog({
     watch,
     formState: { errors, isSubmitting, isDirty },
   } = useForm<CreateCollaboratorFormValues>({
-    resolver: zodResolver(createCollaboratorSchema),
+    resolver: zodResolver(createCollaboratorSchema) as any,
     defaultValues: {
       fullName: '',
       phone: '',
@@ -72,6 +72,24 @@ export function CollaboratorDialog({
           note: collaborator.note || '',
           isActive: collaborator.isActive,
         });
+
+        // Fetch fresh details via GET /collaborators/:id
+        api
+          .get<CollaboratorItem>(`/collaborators/${collaborator.id}`)
+          .then((res) => {
+            const fresh = (res as any)?.data || res;
+            if (fresh && typeof fresh === 'object' && fresh.fullName) {
+              reset({
+                fullName: fresh.fullName,
+                phone: fresh.phone || '',
+                note: fresh.note || '',
+                isActive: fresh.isActive,
+              });
+            }
+          })
+          .catch(() => {
+            // Keep using the collaborator prop values on error
+          });
       } else {
         reset({
           fullName: '',
@@ -87,7 +105,6 @@ export function CollaboratorDialog({
     setServerError(null);
     try {
       if (isEdit && collaborator) {
-        // Spec 2.4: compute dirty fields only
         const patchDto: UpdateCollaboratorDto = {};
         let hasChanges = false;
 
@@ -116,15 +133,14 @@ export function CollaboratorDialog({
         }
 
         if (!hasChanges) {
-          toast.info('Không có thay đổi nào để cập nhật');
+          toast.info('No changes to update');
           onOpenChange(false);
           return;
         }
 
         await api.patch(`/collaborators/${collaborator.id}`, patchDto);
-        toast.success(`Đã cập nhật cộng tác viên "${data.fullName.trim()}"`);
+        toast.success(`Updated collaborator "${data.fullName.trim()}"`);
       } else {
-        // Spec 2.3: create collaborator
         const createDto: CreateCollaboratorDto = {
           fullName: data.fullName.trim(),
           ...(data.phone?.trim() ? { phone: data.phone.trim() } : {}),
@@ -133,7 +149,7 @@ export function CollaboratorDialog({
         };
 
         await api.post('/collaborators', createDto);
-        toast.success(`Đã thêm cộng tác viên "${data.fullName.trim()}"`);
+        toast.success(`Created collaborator "${data.fullName.trim()}"`);
       }
 
       onSuccess();
@@ -143,17 +159,16 @@ export function CollaboratorDialog({
       const code = err?.response?.data?.code;
       const msg = err?.response?.data?.message;
 
-      // Spec 2.3: 409 DUPLICATE_RESOURCE
       if (status === 409 || code === 'DUPLICATE_RESOURCE') {
         setServerError(
-          'Đã có cộng tác viên tên này. Nếu là người khác, thêm chi tiết để phân biệt — ví dụ "Nguyễn Văn A (Hà Nội)".',
+          'A collaborator with this name already exists. If this is a different person, add a distinction (e.g. "John Doe (Hanoi)").',
         );
       } else if (code === 'COLLABORATOR_NOTHING_TO_UPDATE') {
-        setServerError('Không có trường nào được thay đổi để cập nhật.');
+        setServerError('No fields were changed to update.');
       } else if (status === 404 || code === 'RESOURCE_NOT_FOUND') {
-        setServerError('Không tìm thấy cộng tác viên.');
+        setServerError('Collaborator not found.');
       } else {
-        setServerError(msg || 'Đã có lỗi xảy ra khi lưu cộng tác viên.');
+        setServerError(msg || 'An error occurred while saving collaborator.');
       }
     }
   };
@@ -168,12 +183,12 @@ export function CollaboratorDialog({
             ) : (
               <UserPlus className="size-5 text-primary" />
             )}
-            {isEdit ? 'Sửa thông tin cộng tác viên' : 'Thêm cộng tác viên mới'}
+            {isEdit ? 'Edit Collaborator' : 'Add New Collaborator'}
           </DialogTitle>
           <DialogDescription>
             {isEdit
-              ? 'Chỉnh sửa thông tin liên hệ và trạng thái hợp tác của cộng tác viên.'
-              : 'Tạo hồ sơ cộng tác viên để ghi nhận đơn hàng và tính hoa hồng đối tác.'}
+              ? 'Update contact details and partnership status of the collaborator.'
+              : 'Create a collaborator profile to track referred orders.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -182,11 +197,11 @@ export function CollaboratorDialog({
             {/* Full Name */}
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-semibold">
-                Họ và tên <span className="text-destructive">*</span>
+                Full Name <span className="text-destructive">*</span>
               </Label>
               <Input
                 {...register('fullName')}
-                placeholder="VD: Nguyễn Văn A (Hà Nội)"
+                placeholder="e.g. John Doe (Hanoi)"
                 className={`h-9 text-xs ${
                   errors.fullName
                     ? 'border-destructive focus-visible:ring-destructive/30'
@@ -203,10 +218,10 @@ export function CollaboratorDialog({
 
             {/* Phone */}
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs font-semibold">Số điện thoại</Label>
+              <Label className="text-xs font-semibold">Phone Number</Label>
               <Input
                 {...register('phone')}
-                placeholder="09... hoặc +84..."
+                placeholder="09... or +84..."
                 className={`h-9 text-xs font-mono ${
                   errors.phone
                     ? 'border-destructive focus-visible:ring-destructive/30'
@@ -220,17 +235,17 @@ export function CollaboratorDialog({
                 </span>
               )}
               <span className="text-[11px] text-muted-foreground">
-                Định dạng chuẩn 9-11 chữ số sau đầu số 0 hoặc +84 (tùy chọn).
+                Standard 9-11 digits starting with 0 or +84 (optional).
               </span>
             </div>
 
             {/* Note */}
             <div className="flex flex-col gap-1.5">
-              <Label className="text-xs font-semibold">Ghi chú đối tác</Label>
+              <Label className="text-xs font-semibold">Internal Note</Label>
               <textarea
                 {...register('note')}
                 rows={3}
-                placeholder="VD: Giới thiệu khách khu vực Hà Nội, kênh Zalo..."
+                placeholder="e.g. Referred via Hanoi community, Zalo..."
                 className={`w-full rounded-md border border-input bg-transparent px-3 py-2 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 ${
                   errors.note ? 'border-destructive' : ''
                 }`}
@@ -247,12 +262,12 @@ export function CollaboratorDialog({
             <div className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/20">
               <div className="flex flex-col gap-0.5">
                 <span className="text-xs font-semibold text-foreground">
-                  Trạng thái hợp tác
+                  Partnership Status
                 </span>
                 <span className="text-[11px] text-muted-foreground">
                   {isActive
-                    ? 'Đang hợp tác (cho phép chọn gán vào đơn hàng mới)'
-                    : 'Ngừng hợp tác (ẩn khỏi danh sách chọn khi tạo đơn mới)'}
+                    ? 'Active (selectable when creating new orders)'
+                    : 'Inactive (hidden from order creation dropdowns)'}
                 </span>
               </div>
               <Switch
@@ -278,7 +293,7 @@ export function CollaboratorDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Hủy
+              Cancel
             </Button>
             <Button
               type="submit"
@@ -286,7 +301,7 @@ export function CollaboratorDialog({
               className="gap-1.5"
             >
               {isSubmitting && <Loader2 className="size-4 animate-spin" />}
-              {isEdit ? 'Lưu thay đổi' : 'Tạo cộng tác viên'}
+              {isEdit ? 'Save Changes' : 'Create Collaborator'}
             </Button>
           </DialogFooter>
         </form>

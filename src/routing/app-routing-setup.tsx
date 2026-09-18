@@ -3,10 +3,20 @@ import { OnboardingGuard } from '@/auth/components/onboarding-guard';
 import { RequireAuth } from '@/auth/require-auth';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
-import { CustomerOrdersPage, SubjectsPage } from '@/pages/coursera';
+import { AttendancePage } from '@/pages/attendance_record/attendance';
+import { AttendancePeriodsPage } from '@/pages/attendance_record/attendance_periods';
+import { ShiftsPage } from '@/pages/attendance_record/shifts';
+import { ViolationsPage } from '@/pages/attendance_record/violations';
+import {
+  CollaboratorOrdersPage,
+  CustomerOrdersPage,
+  SubjectsPage,
+} from '@/pages/coursera';
 import { Dashboards } from '@/pages/dashboards';
 import { MenuPage } from '@/pages/menu';
 import { RolesPage } from '@/pages/roles';
+import { SalaryConfigPage } from '@/pages/salaries';
+import { PayrollPage } from '@/pages/payroll';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
@@ -33,6 +43,28 @@ export function AppRoutingSetup() {
               path="/coursera/customer-orders"
               element={<Navigate to="/coursera/customers" replace />}
             />
+            <Route
+              path="/coursera/collaborator-orders"
+              element={<CollaboratorOrdersPage />}
+            />
+            <Route
+              path="/coursera/collaborators"
+              element={
+                <Navigate
+                  to="/coursera/collaborator-orders?tab=collaborators"
+                  replace
+                />
+              }
+            />
+            <Route
+              path="/collaborators"
+              element={
+                <Navigate
+                  to="/coursera/collaborator-orders?tab=collaborators"
+                  replace
+                />
+              }
+            />
             {/* MENU MANAGEMENT PAGE */}
             <Route path="/settings/menus" element={<MenuPage />} />
             {/* USERS & COLLABORATORS MANAGEMENT (NHÂN SỰ) */}
@@ -45,8 +77,69 @@ export function AppRoutingSetup() {
               path="/users/new"
               element={<Navigate to="/users" replace />}
             />
+            {/* ATTENDANCE (CHẤM CÔNG & DUYỆT CA) */}
+            <Route path="/attendance" element={<AttendancePage />} />
+            <Route
+              path="/attendance/approvals"
+              element={<Navigate to="/attendance?tab=approvals" replace />}
+            />
+            {/* ATTENDANCE PERIODS (KỲ CHẤM CÔNG) */}
+            <Route
+              path="/attendance/periods"
+              element={<Navigate to="/attendance?tab=periods" replace />}
+            />
+            <Route
+              path="/periods"
+              element={<Navigate to="/attendance?tab=periods" replace />}
+            />
+            {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT) */}
+            <Route path="/violations" element={<ViolationsPage />} />
+            <Route
+              path="/attendance/violations"
+              element={<Navigate to="/violations" replace />}
+            />
+            {/* SHIFTS (CA LÀM VIỆC) */}
+            <Route path="/shifts" element={<ShiftsPage />} />
+            <Route
+              path="/attendance/shifts"
+              element={<Navigate to="/shifts" replace />}
+            />
             {/* ROLES & PERMISSIONS PAGE */}
             <Route path="/roles" element={<RolesPage />} />
+            {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG) */}
+            <Route path="/salaries/config" element={<SalaryConfigPage />} />
+            <Route path="/salaries/config/" element={<SalaryConfigPage />} />
+            <Route
+              path="/salaries/config/shift-rates"
+              element={<SalaryConfigPage defaultTab="shift-rates" />}
+            />
+            <Route
+              path="/salaries/config/allowances"
+              element={<SalaryConfigPage defaultTab="allowances" />}
+            />
+            {/* PAYROLL (BẢNG LƯƠNG TOÀN CÔNG TY) */}
+            <Route path="/payroll" element={<PayrollPage />} />
+            {/* BACKWARD COMPATIBILITY REDIRECTS FOR /payroll/config/* */}
+            <Route
+              path="/payroll/config/salaries"
+              element={<Navigate to="/salaries/config/shift-rates" replace />}
+            />
+            <Route
+              path="/payroll/config/base"
+              element={<Navigate to="/salaries/config/shift-rates" replace />}
+            />
+            <Route
+              path="/payroll/config/shift-rates"
+              element={<Navigate to="/salaries/config/shift-rates" replace />}
+            />
+            <Route
+              path="/payroll/config/allowances"
+              element={<Navigate to="/salaries/config/allowances" replace />}
+            />
+            <Route
+              path="/payroll/config"
+              element={<Navigate to="/salaries/config/shift-rates" replace />}
+            />
             {/* USER PROFILE ROUTES */}
             <Route
               path="/account"

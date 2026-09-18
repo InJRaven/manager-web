@@ -1,7 +1,7 @@
 // InJ Auth Contracts & Models based on PROMPT_FRONTEND.md
 
 export interface LoginRequest {
-  username: string;
+  identifier: string;
   password: string;
   audience?: 'web' | 'extension';
 }
@@ -10,7 +10,7 @@ export interface AuthUser {
   id: number;
   username: string;
   fullName: string;
-  email?: string;
+  email: string;
   emailVerified?: boolean;
   mustChangePassword?: boolean;
 }
@@ -83,7 +83,7 @@ export interface SessionItem {
 export interface UserProfile {
   id: number;
   username: string;
-  email: string | null;
+  email: string;
   emailVerified?: boolean;
   mustChangePassword?: boolean;
   fullName: string;

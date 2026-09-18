@@ -19,7 +19,7 @@ export interface AuthContextType {
   permissions: string[];
   isAdmin: boolean;
   login: (
-    username: string,
+    identifier: string,
     password: string,
     audience?: 'web' | 'extension',
   ) => Promise<LoginResult>;

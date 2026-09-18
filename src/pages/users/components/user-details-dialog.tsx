@@ -226,9 +226,7 @@ export function UserDetailsDialog({
                     <Mail className="size-3.5" /> Email
                   </span>
                   <span className="font-medium text-foreground">
-                    {activeUser.email || (
-                      <span className="text-muted-foreground/60 italic">Chưa có</span>
-                    )}
+                    {activeUser.email}
                   </span>
                 </div>
 

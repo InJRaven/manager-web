@@ -26,17 +26,31 @@ export interface UserProfile {
   bankName?: string | null;
 }
 
+export interface Position {
+  id: number;
+  name: string;
+  description?: string | null;
+  userCount: number;
+  defaultSalary?: string | null; // NUMERIC(12,2) as string, absent if user lacks salaries:view
+}
+
 export interface PositionOption {
   id: number;
   name: string;
-  defaultSalary: string | null; // String from NUMERIC column
-  description: string | null;
+  description?: string | null;
+  defaultSalary?: string | null;
+  userCount?: number;
+}
+
+export interface PositionInUseDetails {
+  userCount?: number;
+  commissionRuleCount?: number;
 }
 
 export interface UserListItem {
   id: number;
   username: string;
-  email: string | null;
+  email: string;
   emailVerified?: boolean;
   mustChangePassword?: boolean;
   fullName: string;
@@ -70,7 +84,7 @@ export interface UserListResponse {
 export interface CreateUserDto {
   username: string;
   password: string;
-  email?: string;
+  email: string;
   fullName?: string;
   employeeCode?: string;
   department?: string;
@@ -82,7 +96,7 @@ export interface CreateUserDto {
 }
 
 export interface UpdateUserDto {
-  email?: string | null;
+  email?: string;
   fullName?: string | null;
   employeeCode?: string | null;
   department?: string | null;

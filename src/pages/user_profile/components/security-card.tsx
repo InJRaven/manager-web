@@ -124,8 +124,8 @@ export function SecurityCard({
                     Địa chỉ Email
                   </span>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  {user.email || 'Chưa cập nhật email'}
+                <p className="text-xs text-muted-foreground font-mono">
+                  {user.email}
                 </p>
               </div>
               <div className="shrink-0">

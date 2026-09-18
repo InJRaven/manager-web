@@ -39,19 +39,25 @@ export function UserTableSkeleton() {
                 <th className="py-2.5 px-4 min-w-[180px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
                   Email & Department
                 </th>
-                <th className="py-2.5 px-4 min-w-40 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
+                <th className="py-2.5 px-4 min-w-[160px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
+                  Position
+                </th>
+                <th className="py-2.5 px-4 min-w-[160px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
                   Roles
                 </th>
-                <th className="py-2.5 px-4 min-w-34 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
+                <th className="py-2.5 px-4 w-[130px] min-w-[120px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
                   Employment
                 </th>
-                <th className="py-2.5 px-4 min-w-32 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
+                <th className="py-2.5 px-4 w-[130px] min-w-[120px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
                   Login Access
                 </th>
-                <th className="py-2.5 px-4 min-w-30 border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
+                <th className="py-2.5 px-4 w-[110px] min-w-[100px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
                   Hire Date
                 </th>
-                <th className="py-2.5 px-4 min-w-10 max-w-[50px] text-center font-bold text-foreground text-xs uppercase tracking-wider">
+                <th className="py-2.5 px-4 w-[120px] min-w-[110px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
+                  Last Login
+                </th>
+                <th className="py-2.5 px-4 w-[45px] min-w-[40px] max-w-[50px] text-center font-bold text-foreground text-xs uppercase tracking-wider">
                   <span className="sr-only">Actions</span>
                 </th>
               </tr>
@@ -75,22 +81,28 @@ export function UserTableSkeleton() {
                       <Skeleton className="h-3 w-20 rounded" />
                     </div>
                   </td>
-                  <td className="py-3 px-4 min-w- 40 border-e border-border">
+                  <td className="py-3 px-4 min-w-[160px] border-e border-border">
+                    <Skeleton className="h-5 w-24 rounded" />
+                  </td>
+                  <td className="py-3 px-4 min-w-[160px] border-e border-border">
                     <div className="flex gap-1.5 flex-wrap">
                       <Skeleton className="h-5 w-16 rounded-full" />
                       <Skeleton className="h-5 w-14 rounded-full" />
                     </div>
                   </td>
                   <td className="py-3 px-4 w-[130px] min-w-[120px] border-e border-border">
-                    <Skeleton className="h-5 w-24 rounded-full" />
-                  </td>
-                  <td className="py-3 px-4 w-[120px] min-w-[110px] border-e border-border">
                     <Skeleton className="h-5 w-20 rounded-full" />
                   </td>
-                  <td className="py-3 px-4 w-[110px] min-w-[100px] border-e border-border">
-                    <Skeleton className="h-4 w-20 rounded" />
+                  <td className="py-3 px-4 w-[130px] min-w-[120px] border-e border-border">
+                    <Skeleton className="h-5 w-16 rounded-full" />
                   </td>
-                  <td className="py-3 px-4 w-[45px] min-w-10 max-w-[50px]">
+                  <td className="py-3 px-4 w-[110px] min-w-[100px] border-e border-border">
+                    <Skeleton className="h-4 w-16 rounded" />
+                  </td>
+                  <td className="py-3 px-4 w-[120px] min-w-[110px] border-e border-border">
+                    <Skeleton className="h-4 w-16 rounded" />
+                  </td>
+                  <td className="py-3 px-4 w-[45px] min-w-[40px] max-w-[50px]">
                     <div className="flex justify-center">
                       <Skeleton className="size-6 rounded" />
                     </div>

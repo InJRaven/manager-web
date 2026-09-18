@@ -308,7 +308,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         password,
         fullName: fullName.trim(),
         employmentStatus,
-        ...(email.trim() ? { email: email.trim() } : {}),
+        email: email.trim(),
         ...(employeeCode.trim() ? { employeeCode: employeeCode.trim() } : {}),
         ...(department.trim() ? { department: department.trim() } : {}),
         ...(positionId ? { positionId: Number(positionId) } : {}),
@@ -336,7 +336,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         for (const f of details.fields) {
           if (f === 'username')
             errors.username = 'This username is already taken';
-          if (f === 'email') errors.email = 'This email is already in use';
+          if (f === 'email')
+            errors.email = 'This email is already in use by another account';
           if (f === 'employeeCode')
             errors.employeeCode = 'This employee code is already in use';
         }
@@ -454,9 +455,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                   <Input
                     value={username}
                     onChange={(e) => {
-                      setUsername(
-                        e.target.value.toLowerCase().replace(/\s+/g, ''),
-                      );
+                      setUsername(e.target.value.replace(/\s+/g, ''));
                       if (fieldErrors.username) {
                         setFieldErrors((prev) => ({ ...prev, username: '' }));
                       }
@@ -604,6 +603,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                     }`}
                     disabled={isSubmitting}
                   />
+                  <p className="text-[11px] text-muted-foreground">
+                    This is the email used for signing in.
+                  </p>
                   {fieldErrors.email && (
                     <span className="text-[11px] text-destructive">
                       {fieldErrors.email}
@@ -673,14 +675,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                       </SelectItem>
                       {positions.map((pos) => (
                         <SelectItem key={pos.id} value={String(pos.id)}>
-                          <div className="flex items-center gap-2">
-                            <span>{pos.name}</span>
-                            {pos.defaultSalary && (
-                              <span className="text-[11px] text-muted-foreground font-mono">
-                                ({formatSalaryVND(pos.defaultSalary)})
-                              </span>
-                            )}
-                          </div>
+                          {pos.name}
                         </SelectItem>
                       ))}
                     </SelectContent>

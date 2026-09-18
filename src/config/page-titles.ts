@@ -17,15 +17,28 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
 
   // Profile & Account
   '/account/profile': { title: 'Hồ sơ cá nhân', category: 'Tài khoản' },
-  '/account/home/user-profile': { title: 'Hồ sơ cá nhân', category: 'Tài khoản' },
-  '/public-profile/profiles/default': { title: 'Hồ sơ cá nhân', category: 'Tài khoản' },
+  '/account/home/user-profile': {
+    title: 'Hồ sơ cá nhân',
+    category: 'Tài khoản',
+  },
+  '/public-profile/profiles/default': {
+    title: 'Hồ sơ cá nhân',
+    category: 'Tài khoản',
+  },
   '/account': { title: 'Tài khoản', category: 'Tài khoản' },
 
   // Coursera
   '/coursera': { title: 'Coursera', category: 'Coursera' },
   '/coursera/subjects': { title: 'Môn học Coursera', category: 'Coursera' },
-  '/coursera/customers': { title: 'Khách hàng Coursera', category: 'Coursera' },
-  '/coursera/customer-orders': { title: 'Đơn hàng Coursera', category: 'Coursera' },
+  '/coursera/customers': { title: 'Customer Orders', category: 'Coursera' },
+  '/coursera/customer-orders': {
+    title: 'Customer Orders',
+    category: 'Coursera',
+  },
+  '/coursera/collaborator-orders': {
+    title: 'Collaborator Orders',
+    category: 'Coursera',
+  },
 
   // Nhân sự (HR)
   '/users': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
@@ -35,17 +48,45 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
 
   // Chấm công
   '/attendance': { title: 'Bảng chấm công', category: 'Chấm công' },
-  '/attendance/approvals': { title: 'Duyệt ca làm việc', category: 'Chấm công' },
+  '/attendance/approvals': {
+    title: 'Duyệt ca làm việc',
+    category: 'Chấm công',
+  },
   '/shifts': { title: 'Ca làm việc', category: 'Chấm công' },
   '/attendance/periods': { title: 'Kỳ chấm công', category: 'Chấm công' },
   '/violations': { title: 'Vi phạm', category: 'Chấm công' },
 
-  // Lương (Payroll)
+  // Lương (Payroll & Salaries)
   '/payroll': { title: 'Bảng lương', category: 'Lương' },
-  '/payroll/config/salaries': { title: 'Lương cơ bản', category: 'Cấu hình lương' },
-  '/payroll/config/shift-rates': { title: 'Đơn giá ca', category: 'Cấu hình lương' },
-  '/payroll/config/allowances': { title: 'Phụ cấp trách nhiệm', category: 'Cấu hình lương' },
-  '/payroll/config/commissions': { title: 'Hoa hồng', category: 'Cấu hình lương' },
+  '/salaries/config': {
+    title: 'Cấu hình lương',
+    category: 'Cấu hình lương',
+  },
+  '/salaries/config/shift-rates': {
+    title: 'Đơn giá ca',
+    category: 'Cấu hình lương',
+  },
+  '/salaries/config/allowances': {
+    title: 'Phụ cấp trách nhiệm',
+    category: 'Cấu hình lương',
+  },
+  '/salaries/config/commissions': {
+    title: 'Hoa hồng',
+    category: 'Cấu hình lương',
+  },
+  // Backward compatibility routes
+  '/payroll/config/shift-rates': {
+    title: 'Đơn giá ca',
+    category: 'Cấu hình lương',
+  },
+  '/payroll/config/allowances': {
+    title: 'Phụ cấp trách nhiệm',
+    category: 'Cấu hình lương',
+  },
+  '/payroll/config/commissions': {
+    title: 'Hoa hồng',
+    category: 'Cấu hình lương',
+  },
 
   // Hệ thống
   '/settings/menus': { title: 'Quản lý menu', category: 'Hệ thống' },
@@ -59,7 +100,10 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/auth/onboarding': { title: 'Khởi tạo hồ sơ ban đầu', category: 'Xác thực' },
   '/auth/classic/signin': { title: 'Đăng nhập', category: 'Xác thực' },
   '/auth/classic/signup': { title: 'Đăng ký', category: 'Xác thực' },
-  '/auth/classic/2fa': { title: 'Xác thực hai lớp (2FA)', category: 'Xác thực' },
+  '/auth/classic/2fa': {
+    title: 'Xác thực hai lớp (2FA)',
+    category: 'Xác thực',
+  },
 
   // Errors
   '/error/404': { title: 'Không tìm thấy trang', category: 'Lỗi' },

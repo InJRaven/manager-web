@@ -69,10 +69,9 @@ export const CustomerOrdersPage = () => {
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarPageTitle text="Khách hàng Coursera" />
+            <ToolbarPageTitle text="Customer Orders" />
             <ToolbarDescription>
-              Quản lý tài khoản học Coursera và các đơn hàng môn học của khách
-              lẻ.
+              Manage Coursera learning accounts and direct customer course orders.
             </ToolbarDescription>
           </ToolbarHeading>
         </Toolbar>
@@ -81,12 +80,12 @@ export const CustomerOrdersPage = () => {
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
             <ShieldAlert className="size-12 text-destructive mb-3" />
             <h3 className="text-base font-semibold text-foreground mb-1">
-              Không có quyền truy cập
+              Access Denied
             </h3>
             <p className="text-xs text-muted-foreground max-w-md">
-              Bạn không có quyền <code>customer_orders:view</code> để xem thông
-              tin khách hàng Coursera. Vui lòng liên hệ quản trị viên để được
-              cấp quyền.
+              You do not have <code>customer_orders:view</code> permission to
+              view Coursera customer orders. Please contact an administrator for
+              access.
             </p>
           </CardContent>
         </Card>
@@ -98,15 +97,15 @@ export const CustomerOrdersPage = () => {
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Khách hàng Coursera" />
+          <ToolbarPageTitle text="Customer Orders" />
           <ToolbarDescription>
-            Quản lý tài khoản Coursera dùng chung, tiến độ học các môn, chứng
-            chỉ và kiểm tra trạng thái đăng nhập.
+            Manage shared Coursera accounts, course progress, certificates, and
+            check login status.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>
 
-      {/* Two Tabs: Đơn hàng & Tài khoản */}
+      {/* Two Tabs: Orders & Accounts */}
       <Tabs
         value={currentTab}
         onValueChange={handleTabChange}
@@ -118,14 +117,14 @@ export const CustomerOrdersPage = () => {
             className="gap-2 text-xs font-semibold py-2.5"
           >
             <BookOpen className="size-4" />
-            <span>Danh sách Đơn hàng</span>
+            <span>Orders List</span>
           </TabsTrigger>
           <TabsTrigger
             value="accounts"
             className="gap-2 text-xs font-semibold py-2.5"
           >
             <Users className="size-4" />
-            <span>Tài khoản Coursera</span>
+            <span>Coursera Accounts</span>
           </TabsTrigger>
         </TabsList>
 

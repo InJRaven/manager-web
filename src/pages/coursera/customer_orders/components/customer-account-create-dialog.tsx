@@ -43,7 +43,7 @@ export function CustomerAccountCreateDialog({
     reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateCustomerAccountFormValues>({
-    resolver: zodResolver(createCustomerAccountSchema),
+    resolver: zodResolver(createCustomerAccountSchema) as any,
     defaultValues: {
       customerName: '',
       courseraAccount: '',
@@ -79,7 +79,7 @@ export function CustomerAccountCreateDialog({
         '/coursera/customer-accounts',
         payload,
       );
-      toast.success(`Đã tạo tài khoản cho khách "${res.customerName}"`);
+      toast.success(`Created account for customer "${res.customerName}"`);
       onSuccess(res);
       onOpenChange(false);
     } catch (err: any) {
@@ -87,9 +87,9 @@ export function CustomerAccountCreateDialog({
       const msg = err?.response?.data?.message;
 
       if (code === 'DUPLICATE_RESOURCE') {
-        setErrorMsg('Tài khoản Coursera này đã tồn tại trong hệ thống.');
+        setErrorMsg('This Coursera account already exists in the system.');
       } else {
-        setErrorMsg(msg || 'Có lỗi xảy ra khi tạo tài khoản.');
+        setErrorMsg(msg || 'An error occurred while creating the account.');
       }
     }
   };
@@ -100,10 +100,10 @@ export function CustomerAccountCreateDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <Plus className="size-5 text-primary" />
-            <span>Thêm tài khoản Coursera mới</span>
+            <span>Add New Coursera Account</span>
           </DialogTitle>
           <DialogDescription>
-            Tạo thông tin khách hàng và tài khoản học tập Coursera dùng chung cho nhiều môn học.
+            Create customer profile and shared Coursera learning account used across multiple courses.
           </DialogDescription>
         </DialogHeader>
 
@@ -119,12 +119,12 @@ export function CustomerAccountCreateDialog({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="create-acc-name" className="text-xs font-semibold">
-                  Tên khách hàng <span className="text-destructive">*</span>
+                  Customer Name <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="create-acc-name"
                   {...register('customerName')}
-                  placeholder="e.g. Nguyễn Văn A"
+                  placeholder="e.g. John Doe"
                   className={`h-9 text-xs ${
                     errors.customerName ? 'border-destructive' : ''
                   }`}
@@ -140,12 +140,12 @@ export function CustomerAccountCreateDialog({
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="create-acc-email" className="text-xs font-semibold">
-                  Tài khoản Coursera (Email) <span className="text-destructive">*</span>
+                  Coursera Account (Email) <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="create-acc-email"
                   {...register('courseraAccount')}
-                  placeholder="e.g. vana@gmail.com"
+                  placeholder="e.g. johndoe@gmail.com"
                   className={`font-mono h-9 text-xs ${
                     errors.courseraAccount ? 'border-destructive' : ''
                   }`}
@@ -162,14 +162,14 @@ export function CustomerAccountCreateDialog({
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="create-acc-pwd" className="text-xs font-semibold flex items-center gap-1.5">
                 <Lock className="size-3.5 text-muted-foreground" />
-                Mật khẩu Coursera (Tuỳ chọn)
+                Coursera Password (Optional)
               </Label>
               <div className="relative">
                 <Input
                   id="create-acc-pwd"
                   type={showPassword ? 'text' : 'password'}
                   {...register('password')}
-                  placeholder="Nhập mật khẩu nếu có..."
+                  placeholder="Enter password if available..."
                   className={`font-mono h-9 text-xs pr-9 ${
                     errors.password ? 'border-destructive' : ''
                   }`}
@@ -179,7 +179,7 @@ export function CustomerAccountCreateDialog({
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  title={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? (
                     <EyeOff className="size-4" />
@@ -197,12 +197,12 @@ export function CustomerAccountCreateDialog({
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="create-acc-note" className="text-xs font-semibold">
-                Ghi chú
+                Note
               </Label>
               <Textarea
                 id="create-acc-note"
                 {...register('note')}
-                placeholder="Ghi chú về khách hàng..."
+                placeholder="Customer notes..."
                 className="text-xs min-h-[60px] resize-none"
                 disabled={isSubmitting}
               />
@@ -216,18 +216,18 @@ export function CustomerAccountCreateDialog({
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
             >
-              Hủy
+              Cancel
             </Button>
             <Button type="submit" disabled={isSubmitting} className="gap-1.5">
               {isSubmitting ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  <span>Đang tạo...</span>
+                  <span>Creating...</span>
                 </>
               ) : (
                 <>
                   <Plus className="size-4" />
-                  <span>Tạo tài khoản</span>
+                  <span>Create Account</span>
                 </>
               )}
             </Button>

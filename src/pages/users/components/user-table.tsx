@@ -41,6 +41,7 @@ import {
   Eye,
   UserCircle,
   Loader2,
+  Briefcase,
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '@/auth/context/auth-context';
@@ -63,6 +64,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import {
   EmploymentStatus,
   formatRoleName,
+  PositionOption,
   UserListItem,
   UserListResponse,
   UserRole,
@@ -174,6 +176,24 @@ export function UserTable() {
       staleTime: 5 * 60 * 1000,
     },
   );
+
+  // Fetch available positions for name mapping
+  const { data: availablePositions = [] } = useApiQuery<PositionOption[]>(
+    ['users', 'positions'],
+    '/users/positions',
+    {
+      staleTime: 5 * 60 * 1000,
+    },
+  );
+
+  const positionMap = useMemo(() => {
+    const map = new Map<number | string, string>();
+    for (const p of availablePositions) {
+      map.set(p.id, p.name);
+      map.set(String(p.id), p.name);
+    }
+    return map;
+  }, [availablePositions]);
 
   // When unassignedOnly is activated, clear roleFilter (submitting both causes 400)
   const handleToggleUnassigned = () => {
@@ -344,20 +364,14 @@ export function UserTable() {
           const user = row.original;
           return (
             <div className="flex flex-col gap-0.5 py-1">
-              {user.email ? (
-                <a
-                  href={`mailto:${user.email}`}
-                  className="text-xs text-foreground hover:text-primary transition-colors flex items-center gap-1 truncate"
-                  title={user.email}
-                >
-                  <Mail className="size-3 text-muted-foreground shrink-0" />
-                  <span className="truncate">{user.email}</span>
-                </a>
-              ) : (
-                <span className="text-xs text-muted-foreground/60 italic">
-                  No email
-                </span>
-              )}
+              <a
+                href={`mailto:${user.email}`}
+                className="text-xs text-foreground hover:text-primary transition-colors flex items-center gap-1 truncate"
+                title={user.email}
+              >
+                <Mail className="size-3 text-muted-foreground shrink-0" />
+                <span className="truncate">{user.email}</span>
+              </a>
               <span className="text-[11px] text-muted-foreground truncate">
                 {user.department || 'Unassigned'}
               </span>
@@ -370,6 +384,45 @@ export function UserTable() {
           headerClassName: 'min-w-[180px]',
           cellClassName: 'min-w-[180px]',
           skeleton: <Skeleton className="h-4 w-32 rounded" />,
+        },
+      },
+      {
+        id: 'position',
+        header: () => (
+          <span className={headerClass}>Position</span>
+        ),
+        cell: ({ row }) => {
+          const user = row.original;
+          const posName =
+            user.position?.name ||
+            (user.positionId ? positionMap.get(user.positionId) : null);
+
+          if (!posName) {
+            return (
+              <span className="text-muted-foreground/40 text-xs italic">—</span>
+            );
+          }
+
+          return (
+            <div className="flex items-center gap-1.5 py-1">
+              <Badge
+                variant="outline"
+                size="sm"
+                className="font-medium text-xs text-foreground bg-muted/40 border-border/80 truncate max-w-[170px]"
+                title={posName}
+              >
+                <Briefcase className="size-3 text-primary shrink-0 mr-1" />
+                <span className="truncate">{posName}</span>
+              </Badge>
+            </div>
+          );
+        },
+        enableSorting: false,
+        size: 160,
+        meta: {
+          headerClassName: 'min-w-[160px]',
+          cellClassName: 'min-w-[160px]',
+          skeleton: <Skeleton className="h-5 w-24 rounded" />,
         },
       },
       {
@@ -637,7 +690,7 @@ export function UserTable() {
         },
       },
     ],
-    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete],
+    [currentUserId, canUpdate, canAssignRoles, canCreate, canDelete, positionMap],
   );
 
   const table = useReactTable({

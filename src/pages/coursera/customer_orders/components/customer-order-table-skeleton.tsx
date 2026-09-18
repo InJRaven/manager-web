@@ -11,20 +11,37 @@ export function CustomerOrderTableSkeleton() {
   return (
     <Card className="border border-border shadow-xs">
       {/* Header Skeleton */}
-      <CardHeader className="py-4 px-6 border-b border-border flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 grow">
-          <Skeleton className="h-8 w-full sm:w-72 rounded-md" />
-          <Skeleton className="h-8 w-36 rounded-md" />
-          <Skeleton className="h-8 w-36 rounded-md" />
-          <Skeleton className="h-8 w-28 rounded-md" />
-          <Skeleton className="h-8 w-28 rounded-md" />
-          <Skeleton className="h-8 w-28 rounded-md" />
+      <CardHeader className="py-4 px-5 border-b border-border flex flex-col gap-3 items-stretch w-full">
+        {/* Top Row: Search & Action Buttons */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
+          <Skeleton className="h-9 w-full sm:w-80 rounded-md" />
+          <CardToolbar className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+            <Skeleton className="h-9 w-28 rounded-md" />
+            <Skeleton className="h-9 w-32 rounded-md" />
+            <Skeleton className="h-9 w-9 rounded-md" />
+          </CardToolbar>
         </div>
-        <CardToolbar className="flex items-center gap-2 shrink-0">
-          <Skeleton className="h-8 w-24 rounded-md" />
-          <Skeleton className="h-8 w-28 rounded-md" />
-          <Skeleton className="h-8 w-8 rounded-md" />
-        </CardToolbar>
+
+        {/* Bottom Row: Secondary Filters & Record Count */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border/50 w-full">
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Course Filter */}
+            <Skeleton className="h-8 w-[130px] rounded-md" />
+            {/* Credential Status Filter */}
+            <Skeleton className="h-8 w-[145px] rounded-md" />
+            {/* Quick Toggle Button */}
+            <Skeleton className="h-8 w-36 rounded-md" />
+            {/* Assignee Filter */}
+            <Skeleton className="h-8 w-36 rounded-md" />
+            {/* Completed Filter */}
+            <Skeleton className="h-8 w-[130px] rounded-md" />
+            {/* Certificate Filter */}
+            <Skeleton className="h-8 w-[135px] rounded-md" />
+            {/* Paid Filter */}
+            <Skeleton className="h-8 w-[140px] rounded-md" />
+          </div>
+          <Skeleton className="h-4 w-24 rounded-md ml-auto" />
+        </div>
       </CardHeader>
 
       {/* Table Skeleton */}
@@ -36,41 +53,35 @@ export function CustomerOrderTableSkeleton() {
                 <th className="py-3 px-3 w-12 text-center border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
                   #
                 </th>
-                <th className="py-3 px-4 min-w-[150px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Khách hàng
-                </th>
                 <th className="py-3 px-3 min-w-[90px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Mã môn
+                  Course Code
                 </th>
                 <th className="py-3 px-4 min-w-[180px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Tài khoản Coursera
+                  Account
                 </th>
                 <th className="py-3 px-3 min-w-[140px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Mật khẩu
+                  Password
                 </th>
                 <th className="py-3 px-4 min-w-[120px] text-right border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Giá
+                  Price
                 </th>
                 <th className="py-3 px-3 min-w-[130px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Phụ trách
+                  Assignee
                 </th>
                 <th className="py-3 px-3 w-24 text-center border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Học xong
+                  Completed
                 </th>
                 <th className="py-3 px-3 w-24 text-center border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Chứng chỉ
+                  Certificate
                 </th>
                 <th className="py-3 px-3 w-28 text-center border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Thanh toán
+                  Payment
                 </th>
                 <th className="py-3 px-3 min-w-[130px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Ghi chú
-                </th>
-                <th className="py-3 px-3 min-w-[110px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider">
-                  Ngày tạo
+                  Note
                 </th>
                 <th className="py-3 px-3 w-14 text-center font-bold text-foreground text-xs uppercase tracking-wider">
-                  <span className="sr-only">Thao tác</span>
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
@@ -81,45 +92,49 @@ export function CustomerOrderTableSkeleton() {
                   <td className="py-3.5 px-3 text-center border-e border-border">
                     <Skeleton className="h-4 w-5 mx-auto rounded" />
                   </td>
-                  <td className="py-3.5 px-4 border-e border-border">
-                    <div className="space-y-1">
-                      <Skeleton className="h-4 w-28 rounded" />
-                      <Skeleton className="h-3 w-20 rounded" />
-                    </div>
-                  </td>
+                  {/* Course Code */}
                   <td className="py-3.5 px-3 border-e border-border">
                     <Skeleton className="h-5 w-16 rounded-full" />
                   </td>
+                  {/* Account */}
                   <td className="py-3.5 px-4 border-e border-border">
-                    <Skeleton className="h-4 w-36 rounded" />
+                    <div className="space-y-1">
+                      <Skeleton className="h-4 w-36 rounded" />
+                      <Skeleton className="h-3 w-20 rounded" />
+                    </div>
                   </td>
+                  {/* Password */}
                   <td className="py-3.5 px-3 border-e border-border">
                     <Skeleton className="h-4 w-20 rounded" />
                   </td>
+                  {/* Price */}
                   <td className="py-3.5 px-4 text-right border-e border-border">
                     <Skeleton className="h-4 w-20 ml-auto rounded" />
                   </td>
+                  {/* Assignee */}
                   <td className="py-3.5 px-3 border-e border-border">
                     <div className="flex items-center gap-1.5">
                       <Skeleton className="size-5 rounded-full" />
                       <Skeleton className="h-3.5 w-20 rounded" />
                     </div>
                   </td>
+                  {/* Completed */}
                   <td className="py-3.5 px-3 text-center border-e border-border">
                     <Skeleton className="h-5 w-16 mx-auto rounded-full" />
                   </td>
+                  {/* Certificate */}
                   <td className="py-3.5 px-3 text-center border-e border-border">
                     <Skeleton className="h-5 w-16 mx-auto rounded-full" />
                   </td>
+                  {/* Paid */}
                   <td className="py-3.5 px-3 text-center border-e border-border">
                     <Skeleton className="h-5 w-18 mx-auto rounded-full" />
                   </td>
+                  {/* Note */}
                   <td className="py-3.5 px-3 border-e border-border">
                     <Skeleton className="h-4 w-24 rounded" />
                   </td>
-                  <td className="py-3.5 px-3 border-e border-border">
-                    <Skeleton className="h-3.5 w-18 rounded" />
-                  </td>
+                  {/* Actions */}
                   <td className="py-3.5 px-3 text-center">
                     <Skeleton className="size-7 mx-auto rounded" />
                   </td>

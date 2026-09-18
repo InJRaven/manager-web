@@ -11,6 +11,7 @@ import {
   GraduationCap,
   LayoutDashboard,
   LayoutGrid,
+  LogIn,
   Menu,
   MessageSquare,
   Moon,
@@ -42,6 +43,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { getPageInfo } from '@/config/page-titles';
+import { CheckInDialog } from '@/pages/attendance_record/attendance';
 import { SidebarMenu } from './sidebar-menu';
 
 export function Header() {
@@ -53,6 +55,7 @@ export function Header() {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
 
   // Close mobile drawer when route changes
   useEffect(() => {
@@ -187,6 +190,18 @@ export function Header() {
 
         {/* Header Right: Action Icons */}
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          {/* Quick Check-In (Vào ca) Button for all employees */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCheckInOpen(true)}
+            className="h-8 px-2.5 sm:px-3 text-xs gap-1.5 font-medium border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-800 shrink-0"
+            title="Chấm công vào ca"
+          >
+            <LogIn className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span className="hidden sm:inline">Vào ca</span>
+          </Button>
+
           {/* 1. Search Icon (Mobile / Compact) */}
           <Button
             variant="ghost"
@@ -367,6 +382,9 @@ export function Header() {
           </CommandGroup>
         </CommandList>
       </CommandDialog>
+
+      {/* Global Check-in Dialog */}
+      <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
     </>
   );
 }

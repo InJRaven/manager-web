@@ -86,19 +86,19 @@ function formatDate(dateString?: string | null): string {
  */
 function AccountEmailCell({ email }: { email: string }) {
   const { isCopied, copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toast.success('Đã sao chép tài khoản'),
+    onCopy: () => toast.success('Copied account to clipboard'),
   });
 
   return (
     <div className="flex items-center gap-1.5 font-mono text-xs text-foreground group">
-      <span className="truncate max-w-[190px]" title={email}>
+      <span className="truncate max-w-[260px]" title={email}>
         {email}
       </span>
       <button
         type="button"
         onClick={() => copyToClipboard(email)}
         className="opacity-0 group-hover:opacity-100 size-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-all cursor-pointer shrink-0"
-        title="Sao chép tài khoản"
+        title="Copy account"
       >
         {isCopied ? (
           <Check className="size-3 text-emerald-500" />
@@ -116,7 +116,7 @@ function AccountEmailCell({ email }: { email: string }) {
 function AccountPasswordCell({ account }: { account: CourseraAccount }) {
   const [revealed, setRevealed] = useState(false);
   const { isCopied, copyToClipboard } = useCopyToClipboard({
-    onCopy: () => toast.success('Đã sao chép mật khẩu'),
+    onCopy: () => toast.success('Copied password to clipboard'),
   });
 
   // 1. User lacks view_credential permission (key 'password' not in object)
@@ -125,16 +125,16 @@ function AccountPasswordCell({ account }: { account: CourseraAccount }) {
       return (
         <span
           className="inline-flex items-center gap-1 text-muted-foreground text-[11px] font-medium"
-          title="Đã có mật khẩu trong hệ thống"
+          title="Password saved in system"
         >
           <Lock className="size-3 text-primary/70" />
-          <span>Có mật khẩu</span>
+          <span>Has Password</span>
         </span>
       );
     }
     return (
       <span className="text-muted-foreground/60 italic text-[11px]">
-        Chưa có
+        None
       </span>
     );
   }
@@ -145,9 +145,9 @@ function AccountPasswordCell({ account }: { account: CourseraAccount }) {
       <Badge
         variant="destructive"
         className="text-[10px] py-0 px-1.5 font-normal cursor-help"
-        title="Không đọc được mật khẩu đã lưu, liên hệ quản trị"
+        title="Cannot read saved password, contact admin"
       >
-        Lỗi giải mã
+        Decryption Error
       </Badge>
     );
   }
@@ -156,7 +156,7 @@ function AccountPasswordCell({ account }: { account: CourseraAccount }) {
   if (!account.password || account.hasPassword === false) {
     return (
       <span className="text-muted-foreground/60 italic text-[11px]">
-        Chưa có
+        None
       </span>
     );
   }
@@ -171,7 +171,7 @@ function AccountPasswordCell({ account }: { account: CourseraAccount }) {
         type="button"
         onClick={() => setRevealed(!revealed)}
         className="size-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-        title={revealed ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+        title={revealed ? 'Hide password' : 'Show password'}
       >
         {revealed ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
       </button>
@@ -179,7 +179,7 @@ function AccountPasswordCell({ account }: { account: CourseraAccount }) {
         type="button"
         onClick={() => copyToClipboard(account.password || '')}
         className="size-5 flex items-center justify-center rounded text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
-        title="Sao chép mật khẩu"
+        title="Copy password"
       >
         {isCopied ? (
           <Check className="size-3 text-emerald-500" />
@@ -331,7 +331,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
     status: 'ok' | 'invalid',
   ) => {
     if (!account.hasPassword) {
-      toast.error('Tài khoản chưa có mật khẩu, không thể đánh dấu kiểm tra.');
+      toast.error('Account has no password, cannot mark check status.');
       return;
     }
 
@@ -344,8 +344,8 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       );
       toast.success(
         status === 'ok'
-          ? `Đã đánh dấu Đăng nhập OK cho tài khoản "${account.customerName}"`
-          : `Đã đánh dấu Mật khẩu sai cho tài khoản "${account.customerName}"`,
+          ? `Marked Login OK for account "${account.customerName}"`
+          : `Marked Wrong password for account "${account.customerName}"`,
       );
       // Invalidate both accounts and orders cache
       queryClient.invalidateQueries({
@@ -357,10 +357,10 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
     } catch (err: any) {
       const code = err?.response?.data?.code;
       if (code === 'ACCOUNT_HAS_NO_PASSWORD') {
-        toast.error('Tài khoản chưa có mật khẩu trong hệ thống.');
+        toast.error('Account has no password in the system.');
       } else {
         toast.error(
-          err?.response?.data?.message || 'Không thể lưu trạng thái kiểm tra.',
+          err?.response?.data?.message || 'Failed to update check status.',
         );
       }
     } finally {
@@ -388,19 +388,18 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       {
         id: 'customer_name',
         accessorKey: 'customerName',
+        size: 190,
+        minSize: 160,
         header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="Khách hàng" />
+          <DataGridColumnHeader column={column} title="Customer" />
         ),
         cell: ({ row }) => (
-          <div className="flex flex-col min-w-[120px] max-w-[200px]">
+          <div className="flex items-center min-w-[120px] max-w-[220px]">
             <span
               className="font-semibold text-xs text-foreground truncate"
               title={row.original.customerName}
             >
               {row.original.customerName}
-            </span>
-            <span className="text-[10px] text-muted-foreground font-mono">
-              ID #{row.original.id}
             </span>
           </div>
         ),
@@ -410,10 +409,12 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       {
         id: 'coursera_account',
         accessorKey: 'courseraAccount',
+        size: 260,
+        minSize: 220,
         header: ({ column }) => (
           <DataGridColumnHeader
             column={column}
-            title="Tài khoản Coursera (Email)"
+            title="Coursera Account (Email)"
           />
         ),
         cell: ({ row }) => (
@@ -425,7 +426,9 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       {
         id: 'password',
         enableSorting: false,
-        header: () => <span>Mật khẩu</span>,
+        size: 140,
+        minSize: 120,
+        header: () => <span>Password</span>,
         cell: ({ row }) => <AccountPasswordCell account={row.original} />,
       },
 
@@ -434,7 +437,9 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
         id: 'credential_status',
         accessorKey: 'credentialStatus',
         enableSorting: false,
-        header: () => <span>Trạng thái kiểm tra</span>,
+        size: 150,
+        minSize: 130,
+        header: () => <span>Check Status</span>,
         cell: ({ row }) => {
           const acc = row.original;
           const status = acc.credentialStatus;
@@ -446,7 +451,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                   variant="secondary"
                   className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5 gap-1 font-normal w-fit"
                 >
-                  <Check className="size-3" /> Đăng nhập OK
+                  <Check className="size-3" /> Login OK
                 </Badge>
               )}
               {status === 'invalid' && (
@@ -454,22 +459,14 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                   variant="destructive"
                   className="text-[10px] py-0 px-1.5 gap-1 font-normal w-fit"
                 >
-                  <AlertTriangle className="size-3" /> Mật khẩu sai
-                </Badge>
-              )}
-              {status === 'unverified' && (
-                <Badge
-                  variant="outline"
-                  className="text-muted-foreground text-[10px] py-0 px-1.5 font-normal w-fit"
-                >
-                  Chưa kiểm tra
+                  <AlertTriangle className="size-3" /> Wrong pass
                 </Badge>
               )}
 
               {acc.credentialCheckedAt && (
                 <span
                   className="text-[10px] text-muted-foreground/70 flex items-center gap-1 truncate max-w-40"
-                  title={`Kiểm tra ngày ${formatDate(acc.credentialCheckedAt)} bởi ${acc.credentialCheckedByName || 'Nhân viên'}`}
+                  title={`Checked on ${formatDate(acc.credentialCheckedAt)} by ${acc.credentialCheckedByName || 'Staff'}`}
                 >
                   <Clock className="size-2.5 shrink-0" />
                   {formatDate(acc.credentialCheckedAt)}
@@ -485,8 +482,10 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
         id: 'order_count',
         accessorKey: 'orderCount',
         enableSorting: false,
+        size: 120,
+        minSize: 100,
         header: () => (
-          <span className="text-center block w-full">Số môn học</span>
+          <span className="text-center block w-full">Courses</span>
         ),
         cell: ({ row }) => {
           const count = row.original.orderCount || 0;
@@ -497,11 +496,11 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                 size="sm"
                 onClick={() => onViewOrders(row.original.id)}
                 className="h-7 text-xs px-2 gap-1.5 border-primary/30 hover:bg-primary/10 hover:text-primary transition-colors"
-                title={`Xem danh sách các môn của ${row.original.customerName}`}
+                title={`View course list for ${row.original.customerName}`}
               >
                 <BookOpen className="size-3 text-primary" />
                 <span>
-                  <strong>{count}</strong> môn
+                  <strong>{count}</strong> courses
                 </span>
               </Button>
             </div>
@@ -514,7 +513,9 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
         id: 'note',
         accessorKey: 'note',
         enableSorting: false,
-        header: () => <span>Ghi chú</span>,
+        size: 180,
+        minSize: 140,
+        header: () => <span>Note</span>,
         cell: ({ row }) =>
           row.original.note ? (
             <span
@@ -532,8 +533,10 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       {
         id: 'created_at',
         accessorKey: 'createdAt',
+        size: 150,
+        minSize: 130,
         header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="Ngày tạo" />
+          <DataGridColumnHeader column={column} title="Created At" />
         ),
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground whitespace-nowrap">
@@ -546,8 +549,10 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       {
         id: 'actions',
         enableSorting: false,
+        size: 180,
+        minSize: 160,
         header: () => (
-          <span className="text-center block w-full">Thao tác</span>
+          <span className="text-center block w-full">Actions</span>
         ),
         cell: ({ row }) => {
           const acc = row.original;
@@ -568,8 +573,8 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                     className="h-7 px-2 text-[11px] gap-1 text-emerald-600 border-emerald-500/30 hover:bg-emerald-500/10 hover:text-emerald-700 disabled:opacity-40"
                     title={
                       !hasPwd
-                        ? 'Chưa có mật khẩu để kiểm tra'
-                        : 'Vừa thử đăng nhập được (Đánh dấu OK)'
+                        ? 'No password to check'
+                        : 'Login succeeded (Mark OK)'
                     }
                   >
                     <Check className="size-3" />
@@ -586,12 +591,12 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                     className="h-7 px-2 text-[11px] gap-1 text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
                     title={
                       !hasPwd
-                        ? 'Chưa có mật khẩu để kiểm tra'
-                        : 'Mật khẩu sai, cần liên hệ khách hàng'
+                        ? 'No password to check'
+                        : 'Wrong password, need to contact customer'
                     }
                   >
                     <AlertTriangle className="size-3" />
-                    <span>Sai pass</span>
+                    <span>Wrong pass</span>
                   </Button>
 
                   {/* Edit Account Button */}
@@ -600,7 +605,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                     size="sm"
                     className="size-7 p-0 text-muted-foreground hover:text-foreground"
                     onClick={() => setEditAccount(acc)}
-                    title="Chỉnh sửa thông tin tài khoản & mật khẩu"
+                    title="Edit account info & password"
                   >
                     <Edit className="size-3.5" />
                   </Button>
@@ -637,7 +642,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
 
   const handleRefresh = async () => {
     await refetch();
-    toast.success('Đã làm mới danh sách tài khoản.');
+    toast.success('Account list refreshed.');
   };
 
   if (showInitialSkeleton) {
@@ -666,7 +671,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
                   }
                 }}
-                placeholder="Tìm theo tên khách hoặc email..."
+                placeholder="Search by customer name or email..."
                 className="h-9 pl-9 pr-8 text-xs bg-background"
               />
               {searchInput && (
@@ -692,7 +697,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                   className="h-9 gap-1.5 text-xs"
                 >
                   <Plus className="size-4" />
-                  <span>Thêm tài khoản</span>
+                  <span>Add Account</span>
                 </Button>
               )}
 
@@ -702,7 +707,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                 onClick={handleRefresh}
                 disabled={isTableLoading}
                 className="h-9 px-2.5 text-xs"
-                title="Làm mới dữ liệu"
+                title="Refresh data"
               >
                 <RefreshCw
                   className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
@@ -719,13 +724,13 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
               onValueChange={setCredentialStatusFilter}
             >
               <SelectTrigger className="h-8 text-xs w-[150px] bg-background">
-                <SelectValue placeholder="Đăng nhập: Tất cả" />
+                <SelectValue placeholder="Login: All" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Đăng nhập: Tất cả</SelectItem>
-                <SelectItem value="ok">Đăng nhập OK</SelectItem>
-                <SelectItem value="invalid">Mật khẩu sai</SelectItem>
-                <SelectItem value="unverified">Chưa kiểm tra</SelectItem>
+                <SelectItem value="all">Login: All</SelectItem>
+                <SelectItem value="ok">Login OK</SelectItem>
+                <SelectItem value="invalid">Wrong pass</SelectItem>
+                <SelectItem value="unverified">Unverified</SelectItem>
               </SelectContent>
             </Select>
 
@@ -744,7 +749,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
               className="h-8 text-xs px-2.5 gap-1.5 font-medium"
             >
               <AlertTriangle className="size-3.5" />
-              <span>Tài khoản kẹt mật khẩu (cần gọi khách)</span>
+              <span>Stuck password accounts (call customer)</span>
             </Button>
 
             {/* Has Password Filter */}
@@ -753,12 +758,12 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
               onValueChange={setHasPasswordFilter}
             >
               <SelectTrigger className="h-8 text-xs w-[145px] bg-background">
-                <SelectValue placeholder="Mật khẩu: Tất cả" />
+                <SelectValue placeholder="Password: All" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Mật khẩu: Tất cả</SelectItem>
-                <SelectItem value="true">Đã có mật khẩu</SelectItem>
-                <SelectItem value="false">Chưa có mật khẩu</SelectItem>
+                <SelectItem value="all">Password: All</SelectItem>
+                <SelectItem value="true">Has Password</SelectItem>
+                <SelectItem value="false">No Password</SelectItem>
               </SelectContent>
             </Select>
 
@@ -771,13 +776,13 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
                 className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 <X className="size-3 mr-1" />
-                Đặt lại lọc
+                Reset filters
               </Button>
             )}
 
             <span className="ml-auto text-[11px] text-muted-foreground font-medium">
-              Tìm thấy <strong className="text-foreground">{totalCount}</strong>{' '}
-              tài khoản
+              Found <strong className="text-foreground">{totalCount}</strong>{' '}
+              account(s)
             </span>
           </div>
         </CardHeader>
@@ -788,7 +793,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
             table={table}
             recordCount={totalCount}
             isLoading={isTableLoading}
-            emptyMessage="Không tìm thấy tài khoản nào"
+            emptyMessage="No accounts found"
           >
             <div className="w-full overflow-x-auto">
               <DataGridTable />

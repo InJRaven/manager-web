@@ -108,12 +108,10 @@ export function PublicProfileHero({
             </div>
           )}
 
-          {user.email && (
-            <div className="flex items-center gap-1.5">
-              <Mail className="size-4 text-muted-foreground/80" />
-              <span>{user.email}</span>
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            <Mail className="size-4 text-muted-foreground/80" />
+            <span>{user.email}</span>
+          </div>
         </div>
       </div>
     </Card>

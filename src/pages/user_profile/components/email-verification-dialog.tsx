@@ -37,7 +37,7 @@ export function EmailVerificationDialog({
   const [countdown, setCountdown] = useState<number>(600); // 10 minutes in seconds
 
   const form = useForm<VerifyEmailFormValues>({
-    resolver: zodResolver(verifyEmailSchema),
+    resolver: zodResolver(verifyEmailSchema) as any,
     defaultValues: {
       code: '',
     },

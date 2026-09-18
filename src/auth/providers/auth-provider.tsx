@@ -163,14 +163,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   const login = async (
-    username: string,
+    identifier: string,
     password: string,
     audience?: 'web' | 'extension',
   ): Promise<LoginResult> => {
     try {
       setLoading(true);
       const res = await authService.login({
-        username,
+        identifier,
         password,
         audience: audience || 'web',
       });

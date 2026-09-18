@@ -77,19 +77,19 @@ export function CustomerOrderImportDialog({
       '\uFEFF' + // UTF-8 BOM for Excel to display Vietnamese correctly
       'Tên khách,Mã môn,Tài khoản,Mật khẩu,Giá,Nhân viên,Hoàn thành,Chứng chỉ,Đã thanh toán,Ghi chú\n' +
       'Nguyễn Văn A,CS101,vana@gmail.com,MatKhau123,1500000,admin,x,,x,Khách VIP\n' +
-      'Trần Thị B,ENG202,thib@gmail.com,Pass456,1200000,,,,,Cần hỗ trợ tuần sau\n' +
+      'Trần Thị B,ENG202,thib@gmail.com,Pass456,1200000,Đoàn Trung Hiếu,,,,Cần hỗ trợ tuần sau\n' +
       'Nguyễn Văn A,DS301,vana@gmail.com,,1800000,,x,x,x,Môn thứ 2 cùng tài khoản\n';
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'mau_nhap_don_khach_le.csv');
+    link.setAttribute('download', 'mau_import_don_khach.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success('Đã tải file mẫu về máy.');
+    toast.success('Sample template downloaded.');
   };
 
   // Step 1: Upload File & Get Preview
@@ -102,7 +102,7 @@ export function CustomerOrderImportDialog({
 
     // Check size limit: 2MB
     if (file.size > 2 * 1024 * 1024) {
-      toast.error('File vượt quá dung lượng tối đa 2 MB.');
+      toast.error('File exceeds maximum size of 2 MB.');
       return;
     }
 
@@ -123,32 +123,31 @@ export function CustomerOrderImportDialog({
       setStep('preview');
       const newAccInfo =
         res.summary.newAccounts !== undefined
-          ? `, ${res.summary.newAccounts} khách tạo mới`
+          ? `, ${res.summary.newAccounts} new customer(s)`
           : '';
       toast.success(
-        `Đã đọc ${res.summary.totalRows} dòng (${res.summary.ready} hợp lệ${newAccInfo})`,
+        `Read ${res.summary.totalRows} rows (${res.summary.ready} valid${newAccInfo})`,
       );
     } catch (err: any) {
       const code = err?.response?.data?.code;
       const msg = err?.response?.data?.message;
 
-      if (code === 'IMPORT_EMPTY_FILE') {
-        toast.error('File rỗng hoặc không có dòng dữ liệu nào.');
+      if (code === 'IMPORT_MISSING_COLUMNS') {
+        // Section 5: Show backend's exact message for 422 IMPORT_MISSING_COLUMNS
+        toast.error(msg || 'File thiếu cột bắt buộc. Vui lòng kiểm tra lại tiêu đề cột.');
+      } else if (code === 'IMPORT_EMPTY_FILE') {
+        toast.error(msg || 'File is empty or has no data rows.');
       } else if (code === 'IMPORT_UNREADABLE_FILE') {
-        toast.error('File hỏng hoặc định dạng không đúng (.xlsx hoặc .csv).');
-      } else if (code === 'IMPORT_MISSING_COLUMNS') {
-        toast.error(
-          'File thiếu cột bắt buộc (cần có: Tên khách, Mã môn, Tài khoản).',
-        );
+        toast.error(msg || 'Corrupted file or invalid format (.xlsx or .csv required).');
       } else if (code === 'PAYLOAD_TOO_LARGE') {
-        toast.error('File vượt quá kích thước 2 MB cho phép.');
+        toast.error(msg || 'File exceeds the allowed 2 MB size.');
       } else if (code === 'FORBIDDEN') {
         toast.error(
-          'Bạn không có quyền tạo đơn hàng (customer_orders:create).',
+          msg || 'You do not have permission to create customer orders (customer_orders:create).',
         );
         onOpenChange(false);
       } else {
-        toast.error(msg || 'Không thể đọc file import. Vui lòng kiểm tra lại.');
+        toast.error(msg || 'Failed to read import file. Please check again.');
       }
     } finally {
       setIsUploading(false);
@@ -169,20 +168,20 @@ export function CustomerOrderImportDialog({
 
       setConfirmData(res);
       setStep('result');
-      toast.success(`Đã tạo thành công ${res.created} đơn hàng.`);
+      toast.success(`Successfully created ${res.created} orders.`);
     } catch (err: any) {
       const code = err?.response?.data?.code;
       const msg = err?.response?.data?.message;
 
       if (code === 'IMPORT_EXPIRED') {
         toast.error(
-          'Vé import đã hết hạn hoặc đã sử dụng. Vui lòng chọn file và thực hiện lại.',
+          'Import ticket has expired or already been used. Please select the file again.',
         );
         // Reset back to upload step per requirement
         setStep('upload');
         setPreviewData(null);
       } else {
-        toast.error(msg || 'Có lỗi xảy ra khi xác nhận tạo đơn hàng.');
+        toast.error(msg || 'An error occurred while confirming order creation.');
       }
     } finally {
       setIsConfirming(false);
@@ -210,14 +209,14 @@ export function CustomerOrderImportDialog({
         <DialogHeader className="p-5 border-b border-border">
           <DialogTitle className="flex items-center gap-2 text-foreground">
             <FileSpreadsheet className="size-5 text-primary" />
-            <span>Import Đơn hàng từ Excel / CSV</span>
+            <span>Import Orders from Excel / CSV</span>
           </DialogTitle>
           <DialogDescription>
             {step === 'upload' &&
-              'Bước 1: Chọn file Excel hoặc CSV (tối đa 2 MB, 1000 dòng).'}
+              'Step 1: Choose an Excel or CSV file (maximum 2 MB, 1000 rows).'}
             {step === 'preview' &&
-              'Bước 2: Kiểm tra dữ liệu xem trước và phân tích tài khoản trước khi xác nhận tạo đơn.'}
-            {step === 'result' && 'Bước 3: Kết quả thực hiện tạo đơn hàng.'}
+              'Step 2: Review preview data and account analysis before confirming order creation.'}
+            {step === 'result' && 'Step 3: Order creation results.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -231,12 +230,12 @@ export function CustomerOrderImportDialog({
                 <ShieldAlert className="size-4.5 text-amber-500 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <p className="font-semibold text-amber-600 dark:text-amber-400">
-                    Bảo mật thông tin tài khoản khách hàng
+                    Customer Account Security
                   </p>
                   <p className="text-[11px] text-muted-foreground leading-relaxed">
-                    File import có thể chứa mật khẩu Coursera của khách. Vui
-                    lòng xoá file khỏi máy tính sau khi hoàn tất import, tuyệt
-                    đối không gửi file qua các kênh chat công cộng.
+                    Import files may contain customer Coursera passwords. Please
+                    delete the file from your computer after completing the
+                    import and never share files through public chat channels.
                   </p>
                 </div>
               </div>
@@ -255,12 +254,12 @@ export function CustomerOrderImportDialog({
                 </div>
                 <h4 className="font-semibold text-sm mb-1 text-foreground">
                   {isUploading
-                    ? 'Đang phân tích dữ liệu file...'
-                    : 'Nhấp để tải file lên'}
+                    ? 'Analyzing file data...'
+                    : 'Click to upload file'}
                 </h4>
                 <p className="text-xs text-muted-foreground mb-4 max-w-xs">
-                  Hỗ trợ định dạng <strong>.xlsx</strong> hoặc{' '}
-                  <strong>.csv</strong>. Tối đa 2 MB và 1000 dòng.
+                  Supports <strong>.xlsx</strong> or <strong>.csv</strong>{' '}
+                  format. Max 2 MB and 1000 rows.
                 </p>
 
                 <div className="flex items-center gap-2">
@@ -275,7 +274,7 @@ export function CustomerOrderImportDialog({
                     className="gap-1.5 text-xs h-8"
                   >
                     <Download className="size-3.5" />
-                    Tải file mẫu (.csv)
+                    Download Sample (.csv)
                   </Button>
                   <Button
                     type="button"
@@ -284,7 +283,7 @@ export function CustomerOrderImportDialog({
                     className="gap-1.5 text-xs h-8"
                   >
                     <FileUp className="size-3.5" />
-                    Chọn file
+                    Choose File
                   </Button>
                 </div>
 
@@ -295,6 +294,28 @@ export function CustomerOrderImportDialog({
                   className="hidden"
                   onChange={handleFileChange}
                 />
+
+                {/* Column rules note */}
+                <div className="w-full text-left space-y-2 text-[11px] text-muted-foreground border-t border-border pt-3 mt-4">
+                  <p className="font-semibold text-foreground text-xs">
+                    Column requirements in file:
+                  </p>
+                  <ul className="list-disc pl-4 space-y-1.5">
+                    <li>
+                      <strong>Customer Name / Tên khách</strong> &amp;{' '}
+                      <strong>Coursera Account / Tài khoản</strong> (required): Customer identifier and Coursera email.
+                    </li>
+                    <li>
+                      <strong>Course Code / Mã môn</strong> (required): Must match an existing course code in the system.
+                    </li>
+                    <li>
+                      <strong>Nhân viên phụ trách</strong> — nhập username (<code>InJ</code>) hoặc họ tên (<code>Đoàn Trung Hiếu</code>). Để trống nếu chưa phân công. Nếu có hai nhân viên trùng tên, phải gõ username để phân biệt.
+                    </li>
+                    <li>
+                      <strong>Completed / Certificate / Paid</strong>: Enter <code>x</code> if checked, leave empty if not.
+                    </li>
+                  </ul>
+                </div>
               </div>
             </div>
           )}
@@ -306,7 +327,7 @@ export function CustomerOrderImportDialog({
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div className="p-3 rounded-xl bg-muted/30 border border-border text-center">
                   <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider block">
-                    Tổng số dòng
+                    Total Rows
                   </span>
                   <span className="text-xl font-bold font-mono text-foreground mt-0.5 block">
                     {previewData.summary.totalRows}
@@ -315,7 +336,7 @@ export function CustomerOrderImportDialog({
 
                 <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center">
                   <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
-                    Hợp lệ (Tạo đơn)
+                    Valid (Ready)
                   </span>
                   <span className="text-xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block">
                     {previewData.summary.ready}
@@ -324,7 +345,7 @@ export function CustomerOrderImportDialog({
 
                 <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 text-center">
                   <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
-                    Khách tạo mới
+                    New Customers
                   </span>
                   <span className="text-xl font-bold font-mono text-blue-600 dark:text-blue-400 mt-0.5 block">
                     {previewData.summary.newAccounts ?? 0}
@@ -333,7 +354,7 @@ export function CustomerOrderImportDialog({
 
                 <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-center">
                   <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400 uppercase tracking-wider block">
-                    Trùng lặp (Bỏ qua)
+                    Duplicate (Skip)
                   </span>
                   <span className="text-xl font-bold font-mono text-amber-600 dark:text-amber-400 mt-0.5 block">
                     {previewData.summary.duplicate}
@@ -342,7 +363,7 @@ export function CustomerOrderImportDialog({
 
                 <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-center">
                   <span className="text-[11px] font-medium text-destructive uppercase tracking-wider block">
-                    Lỗi dữ liệu
+                    Invalid Errors
                   </span>
                   <span className="text-xl font-bold font-mono text-destructive mt-0.5 block">
                     {previewData.summary.invalid}
@@ -362,7 +383,7 @@ export function CustomerOrderImportDialog({
                         : 'text-muted-foreground hover:text-foreground hover:bg-muted'
                     }`}
                   >
-                    Tất cả ({previewData.items.length})
+                    All ({previewData.items.length})
                   </button>
                   <button
                     type="button"
@@ -373,7 +394,7 @@ export function CustomerOrderImportDialog({
                         : 'text-muted-foreground hover:text-emerald-600 hover:bg-emerald-500/10'
                     }`}
                   >
-                    Hợp lệ ({previewData.summary.ready})
+                    Valid ({previewData.summary.ready})
                   </button>
                   <button
                     type="button"
@@ -384,7 +405,7 @@ export function CustomerOrderImportDialog({
                         : 'text-muted-foreground hover:text-amber-600 hover:bg-amber-500/10'
                     }`}
                   >
-                    Trùng lặp ({previewData.summary.duplicate})
+                    Duplicate ({previewData.summary.duplicate})
                   </button>
                   <button
                     type="button"
@@ -395,12 +416,12 @@ export function CustomerOrderImportDialog({
                         : 'text-muted-foreground hover:text-destructive hover:bg-destructive/10'
                     }`}
                   >
-                    Lỗi ({previewData.summary.invalid})
+                    Errors ({previewData.summary.invalid})
                   </button>
                 </div>
 
                 <span className="text-[11px] text-muted-foreground italic">
-                  Hiển thị {filteredPreviewItems.length} dòng
+                  Showing {filteredPreviewItems.length} rows
                 </span>
               </div>
 
@@ -410,31 +431,31 @@ export function CustomerOrderImportDialog({
                   <thead className="sticky top-0 bg-muted z-10 border-b border-border">
                     <tr className="text-muted-foreground font-semibold">
                       <th className="py-2 px-3 w-12 text-center border-e border-border">
-                        Dòng
+                        Row
                       </th>
                       <th className="py-2 px-3 border-e border-border min-w-[120px]">
-                        Tên khách
+                        Customer Name
                       </th>
                       <th className="py-2 px-3 border-e border-border min-w-16 text-center">
-                        Mã môn
+                        Course Code
                       </th>
                       <th className="py-2 px-3 border-e border-border min-w-[130px]">
-                        Tài khoản
+                        Account
                       </th>
                       <th className="py-2 px-2 border-e border-border w-14 text-center">
                         Pass
                       </th>
                       <th className="py-2 px-2.5 border-e border-border min-w-24 text-center">
-                        Tài khoản
+                        Account
                       </th>
                       <th className="py-2 px-3 border-e border-border min-w-20 text-right">
-                        Giá
+                        Price
                       </th>
                       <th className="py-2 px-3 border-e border-border min-w-20">
-                        Phụ trách
+                        Assignee
                       </th>
                       <th className="py-2 px-3 min-w-[150px]">
-                        Trạng thái / Ghi chú
+                        Status / Note
                       </th>
                     </tr>
                   </thead>
@@ -445,7 +466,7 @@ export function CustomerOrderImportDialog({
                           colSpan={9}
                           className="py-6 text-center text-muted-foreground italic"
                         >
-                          Không có dòng nào thuộc bộ lọc này.
+                          No rows match this filter.
                         </td>
                       </tr>
                     ) : (
@@ -457,11 +478,20 @@ export function CustomerOrderImportDialog({
                               ? 'bg-destructive/5'
                               : item.status === 'duplicate'
                                 ? 'bg-amber-500/5'
-                                : ''
+                                : item.warnings && item.warnings.length > 0
+                                  ? 'bg-amber-500/5 hover:bg-amber-500/10'
+                                  : ''
                           }`}
                         >
                           <td className="py-2 px-3 text-center border-e border-border font-mono text-[11px] text-muted-foreground">
-                            {item.rowNumber}
+                            <div className="flex items-center justify-center gap-1">
+                              {item.warnings && item.warnings.length > 0 && (
+                                <span title="Row has warning(s)" className="inline-flex items-center">
+                                  <AlertTriangle className="size-3 text-amber-500 shrink-0" />
+                                </span>
+                              )}
+                              <span>{item.rowNumber}</span>
+                            </div>
                           </td>
                           <td className="py-2 px-3 border-e border-border font-medium text-foreground truncate max-w-[130px]">
                             {item.customerName}
@@ -476,7 +506,7 @@ export function CustomerOrderImportDialog({
                             {item.hasPassword ? (
                               <span
                                 className="inline-flex items-center text-muted-foreground justify-center"
-                                title="Đã có mật khẩu"
+                                title="Password provided"
                               >
                                 <Lock className="size-3 text-primary" />
                               </span>
@@ -494,7 +524,7 @@ export function CustomerOrderImportDialog({
                                 variant="secondary"
                                 className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5 font-normal"
                               >
-                                Tạo mới
+                                New
                               </Badge>
                             )}
                             {item.accountAction === 'reuse' && (
@@ -502,7 +532,7 @@ export function CustomerOrderImportDialog({
                                 variant="secondary"
                                 className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30 text-[10px] py-0 px-1.5 font-normal"
                               >
-                                Dùng lại
+                                Reuse
                               </Badge>
                             )}
                             {item.accountAction === 'fill-password' && (
@@ -510,7 +540,7 @@ export function CustomerOrderImportDialog({
                                 variant="secondary"
                                 className="bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 text-[10px] py-0 px-1.5 font-normal"
                               >
-                                Điền pass
+                                Fill pass
                               </Badge>
                             )}
                             {!item.accountAction && (
@@ -529,20 +559,31 @@ export function CustomerOrderImportDialog({
                           <td className="py-2 px-3">
                             <div className="space-y-1">
                               {item.status === 'ready' && (
-                                <Badge
-                                  variant="secondary"
-                                  className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5"
-                                >
-                                  Hợp lệ
-                                </Badge>
+                                <div className="flex flex-col items-start gap-1">
+                                  <Badge
+                                    variant="secondary"
+                                    className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] py-0 px-1.5"
+                                  >
+                                    Valid
+                                  </Badge>
+                                  {item.warnings && item.warnings.length > 0 && (
+                                    <Badge
+                                      variant="outline"
+                                      className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] py-0 px-1 gap-0.5"
+                                    >
+                                      <AlertTriangle className="size-2.5" />
+                                      <span>{item.warnings.length} warning{item.warnings.length > 1 ? 's' : ''}</span>
+                                    </Badge>
+                                  )}
+                                </div>
                               )}
                               {item.status === 'duplicate' && (
                                 <Badge
                                   variant="secondary"
                                   className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] py-0 px-1.5"
-                                  title="Đã có đơn trước đó cho môn này"
+                                  title="Order already exists for this course"
                                 >
-                                  Trùng lặp
+                                  Duplicate
                                 </Badge>
                               )}
                               {item.status === 'invalid' && (
@@ -551,7 +592,7 @@ export function CustomerOrderImportDialog({
                                     variant="destructive"
                                     className="text-[10px] py-0 px-1.5"
                                   >
-                                    Lỗi
+                                    Error
                                   </Badge>
                                   {item.errors && item.errors.length > 0 && (
                                     <p className="text-[10px] text-destructive leading-tight">
@@ -561,11 +602,18 @@ export function CustomerOrderImportDialog({
                                 </div>
                               )}
 
-                              {/* Section 4.2: Warnings rendered in yellow (non-blocking) */}
+                              {/* Warnings rendered in yellow (non-blocking, render all elements) */}
                               {item.warnings && item.warnings.length > 0 && (
-                                <div className="flex items-start gap-1 p-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] leading-tight">
-                                  <AlertTriangle className="size-3 shrink-0 text-amber-600 mt-0.5" />
-                                  <span>{item.warnings.join('; ')}</span>
+                                <div className="space-y-1 mt-1">
+                                  {item.warnings.map((warn, warnIdx) => (
+                                    <div
+                                      key={warnIdx}
+                                      className="flex items-start gap-1 p-1 rounded bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-[10px] leading-tight"
+                                    >
+                                      <AlertTriangle className="size-3 shrink-0 text-amber-600 mt-0.5" />
+                                      <span>{warn}</span>
+                                    </div>
+                                  ))}
                                 </div>
                               )}
                             </div>
@@ -587,10 +635,10 @@ export function CustomerOrderImportDialog({
                   <CheckCircle2 className="size-8 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div>
                     <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
-                      Đơn tạo thành công
+                      Orders Created
                     </span>
                     <span className="text-2xl font-bold font-mono text-emerald-700 dark:text-emerald-300">
-                      {confirmData.created} đơn
+                      {confirmData.created} orders
                     </span>
                   </div>
                 </div>
@@ -599,10 +647,10 @@ export function CustomerOrderImportDialog({
                   <UserCheck className="size-8 text-blue-600 dark:text-blue-400 shrink-0" />
                   <div>
                     <span className="text-xs font-medium text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
-                      Khách tạo mới
+                      New Customers
                     </span>
                     <span className="text-2xl font-bold font-mono text-blue-700 dark:text-blue-300">
-                      {confirmData.accountsCreated ?? 0} khách
+                      {confirmData.accountsCreated ?? 0} customers
                     </span>
                   </div>
                 </div>
@@ -615,10 +663,10 @@ export function CustomerOrderImportDialog({
                   )}
                   <div>
                     <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider block">
-                      Thất bại
+                      Failed
                     </span>
                     <span className="text-2xl font-bold font-mono text-foreground">
-                      {confirmData.failed} đơn
+                      {confirmData.failed} orders
                     </span>
                   </div>
                 </div>
@@ -630,15 +678,15 @@ export function CustomerOrderImportDialog({
                   <thead className="sticky top-0 bg-muted z-10 border-b border-border">
                     <tr className="text-muted-foreground font-semibold">
                       <th className="py-2 px-3 w-16 text-center border-e border-border">
-                        Dòng file
+                        File Row
                       </th>
                       <th className="py-2 px-3 border-e border-border">
-                        Tên khách
+                        Customer Name
                       </th>
                       <th className="py-2 px-3 border-e border-border w-28 text-center">
-                        Mã đơn ID
+                        Order ID
                       </th>
-                      <th className="py-2 px-3">Kết quả</th>
+                      <th className="py-2 px-3">Result</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -656,11 +704,11 @@ export function CustomerOrderImportDialog({
                         <td className="py-2 px-3">
                           {it.status === 'created' ? (
                             <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1 text-[11px]">
-                              <Check className="size-3" /> Thành công
+                              <Check className="size-3" /> Successful
                             </span>
                           ) : (
                             <span className="text-destructive font-medium text-[11px]">
-                              {it.error || 'Lỗi không xác định'}
+                              {it.error || 'Unknown error'}
                             </span>
                           )}
                         </td>
@@ -678,7 +726,7 @@ export function CustomerOrderImportDialog({
           {step === 'upload' && (
             <div className="flex w-full justify-end">
               <Button variant="outline" onClick={handleClose}>
-                Đóng
+                Close
               </Button>
             </div>
           )}
@@ -693,7 +741,7 @@ export function CustomerOrderImportDialog({
                 }}
                 disabled={isConfirming}
               >
-                Chọn file khác
+                Choose Another File
               </Button>
               <Button
                 onClick={handleConfirmImport}
@@ -707,13 +755,13 @@ export function CustomerOrderImportDialog({
                 {isConfirming ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
-                    <span>Đang tạo đơn...</span>
+                    <span>Creating orders...</span>
                   </>
                 ) : (
                   <>
                     <CheckCircle2 className="size-4" />
                     <span>
-                      Tạo {previewData ? previewData.summary.ready : 0} đơn
+                      Create {previewData ? previewData.summary.ready : 0} orders
                     </span>
                   </>
                 )}
@@ -725,7 +773,7 @@ export function CustomerOrderImportDialog({
             <div className="flex w-full justify-end">
               <Button onClick={handleClose} className="gap-1.5">
                 <Check className="size-4" />
-                <span>Hoàn tất & Làm mới danh sách</span>
+                <span>Complete & Refresh List</span>
               </Button>
             </div>
           )}

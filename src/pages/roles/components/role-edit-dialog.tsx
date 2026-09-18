@@ -37,7 +37,7 @@ export function RoleEditDialog({ open, onOpenChange, role, onSuccess }: Props) {
     setError,
     formState: { errors, isSubmitting },
   } = useForm<UpdateRoleFormValues>({
-    resolver: zodResolver(updateRoleSchema),
+    resolver: zodResolver(updateRoleSchema) as any,
     defaultValues: {
       name: '',
       description: '',

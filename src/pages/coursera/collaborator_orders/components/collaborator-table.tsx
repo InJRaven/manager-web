@@ -17,7 +17,10 @@ import {
   UserCheck,
   UserX,
   Loader2,
+  BookOpen,
+  ShieldAlert,
 } from 'lucide-react';
+import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -55,9 +58,9 @@ function formatDate(dateString?: string | null): string {
   try {
     const d = new Date(dateString);
     if (isNaN(d.getTime())) return dateString;
-    return new Intl.DateTimeFormat('vi-VN', {
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short',
       day: '2-digit',
-      month: '2-digit',
       year: 'numeric',
     }).format(d);
   } catch {
@@ -70,6 +73,10 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
   const canManage =
     canManageProp ??
     (can('collaborators:manage') || hasRole('admin') || isAdmin);
+  const canViewCollaborators =
+    can('collaborators:view') || hasRole('admin') || isAdmin;
+  const canViewOrders =
+    can('collaborator_orders:view') || hasRole('admin') || isAdmin;
 
   // Pagination & Sorting State
   const [pagination, setPagination] = useState<PaginationState>({
@@ -77,10 +84,9 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
     pageSize: 20,
   });
 
-  // Spec 2.2: Do not send hardcoded sort by default, backend sorts full_name asc
   const [sorting, setSorting] = useState<SortingState>([]);
 
-  // Search input with 350ms debounce (modelled after UserTable)
+  // Search input with 350ms debounce
   const [searchInputValue, setSearchInputValue] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
 
@@ -125,7 +131,6 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
       params.isActive = false;
     }
 
-    // Spec 2.2: Do NOT hardcode default sortBy. Only send when explicitly sorted.
     if (sorting.length > 0) {
       const sortField = sorting[0].id;
       if (sortField === 'full_name' || sortField === 'fullName') {
@@ -144,7 +149,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
   // Fetch API
   const {
     data,
-    isLoading,
+    isLoading: isQueryLoading,
     isFetching,
     refetch,
   } = useApiQuery<CollaboratorListResponse>(
@@ -153,39 +158,45 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
     {
       params: queryParams,
       placeholderData: keepPreviousData,
-      staleTime: 0,
+      enabled: canViewCollaborators,
     },
   );
 
-  // Minimum duration skeleton handling (initial load: 800ms, search/filter: 650ms)
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
-    isLoading,
+    isLoading: isQueryLoading,
     isFetching,
     hasData: !!data,
     triggerKey: queryParams,
     options: {
-      initialDelay: 800, // 0.8s: satisfies requested 0.5s - 1s for initial skeleton load
-      subsequentDelay: 650, // 0.65s: satisfies requested >= 0.5s for search/filter skeleton load
+      initialDelay: 800,
+      subsequentDelay: 650,
     },
   });
 
-  const items = data?.items || [];
-  const meta = data?.meta;
+  const items = useMemo(() => {
+    if (!data) return [];
+    if (Array.isArray(data)) return data;
+    if (Array.isArray((data as any).items)) return (data as any).items;
+    if (Array.isArray((data as any).data)) return (data as any).data;
+    return [];
+  }, [data]);
+
+  const meta = (data as any)?.meta;
+
+  const handleEdit = (collaborator: CollaboratorItem) => {
+    setSelectedCollaborator(collaborator);
+    setDialogOpen(true);
+  };
 
   const handleCreate = () => {
     setSelectedCollaborator(null);
     setDialogOpen(true);
   };
 
-  const handleEdit = (collab: CollaboratorItem) => {
-    setSelectedCollaborator(collab);
-    setDialogOpen(true);
-  };
-
   const headerClass =
     'font-bold text-foreground text-xs uppercase tracking-wider select-none';
 
-  // Columns configuration modelled after UserTable
+  // Columns definition
   const columns = useMemo<ColumnDef<CollaboratorItem>[]>(
     () => [
       {
@@ -193,32 +204,25 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
         accessorFn: (row) => row.fullName,
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Cộng tác viên"
+            title="Collaborator"
             column={column}
             className={headerClass}
+            visibility={false}
           />
         ),
         cell: ({ row }) => {
-          const collab = row.original;
+          const c = row.original;
           return (
             <div className="flex items-center gap-2.5 py-1">
-              <div className="size-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs shrink-0">
-                {collab.fullName.charAt(0)}
+              <div className="size-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                {c.fullName.charAt(0).toUpperCase()}
               </div>
               <div className="flex flex-col min-w-0">
-                <span
-                  onClick={() => canManage && handleEdit(collab)}
-                  className={`font-semibold text-xs text-foreground truncate ${
-                    canManage
-                      ? 'hover:text-primary transition-colors cursor-pointer'
-                      : ''
-                  }`}
-                  title={collab.fullName}
-                >
-                  {collab.fullName}
+                <span className="font-semibold text-xs text-foreground truncate">
+                  {c.fullName}
                 </span>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  ID: #{collab.id}
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  ID: #{c.id}
                 </span>
               </div>
             </div>
@@ -232,7 +236,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
           skeleton: (
             <div className="flex items-center gap-2.5 py-1">
               <Skeleton className="size-8 rounded-full shrink-0" />
-              <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex flex-col gap-1">
                 <Skeleton className="h-3.5 w-28 rounded" />
                 <Skeleton className="h-2.5 w-16 rounded" />
               </div>
@@ -245,7 +249,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
         accessorFn: (row) => row.phone,
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Số điện thoại"
+            title="Phone Number"
             column={column}
             className={headerClass}
             visibility={false}
@@ -280,7 +284,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
         accessorFn: (row) => row.note,
         header: ({ column }) => (
           <DataGridColumnHeader
-            title="Ghi chú"
+            title="Note"
             column={column}
             className={headerClass}
             visibility={false}
@@ -311,7 +315,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
         id: 'isActive',
         header: () => (
           <span className="font-bold text-foreground text-xs uppercase tracking-wider select-none text-center block w-full">
-            Trạng thái
+            Status
           </span>
         ),
         cell: ({ row }) => {
@@ -326,7 +330,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
                   className="gap-1 font-medium whitespace-nowrap text-[11px] px-2"
                 >
                   <UserCheck className="size-3" />
-                  Đang hợp tác
+                  Active
                 </Badge>
               ) : (
                 <Badge
@@ -335,7 +339,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
                   className="gap-1 text-muted-foreground bg-muted font-medium whitespace-nowrap text-[11px] px-2"
                 >
                   <UserX className="size-3" />
-                  Ngừng hợp tác
+                  Inactive
                 </Badge>
               )}
             </div>
@@ -354,29 +358,27 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
         accessorFn: (row) => row.createdAt,
         header: () => (
           <span className="font-bold text-foreground text-xs uppercase tracking-wider select-none text-center block w-full">
-            Ngày tạo
+            Created At
           </span>
         ),
         cell: ({ row }) => (
-          <div className="flex items-center justify-center w-full">
-            <span className="text-xs text-muted-foreground font-mono whitespace-nowrap text-center">
-              {formatDate(row.original.createdAt)}
-            </span>
+          <div className="text-center font-mono text-xs text-muted-foreground">
+            {formatDate(row.original.createdAt)}
           </div>
         ),
-        enableSorting: false,
-        size: 110,
+        enableSorting: true,
+        size: 130,
         meta: {
-          headerClassName: 'w-[110px] min-w-[105px] max-w-[115px] text-center',
-          cellClassName: 'w-[110px] min-w-[105px] max-w-[115px] text-center',
-          skeleton: <Skeleton className="h-4 w-16 rounded mx-auto" />,
+          headerClassName: 'w-[130px] min-w-[120px] max-w-[140px] text-center',
+          cellClassName: 'w-[130px] min-w-[120px] max-w-[140px] text-center',
+          skeleton: <Skeleton className="h-4 w-20 rounded mx-auto" />,
         },
       },
       {
         id: 'actions',
-        header: () => <span className="sr-only">Thao tác</span>,
+        header: () => <span className="sr-only">Actions</span>,
         cell: ({ row }) => {
-          if (!canManage) {
+          if (!canManage && !canViewOrders) {
             return (
               <span className="text-center block text-muted-foreground/40">
                 —
@@ -384,37 +386,55 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
             );
           }
           return (
-            <div className="flex justify-center">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleEdit(row.original)}
-                className="h-7 text-xs px-2 gap-1 text-muted-foreground hover:text-foreground"
-                title="Chỉnh sửa thông tin"
-              >
-                <Edit className="size-3" />
-                Sửa
-              </Button>
+            <div className="flex items-center justify-center gap-1">
+              {canViewOrders && (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs px-2 gap-1 text-primary hover:text-primary hover:bg-primary/10 cursor-pointer"
+                  title="View orders referred by this collaborator"
+                >
+                  <Link
+                    to={`/coursera/collaborator-orders?collaboratorId=${row.original.id}`}
+                  >
+                    <BookOpen className="size-3" />
+                    <span>View Orders</span>
+                  </Link>
+                </Button>
+              )}
+              {canManage && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleEdit(row.original)}
+                  className="h-7 text-xs px-2 gap-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                  title="Edit details"
+                >
+                  <Edit className="size-3" />
+                  <span>Edit</span>
+                </Button>
+              )}
             </div>
           );
         },
         enableSorting: false,
-        size: 55,
+        size: 140,
         meta: {
-          headerClassName: 'w-[55px] min-w-[50px] max-w-[60px] text-center',
-          cellClassName: 'w-[55px] min-w-[50px] max-w-[60px] text-center',
+          headerClassName: 'w-[140px] min-w-[130px] max-w-[150px] text-center',
+          cellClassName: 'w-[140px] min-w-[130px] max-w-[150px] text-center',
           skeleton: (
-            <div className="flex justify-center">
-              <Skeleton className="h-7 w-10 rounded" />
+            <div className="flex justify-center gap-1">
+              <Skeleton className="h-7 w-16 rounded" />
+              <Skeleton className="h-7 w-12 rounded" />
             </div>
           ),
         },
       },
     ],
-    [canManage],
+    [canManage, canViewOrders],
   );
 
-  // TanStack table instance modelled after UserTable
   const table = useReactTable({
     columns,
     data: items,
@@ -435,6 +455,22 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
     debouncedSearch || statusFilter !== 'all',
   );
 
+  if (!canViewCollaborators) {
+    return (
+      <Card className="border border-destructive/20 bg-destructive/5">
+        <div className="flex flex-col items-center justify-center py-12 text-center p-6">
+          <ShieldAlert className="size-12 text-destructive mb-3" />
+          <h3 className="text-base font-semibold text-foreground mb-1">
+            Access Denied
+          </h3>
+          <p className="text-xs text-muted-foreground max-w-md">
+            You do not have the required permission (<code>collaborators:view</code>) to view collaborators. Please contact an administrator for assistance.
+          </p>
+        </div>
+      </Card>
+    );
+  }
+
   if (showInitialSkeleton) {
     return <CollaboratorTableSkeleton />;
   }
@@ -442,9 +478,9 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
   return (
     <DataGrid
       table={table}
-      recordCount={meta?.total || 0}
+      recordCount={meta?.total ?? items.length}
       isLoading={isTableLoading}
-      emptyMessage="Không tìm thấy cộng tác viên nào"
+      emptyMessage="No collaborators found"
       tableLayout={{
         cellBorder: true,
         rowBorder: true,
@@ -469,7 +505,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
                 <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
               )}
               <Input
-                placeholder="Tìm CTV theo họ tên hoặc SĐT..."
+                placeholder="Search by name or phone..."
                 className="ps-9 h-9 text-xs bg-background w-full"
                 value={searchInputValue}
                 onChange={(e) => setSearchInputValue(e.target.value)}
@@ -507,12 +543,12 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
                 }}
               >
                 <SelectTrigger className="h-9 text-xs bg-background">
-                  <SelectValue placeholder="Trạng thái hợp tác" />
+                  <SelectValue placeholder="Partnership Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tất cả trạng thái</SelectItem>
-                  <SelectItem value="active">Đang hợp tác</SelectItem>
-                  <SelectItem value="inactive">Ngừng hợp tác</SelectItem>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="inactive">Inactive</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -526,7 +562,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
                 className="h-9 text-xs text-muted-foreground hover:text-foreground gap-1 px-2.5"
               >
                 <X className="size-3.5" />
-                Xóa bộ lọc
+                Clear filters
               </Button>
             )}
           </div>
@@ -539,12 +575,12 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
               className="h-9 text-xs gap-1.5 px-3"
               onClick={() => refetch()}
               disabled={isTableLoading}
-              title="Làm mới danh sách"
+              title="Refresh list"
             >
               <RefreshCw
                 className={`size-3.5 ${isTableLoading ? 'animate-spin' : ''}`}
               />
-              Làm mới
+              Refresh
             </Button>
 
             {canManage && (
@@ -553,10 +589,10 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
                 size="sm"
                 className="h-9 text-xs gap-1.5 px-3.5 font-semibold"
                 onClick={handleCreate}
-                title="Thêm cộng tác viên"
+                title="Add Collaborator"
               >
                 <Plus className="size-3.5" />
-                Thêm cộng tác viên
+                Add Collaborator
               </Button>
             )}
           </div>

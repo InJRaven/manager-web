@@ -2,8 +2,11 @@ import { z } from 'zod';
 
 export const getSigninSchema = () => {
   return z.object({
-    username: z.string().min(1, { message: 'Please enter your username' }),
-    password: z.string().min(1, { message: 'Please enter your password' }),
+    identifier: z
+      .string()
+      .trim()
+      .min(1, { message: 'Vui lòng nhập email hoặc tên đăng nhập' }),
+    password: z.string().min(1, { message: 'Vui lòng nhập mật khẩu' }),
     rememberMe: z.boolean().optional(),
   });
 };
