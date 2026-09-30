@@ -1,9 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   AlertCircle,
   Calendar,
-  Clock,
-  Coins,
   History,
   Info,
   Loader2,
@@ -12,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   Trash2,
-  User,
 } from 'lucide-react';
 import { useApiQuery } from '@/hooks/use-api-query';
 import { Badge } from '@/components/ui/badge';
@@ -34,7 +31,6 @@ import {
 import {
   formatSalaryDate,
   formatSalaryDateTime,
-  formatVndCurrency,
 } from '../formatters';
 import { SalaryUser } from '../types';
 

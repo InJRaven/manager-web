@@ -1,17 +1,10 @@
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import {
-  AlertTriangle,
-  Calendar,
-  Check,
-  ChevronDown,
   Copy,
   Lock,
   Minus,
-  Sparkles,
   Trash2,
-  Users,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import {
   Tooltip,
   TooltipContent,

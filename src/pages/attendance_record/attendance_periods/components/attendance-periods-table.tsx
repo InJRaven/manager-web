@@ -19,16 +19,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Coins,
   Copy,
   Edit,
   Info,
-  Loader2,
   Lock,
   Plus,
   RefreshCw,
   Search,
-  ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
@@ -151,141 +148,151 @@ export function AttendancePeriodsTable() {
   return (
     <TooltipProvider delayDuration={200}>
       <Card className="border border-border shadow-xs overflow-hidden">
-        {/* Card Header with Filters and Actions */}
-        <div className="p-5 border-b border-border flex flex-col gap-3.5 bg-card w-full">
-          <div className="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            {/* Left: Year picker & Search */}
-            <div className="flex items-center gap-2.5 flex-wrap">
-              {/* Year Selector */}
-              <div className="flex items-center gap-1 rounded-md border border-border p-0.5 bg-muted/30">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 text-muted-foreground hover:text-foreground"
-                  onClick={() => setSelectedYear((prev) => prev - 1)}
-                  title="Năm trước"
-                >
-                  <ChevronLeft className="size-3.5" />
-                </Button>
-
-                <Select
-                  value={String(selectedYear)}
-                  onValueChange={(val) => setSelectedYear(Number(val))}
-                >
-                  <SelectTrigger className="h-7 border-none bg-transparent shadow-none font-semibold text-xs px-2 min-w-[95px] focus:ring-0">
-                    <SelectValue placeholder="Chọn năm" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {yearOptions.map((y) => (
-                      <SelectItem key={y} value={String(y)} className="text-xs">
-                        Năm {y}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-7 text-muted-foreground hover:text-foreground"
-                  onClick={() => setSelectedYear((prev) => prev + 1)}
-                  title="Năm tiếp theo"
-                >
-                  <ChevronRight className="size-3.5" />
-                </Button>
-              </div>
-
-              {/* Search input */}
-              <div className="relative min-w-[220px]">
-                <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder="Tìm theo tháng, ghi chú..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="h-8 pl-8 pr-8 text-xs bg-card"
-                />
-                {search && (
-                  <button
-                    type="button"
-                    onClick={() => setSearch('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-3" />
-                  </button>
-                )}
-              </div>
+        {/* Unified Card Header */}
+        <div className="p-4 border-b border-border flex items-center justify-between gap-3 bg-card flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <div className="size-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs shrink-0">
+              1
             </div>
-
-            {/* Right: Actions */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Refetch button */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void refetch()}
-                disabled={isTableLoading}
-                className="h-8 gap-1 text-xs"
-              >
-                <RefreshCw
-                  className={`size-3.5 ${isTableLoading ? 'animate-spin text-primary' : ''}`}
-                />
-                <span className="hidden sm:inline">Làm mới</span>
-              </Button>
-
-              {/* Create Period Button */}
-              {canManage ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setFormPeriod(null);
-                    setCloneSourcePeriod(null);
-                    setIsFormOpen(true);
-                  }}
-                  className="h-8 gap-1.5 text-xs font-medium"
-                >
-                  <Plus className="size-3.5" />
-                  Tạo kỳ mới
-                </Button>
-              ) : (
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Chu kỳ tính lương & Thưởng chung
+                </h3>
+                <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono text-muted-foreground">
+                  {filteredPeriods.length} kỳ
+                </Badge>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled
-                        className="h-8 gap-1.5 text-xs font-medium opacity-60 cursor-not-allowed"
-                      >
-                        <Plus className="size-3.5" />
-                        Tạo kỳ mới
-                      </Button>
-                    </span>
+                    <Info className="size-3.5 text-muted-foreground hover:text-foreground cursor-pointer" />
                   </TooltipTrigger>
-                  <TooltipContent side="bottom" className="text-xs max-w-xs">
-                    Cần quyền <code>attendance_config:manage</code> để tạo kỳ chấm công mới.
+                  <TooltipContent side="top" className="text-xs max-w-xs">
+                    Mức thưởng chuyên cần CHUNG toàn công ty. Nhân sự có mức riêng sẽ ghi đè con số này.
                   </TooltipContent>
                 </Tooltip>
-              )}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Thiết lập chu kỳ tính công, mốc chốt và thưởng chuyên cần toàn công ty
+              </p>
             </div>
           </div>
 
-          {/* Banner giải thích ý nghĩa tham số tính tiền */}
-          <div className="flex items-center justify-between gap-2 p-2.5 rounded-md border border-primary/15 bg-primary/5 text-xs text-muted-foreground">
-            <div className="flex items-center gap-2">
-              <Info className="size-4 text-primary shrink-0" />
-              <span>
-                <strong className="text-foreground">Lưu ý nghiệp vụ:</strong> Tham số kỳ chấm công áp dụng tính thưởng chuyên cần & phụ cấp cho toàn bộ nhân sự. Con số sau khi đã chốt bảng lương sẽ được bảo vệ nghiêm ngặt.
-              </span>
-            </div>
-            {!canManage && (
-              <Badge variant="outline" className="shrink-0 text-[11px] bg-background">
-                Chế độ chỉ xem
-              </Badge>
+          {/* Action button */}
+          <div className="shrink-0">
+            {canManage ? (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setFormPeriod(null);
+                  setCloneSourcePeriod(null);
+                  setIsFormOpen(true);
+                }}
+                className="h-8 px-3 gap-1.5 text-xs font-medium"
+              >
+                <Plus className="size-3.5" />
+                <span>Tạo kỳ</span>
+              </Button>
+            ) : (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled
+                      className="h-8 px-3 gap-1.5 text-xs font-medium opacity-60 cursor-not-allowed"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Tạo kỳ</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="text-xs max-w-xs">
+                  Cần quyền quản lý kỳ lương để tạo kỳ mới.
+                </TooltipContent>
+              </Tooltip>
             )}
+          </div>
+        </div>
+
+        {/* Compact Filter Strip */}
+        <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between gap-2.5 flex-wrap">
+          {/* Year Selector */}
+          <div className="flex items-center gap-1 rounded-md border border-border p-0.5 bg-background">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-6 text-muted-foreground hover:text-foreground"
+              onClick={() => setSelectedYear((prev) => prev - 1)}
+              title="Năm trước"
+            >
+              <ChevronLeft className="size-3" />
+            </Button>
+
+            <Select
+              value={String(selectedYear)}
+              onValueChange={(val) => setSelectedYear(Number(val))}
+            >
+              <SelectTrigger className="h-6 border-none bg-transparent shadow-none font-semibold text-xs px-1.5 min-w-[85px] focus:ring-0">
+                <SelectValue placeholder="Chọn năm" />
+              </SelectTrigger>
+              <SelectContent>
+                {yearOptions.map((y) => (
+                  <SelectItem key={y} value={String(y)} className="text-xs">
+                    Năm {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-6 text-muted-foreground hover:text-foreground"
+              onClick={() => setSelectedYear((prev) => prev + 1)}
+              title="Năm tiếp theo"
+            >
+              <ChevronRight className="size-3" />
+            </Button>
+          </div>
+
+          {/* Search & Refresh */}
+          <div className="flex items-center gap-1.5">
+            <div className="relative w-36 sm:w-44">
+              <Search className="size-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Tìm theo tháng, ghi chú..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-7 pl-7 pr-6 text-xs bg-background"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => void refetch()}
+              disabled={isTableLoading}
+              className="size-7 text-muted-foreground hover:text-foreground"
+              title="Làm mới"
+            >
+              <RefreshCw
+                className={`size-3 ${isTableLoading ? 'animate-spin text-primary' : ''}`}
+              />
+            </Button>
           </div>
         </div>
 
@@ -304,7 +311,7 @@ export function AttendancePeriodsTable() {
                   <th className="py-2.5 px-4 min-w-[130px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider text-center">
                     Ca tối thiểu
                   </th>
-                  <th className="py-2.5 px-4 min-w-[140px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider text-right">
+                  <th className="py-2.5 px-4 min-w-[140px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider text-center">
                     Mức thưởng
                   </th>
                   <th className="py-2.5 px-4 min-w-[130px] border-e border-border font-bold text-foreground text-xs uppercase tracking-wider text-center">
@@ -335,15 +342,15 @@ export function AttendancePeriodsTable() {
                         </div>
                         <p className="font-medium text-foreground">
                           {search.trim()
-                            ? 'Không tìm thấy kỳ chấm công phù hợp với từ khóa'
-                            : `Chưa có kỳ chấm công nào trong năm ${selectedYear}`}
+                            ? 'Không tìm thấy kỳ tính lương phù hợp với từ khóa'
+                            : `Chưa có kỳ tính lương nào trong năm ${selectedYear}`}
                         </p>
                         <p className="text-xs text-muted-foreground max-w-sm">
                           {search.trim()
                             ? 'Vui lòng thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc.'
                             : canManage
-                              ? 'Bấm nút "Tạo kỳ mới" ở góc trên để thiết lập kỳ chấm công đầu tiên cho năm này.'
-                              : 'Vui lòng liên hệ Kế toán trưởng hoặc Quản trị viên để khởi tạo kỳ chấm công.'}
+                              ? 'Bấm nút "Tạo kỳ mới" ở góc trên để thiết lập kỳ tính lương đầu tiên cho năm này.'
+                              : 'Vui lòng liên hệ Kế toán trưởng hoặc Quản trị viên để khởi tạo kỳ tính lương.'}
                         </p>
                         {canManage && !search.trim() && (
                           <Button
@@ -409,7 +416,7 @@ export function AttendancePeriodsTable() {
                         </td>
 
                         {/* 4. Mức thưởng (formatted currency) */}
-                        <td className="py-3 px-4 min-w-[140px] border-e border-border text-right">
+                        <td className="py-3 px-4 min-w-[140px] border-e border-border text-center">
                           <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 text-xs">
                             {formatVndCurrency(period.bonusAmount)}
                           </span>
@@ -528,7 +535,7 @@ export function AttendancePeriodsTable() {
                                 <TooltipContent side="top" className="text-xs">
                                   {hasPayroll
                                     ? 'Sửa kỳ đã chốt lương (Cần xác nhận cảnh báo)'
-                                    : 'Chỉnh sửa kỳ chấm công'}
+                                    : 'Chỉnh sửa kỳ tính lương'}
                                 </TooltipContent>
                               </Tooltip>
                             ) : null}
@@ -568,7 +575,7 @@ export function AttendancePeriodsTable() {
                                     </Button>
                                   </TooltipTrigger>
                                   <TooltipContent side="top" className="text-xs">
-                                    Xóa kỳ chấm công
+                                    Xóa kỳ tính lương
                                   </TooltipContent>
                                 </Tooltip>
                               )

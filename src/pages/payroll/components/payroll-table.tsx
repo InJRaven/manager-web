@@ -1,17 +1,13 @@
 import { useMemo } from 'react';
 import {
   Check,
-  CheckCircle2,
-  FileText,
-  Lock,
   MessageSquare,
-  Sparkles,
-  User as UserIcon,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardTable } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { QuickMoneyInput } from '@/components/ui/quick-money-input';
 import {
   Popover,
   PopoverContent,
@@ -319,14 +315,82 @@ export function PayrollTable({
 
                     {/* Thưởng chuyên cần */}
                     <td className="py-3 px-3 text-right">
-                      <div className="flex flex-col items-end">
-                        <span className="text-[11px] text-muted-foreground">
-                          {formatShifts(row.bonusShifts)}
-                        </span>
-                        <span className="font-mono text-foreground font-medium">
-                          +{formatVnd(row.attendanceBonus)}
-                        </span>
-                      </div>
+                      {(() => {
+                        const previewRow = isPreviewMode ? (row as PayrollPreviewRow) : null;
+                        const override = previewRow?.attendanceBonusOverride;
+                        const minShifts = period?.minShiftsForBonus ?? 24;
+                        const isOverrideNonZero =
+                          override !== undefined &&
+                          override !== null &&
+                          override !== '0.00' &&
+                          override !== '0';
+                        const isZeroBonusVal =
+                          row.attendanceBonus === '0.00' || row.attendanceBonus === '0';
+                        const isOverrideButInsufficient =
+                          isOverrideNonZero && isZeroBonusVal;
+
+                        return (
+                          <div className="flex flex-col items-end gap-0.5">
+                            {/* Shift line */}
+                            {isOverrideButInsufficient ? (
+                              <TooltipProvider delayDuration={150}>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span className="text-[10px] text-amber-600 dark:text-amber-400 font-medium cursor-help">
+                                      {formatShifts(row.bonusShifts)}/{minShifts} ca — chưa đủ điều kiện
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent className="max-w-xs text-xs">
+                                    Có mức riêng {formatVnd(override)} nhưng chưa đủ {minShifts} ca
+                                    trong kỳ nên thực nhận 0 ₫.
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            ) : (
+                              <span className="text-[11px] text-muted-foreground">
+                                {formatShifts(row.bonusShifts)}
+                              </span>
+                            )}
+
+                            {/* Amount line */}
+                            <span className="font-mono text-foreground font-medium">
+                              +{formatVnd(row.attendanceBonus)}
+                            </span>
+
+                            {/* Source note line (Draft mode only) */}
+                            {isPreviewMode && override !== undefined && (
+                              <div className="mt-0.5">
+                                {override === null ? (
+                                  <span className="text-[9px] text-muted-foreground/60">
+                                    mức chung
+                                  </span>
+                                ) : override === '0.00' || override === '0' ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] py-0 px-1 font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/25"
+                                  >
+                                    mức riêng: không thưởng
+                                  </Badge>
+                                ) : isOverrideButInsufficient ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] py-0 px-1 font-medium text-muted-foreground bg-muted/40 border-border"
+                                  >
+                                    mức riêng ({formatVnd(override)})
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] py-0 px-1 font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/25"
+                                  >
+                                    mức riêng
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     {/* Phụ cấp trách nhiệm */}
@@ -364,17 +428,15 @@ export function PayrollTable({
                     <td className="py-3 px-3 text-right bg-amber-500/[0.03]">
                       {isPreviewMode && !isClosed ? (
                         <div className="flex items-center justify-end gap-1">
-                          <Input
-                            type="number"
-                            min="0"
-                            step="1000"
+                          <QuickMoneyInput
                             value={currentCommission === 0 ? '' : currentCommission}
                             placeholder="0"
-                            onChange={(e) => {
-                              const val = Math.max(0, Number(e.target.value) || 0);
-                              onManualInputChange(row.user.id, 'commissionBonus', val);
+                            onChange={(val) => {
+                              onManualInputChange(row.user.id, 'commissionBonus', val || 0);
                             }}
                             className="h-8 w-24 text-right text-xs font-mono px-2"
+                            hideUnit={true}
+                            showHelper={false}
                           />
                         </div>
                       ) : (
@@ -389,17 +451,15 @@ export function PayrollTable({
                       <div className="flex items-center justify-end gap-1">
                         {isPreviewMode && !isClosed ? (
                           <>
-                            <Input
-                              type="number"
-                              min="0"
-                              step="1000"
+                            <QuickMoneyInput
                               value={currentAdvance === 0 ? '' : currentAdvance}
                               placeholder="0"
-                              onChange={(e) => {
-                                const val = Math.max(0, Number(e.target.value) || 0);
-                                onManualInputChange(row.user.id, 'advance', val);
+                              onChange={(val) => {
+                                onManualInputChange(row.user.id, 'advance', val || 0);
                               }}
                               className="h-8 w-24 text-right text-xs font-mono px-2"
+                              hideUnit={true}
+                              showHelper={false}
                             />
                             {/* Note popover */}
                             <Popover>

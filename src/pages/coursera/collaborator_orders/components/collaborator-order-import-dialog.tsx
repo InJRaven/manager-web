@@ -7,10 +7,7 @@ import {
   FileSpreadsheet,
   FileUp,
   Handshake,
-  Info,
   Loader2,
-  ShieldAlert,
-  UserCheck,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';

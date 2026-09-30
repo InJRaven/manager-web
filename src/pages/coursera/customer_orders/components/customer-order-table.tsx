@@ -10,10 +10,8 @@ import {
 } from '@tanstack/react-table';
 import {
   AlertTriangle,
-  Award,
   Check,
   Copy,
-  CreditCard,
   Edit,
   Edit3,
   Eye,
@@ -939,7 +937,6 @@ export function CustomerOrderTable({
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
-                    setDebouncedSearch(searchInput.trim());
                     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
                   }
                 }}
@@ -951,7 +948,6 @@ export function CustomerOrderTable({
                   type="button"
                   onClick={() => {
                     setSearchInput('');
-                    setDebouncedSearch('');
                     setPagination((prev) => ({ ...prev, pageIndex: 0 }));
                   }}
                   className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"

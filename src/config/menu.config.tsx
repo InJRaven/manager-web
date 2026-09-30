@@ -130,11 +130,6 @@ export const MENU_SIDEBAR: MenuConfig = [
         path: '/shifts',
       },
       {
-        key: 'att_periods',
-        title: 'Kỳ chấm công',
-        path: '/attendance/periods',
-      },
-      {
         key: 'att_violations',
         title: 'Vi phạm',
         path: '/violations',
@@ -154,23 +149,7 @@ export const MENU_SIDEBAR: MenuConfig = [
       {
         key: 'pay_config',
         title: 'Cấu hình lương',
-        children: [
-          {
-            key: 'pay_cfg_rates',
-            title: 'Đơn giá ca',
-            path: '/salaries/config/shift-rates',
-          },
-          {
-            key: 'pay_cfg_allowances',
-            title: 'Phụ cấp trách nhiệm',
-            path: '/salaries/config/allowances',
-          },
-          {
-            key: 'pay_cfg_commissions',
-            title: 'Hoa hồng',
-            path: '/salaries/config/commissions',
-          },
-        ],
+        path: '/salaries/config',
       },
     ],
   },

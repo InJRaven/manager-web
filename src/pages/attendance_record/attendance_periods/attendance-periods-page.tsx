@@ -19,9 +19,9 @@ export function AttendancePeriodsPage() {
       <Container width="fluid" className="flex flex-col gap-5 py-5">
         <Toolbar>
           <ToolbarHeading>
-            <ToolbarPageTitle text="Kỳ chấm công" />
+            <ToolbarPageTitle text="Kỳ tính lương" />
             <ToolbarDescription>
-              Cấu hình mốc thời gian và tham số tính tiền cho các kỳ chấm công toàn công ty.
+              Cấu hình mốc thời gian và tham số tính tiền cho các kỳ lương toàn công ty.
             </ToolbarDescription>
           </ToolbarHeading>
         </Toolbar>
@@ -35,7 +35,7 @@ export function AttendancePeriodsPage() {
               Truy cập bị từ chối
             </h3>
             <p className="text-sm text-muted-foreground max-w-md">
-              Bạn không có quyền (<code>attendance_config:view</code>) để xem danh mục kỳ chấm công. Vui lòng liên hệ quản trị viên hoặc Kế toán trưởng để được cấp quyền.
+              Bạn không có quyền (<code>attendance_config:view</code>) để xem danh mục kỳ tính lương. Vui lòng liên hệ quản trị viên hoặc Kế toán trưởng để được cấp quyền.
             </p>
           </CardContent>
         </Card>
@@ -47,9 +47,9 @@ export function AttendancePeriodsPage() {
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Quản lý Kỳ chấm công" />
+          <ToolbarPageTitle text="Quản lý Kỳ tính lương" />
           <ToolbarDescription>
-            Thiết lập chu kỳ tính công, mốc thời gian chốt công và các định mức thưởng chuyên cần cho toàn công ty theo từng tháng.
+            Thiết lập chu kỳ tính lương, mốc thời gian chốt công và các định mức thưởng chuyên cần chung cho toàn công ty theo từng tháng.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>

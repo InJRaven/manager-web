@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import {
   AlertTriangle,
   ArrowRight,
-  Calendar,
   ExternalLink,
   Lock,
   Plus,
@@ -61,13 +60,6 @@ export function PayrollLockedDialog({
         ? 'xóa'
         : 'chỉnh sửa';
 
-  const actionVerbCapitalized =
-    resolvedActionType === 'create'
-      ? 'Thêm mới'
-      : resolvedActionType === 'delete'
-        ? 'Xóa'
-        : 'Chỉnh sửa';
-
   const effectiveFormatted = formatSalaryDate(details.effectiveDate);
   const earliestAllowedAfterFormatted = formatSalaryDate(details.earliestAllowedAfter);
   const suggestedNextDate = details.earliestAllowedAfter
@@ -95,7 +87,7 @@ export function PayrollLockedDialog({
             </div>
             <div>
               <DialogTitle className="text-base font-semibold text-foreground">
-                Không {actionVerb} được {itemTitle}
+                Không {actionVerb} được {resolvedItemTitle}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                 Dữ liệu đã nằm trong kỳ lương đã chốt và chi trả cho nhân viên
@@ -110,7 +102,7 @@ export function PayrollLockedDialog({
             <div className="flex items-start gap-2 font-medium">
               <AlertTriangle className="size-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
-                Không thể {actionVerb} {itemTitle}{' '}
+                Không thể {actionVerb} {resolvedItemTitle}{' '}
                 {details.effectiveDate && (
                   <>có hiệu lực từ ngày <strong>{effectiveFormatted}</strong></>
                 )}.
@@ -156,11 +148,11 @@ export function PayrollLockedDialog({
               <div className="flex items-start gap-1.5">
                 <ShieldAlert className="size-3.5 text-muted-foreground shrink-0 mt-0.5" />
                 <span>
-                  Một số kỳ lương chưa được cấu hình trong <strong>Kỳ chấm công</strong>, nên hệ thống tạm ước lượng ngày kết thúc là cuối tháng. Hãy cấu hình kỳ đó để có mốc chính xác.
+                  Một số kỳ lương chưa được cấu hình trong <strong>Kỳ tính lương</strong>, nên hệ thống tạm ước lượng ngày kết thúc là cuối tháng. Hãy cấu hình kỳ đó để có mốc chính xác.
                 </span>
               </div>
               <Link
-                to="/attendance/periods"
+                to="/salaries/config/periods"
                 className="text-primary hover:underline font-medium inline-flex items-center gap-0.5 shrink-0"
                 onClick={() => onOpenChange(false)}
               >

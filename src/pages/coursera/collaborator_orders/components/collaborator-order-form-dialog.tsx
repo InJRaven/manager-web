@@ -3,7 +3,6 @@ import { useAuth } from '@/auth/context/auth-context';
 import {
   AlertCircle,
   BookOpen,
-  CheckCircle2,
   ExternalLink,
   Eye,
   EyeOff,
@@ -30,6 +29,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { QuickMoneyInput } from '@/components/ui/quick-money-input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -633,7 +633,7 @@ export function CollaboratorOrderFormDialog({
                     </Label>
                     <Link
                       to={`/coursera/customers?tab=accounts&search=${encodeURIComponent(
-                        order.account?.customerName || '',
+                        order?.account?.customerName || '',
                       )}`}
                       className="text-[11px] text-primary hover:underline flex items-center gap-1"
                       target="_blank"
@@ -650,7 +650,7 @@ export function CollaboratorOrderFormDialog({
                         Customer Name
                       </span>
                       <span className="text-xs font-semibold text-foreground">
-                        {order.account?.customerName || '—'}
+                        {order?.account?.customerName || '—'}
                       </span>
                     </div>
                     <div>
@@ -658,7 +658,7 @@ export function CollaboratorOrderFormDialog({
                         Coursera Account (Email)
                       </span>
                       <span className="text-xs font-mono text-foreground">
-                        {order.account?.courseraAccount || '—'}
+                        {order?.account?.courseraAccount || '—'}
                       </span>
                     </div>
                   </div>
@@ -909,16 +909,13 @@ export function CollaboratorOrderFormDialog({
                       {formatCurrencyVND(priceInput)}
                     </span>
                   </div>
-                  <Input
+                  <QuickMoneyInput
                     id="order-price"
-                    type="number"
-                    min="0"
-                    step="1000"
                     value={priceInput}
-                    onChange={(e) => setPriceInput(e.target.value)}
-                    placeholder="1500000"
-                    className="font-mono h-9 text-xs"
+                    onChange={(val) => setPriceInput(val !== undefined ? String(val) : '')}
+                    placeholder="VD: 1500 (hoặc 1.500.000)"
                     disabled={isSubmitting}
+                    error={fieldErrors.price}
                   />
                   {fieldErrors.price && (
                     <span className="text-[11px] text-destructive">

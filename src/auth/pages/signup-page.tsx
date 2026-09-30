@@ -51,13 +51,15 @@ export function SignUpPage() {
       setError(null);
 
       // Register the user with Supabase
-      await register(
-        values.email,
-        values.password,
-        values.confirmPassword,
-        values.firstName,
-        values.lastName,
-      );
+      if (register) {
+        await (register as any)(
+          values.email,
+          values.password,
+          values.confirmPassword,
+          values.firstName,
+          values.lastName,
+        );
+      }
 
       // Set success message and metadata
       setSuccessMessage(

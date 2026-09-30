@@ -18,18 +18,13 @@ import {
   AlertCircle,
   AlertTriangle,
   Calendar,
-  Clock,
   Coins,
   Edit,
-  Filter,
   Info,
   Plus,
   RefreshCw,
   Search,
-  ShieldAlert,
   Trash2,
-  User,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';

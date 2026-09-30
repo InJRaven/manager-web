@@ -2,12 +2,17 @@ import { useMemo, useState } from 'react';
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,25 +24,22 @@ import {
   AlertCircle,
   Award,
   Calendar,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
   Filter,
   History,
+  Info,
   MinusCircle,
   MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
-  Trash2,
-  User,
+  Search,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useApiQuery } from '@/hooks/use-api-query';
 import { useAuth } from '@/auth/context/auth-context';
-import { useMinDelay } from '@/hooks/use-min-delay';
 import { SalaryUser } from '../../common/types';
 import {
   formatSalaryDate,
@@ -267,7 +269,7 @@ export function AllowanceTable() {
           isFetching={isFetching}
           onRefresh={() => void refetch()}
           onAddNew={canManage ? () => handleOpenCreate() : undefined}
-          addNewLabel="Thêm mức mới từ ngày..."
+          addNewLabel="Thêm phụ cấp"
           searchPlaceholder="Tìm theo tên hoặc mã nhân viên..."
         />
         <Card className="border border-border">
@@ -294,82 +296,149 @@ export function AllowanceTable() {
   }
 
   // 3. Main render
-  return (
-    <div className="space-y-4">
-      {/* 1. Toolbar */}
-      <AsOfToolbar
-        asOf={asOf}
-        onAsOfChange={setAsOf}
-        includeInactive={includeInactive}
-        onIncludeInactiveChange={setIncludeInactive}
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
-        isFetching={isFetching}
-        onRefresh={() => void refetch()}
-        onAddNew={canManage ? () => handleOpenCreate() : undefined}
-        addNewLabel="Thêm mức mới từ ngày..."
-        searchPlaceholder="Tìm theo tên hoặc mã nhân viên..."
-      />
+  const today = getTodayIsoDate();
+  const isViewingPast = Boolean(asOf && asOf !== today);
 
-      {/* 2. Educational & Rule Banner */}
-      <div className="p-3.5 rounded-lg border border-primary/20 bg-primary/5 text-foreground flex items-center justify-between gap-3 flex-wrap shadow-2xs">
-        <div className="flex items-start gap-2.5 max-w-3xl">
-          <Award className="size-4.5 text-primary shrink-0 mt-0.5" />
-          <div className="text-xs space-y-0.5">
-            <p className="font-semibold text-foreground">
-              Mức phụ cấp trách nhiệm — được hưởng nếu số lần vi phạm trong kỳ không vượt mức cho phép.
-            </p>
-            <p className="text-muted-foreground leading-relaxed">
-              Mức tiền hiển thị dưới đây là định mức tối đa. Module tính lương sẽ tự động đối chiếu số lần vi phạm thực tế trong tháng với chỉ tiêu{' '}
-              <code className="text-primary font-mono text-[11px]">maxErrorsForAllowance</code> đã cấu hình tại{' '}
-              <Link
-                to="/attendance/periods"
-                className="text-primary underline font-medium hover:text-primary/80 inline-flex items-center gap-0.5"
+  return (
+    <div className="w-full">
+      <Card className="border border-border shadow-xs overflow-hidden">
+        {/* Unified Card Header */}
+        <div className="p-4 border-b border-border flex items-center justify-between gap-3 bg-card flex-wrap">
+          <div className="flex items-center gap-2.5">
+            <div className="size-7 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center font-bold text-xs shrink-0">
+              4
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">
+                  Phụ cấp trách nhiệm
+                </h3>
+                <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono text-muted-foreground">
+                  {filteredData.length < rawData.length ? `${filteredData.length}/${rawData.length}` : `${filteredData.length}`} nhân sự
+                </Badge>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="size-3.5 text-muted-foreground hover:text-foreground cursor-pointer" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs max-w-xs">
+                    Mức phụ cấp trách nhiệm được hưởng nếu số lần vi phạm trong kỳ không vượt maxErrorsForAllowance đã cấu hình tại Kỳ tính lương.
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Định mức phụ cấp theo nhân sự đối chiếu với chỉ tiêu vi phạm
+              </p>
+            </div>
+          </div>
+
+          {canManage && (
+            <Button
+              size="sm"
+              onClick={() => handleOpenCreate()}
+              className="h-8 px-3 gap-1.5 text-xs font-medium shrink-0"
+            >
+              <Plus className="size-3.5" />
+              <span>Thêm phụ cấp</span>
+            </Button>
+          )}
+        </div>
+
+        {/* Compact Integrated Filter Strip */}
+        <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between gap-2.5 flex-wrap">
+          {/* Left: Date & Inactive Toggle */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Calendar className="size-3 text-purple-500" />
+              <span className="font-medium text-[11px]">Mốc:</span>
+              <Input
+                type="date"
+                value={asOf}
+                onChange={(e) => setAsOf(e.target.value)}
+                className="h-7 w-28 text-xs bg-background font-mono px-1.5"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 pl-2 border-l border-border/70">
+              <Switch
+                id="allowanceInactive"
+                checked={includeInactive}
+                onCheckedChange={setIncludeInactive}
+                className="scale-75"
+              />
+              <Label
+                htmlFor="allowanceInactive"
+                className="text-[11px] text-muted-foreground cursor-pointer select-none"
               >
-                Kỳ chấm công
-                <ExternalLink className="size-3 ml-0.5" />
-              </Link>{' '}
-              để quyết định việc chi trả hoặc cắt phụ cấp.
-            </p>
+                Hiện đã nghỉ
+              </Label>
+            </div>
+          </div>
+
+          {/* Right: Search, Filter toggle & Refresh */}
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant={showAllUsers ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => setShowAllUsers((prev) => !prev)}
+              className="h-7 px-2 text-[11px] gap-1 shrink-0"
+            >
+              <Filter className="size-3" />
+              <span>{showAllUsers ? 'Tất cả' : 'Có phụ cấp'}</span>
+            </Button>
+
+            <div className="relative w-36 sm:w-44">
+              <Search className="size-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Tìm nhân viên..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-7 pl-7 pr-6 text-xs bg-background"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="size-7 text-muted-foreground hover:text-foreground"
+              title="Làm mới"
+            >
+              <RefreshCw className={`size-3 ${isFetching ? 'animate-spin' : ''}`} />
+            </Button>
           </div>
         </div>
 
-        <Button
-          type="button"
-          variant={showAllUsers ? 'primary' : 'outline'}
-          size="sm"
-          onClick={() => setShowAllUsers((prev) => !prev)}
-          className="text-xs h-8 gap-1.5 shrink-0"
-        >
-          <Filter className="size-3.5" />
-          <span>{showAllUsers ? 'Chỉ hiện người có phụ cấp' : `Hiện tất cả (${dataList.length} nhân sự)`}</span>
-        </Button>
-      </div>
-
-      {/* 3. Main Data Table */}
-      <Card className="border border-border shadow-2xs">
-        <CardHeader className="p-4 border-b border-border">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Award className="size-4 text-primary" />
-                <span>Bảng phụ cấp trách nhiệm đang áp dụng</span>
-                <Badge variant="secondary" className="text-[11px] font-mono px-2 py-0">
-                  {filteredData.length < rawData.length
-                    ? `${filteredData.length} / ${rawData.length}`
-                    : `${filteredData.length}`}{' '}
-                  nhân sự ({activeAllowanceCount} đang hưởng)
-                </Badge>
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                {showAllUsers
-                  ? 'Hiển thị danh sách toàn bộ nhân sự công ty. Ký hiệu "—" nghĩa là không có phụ cấp (trạng thái bình thường).'
-                  : `Đang lọc danh sách ${activeAllowanceCount} nhân sự đang được phân bổ phụ cấp trách nhiệm.`}
-              </CardDescription>
+        {/* Warning if viewing past date */}
+        {isViewingPast && (
+          <div className="px-4 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <History className="size-3.5 text-amber-600 shrink-0" />
+              <span>Đang xem tại ngày <strong>{formatSalaryDate(asOf)}</strong></span>
             </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setAsOf(today)}
+              className="h-5 px-1.5 text-[11px] text-amber-900 dark:text-amber-200 hover:bg-amber-500/20"
+            >
+              Về hôm nay
+            </Button>
           </div>
-        </CardHeader>
+        )}
 
+        {/* Table Content */}
         <CardContent className="p-0">
           {filteredData.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center gap-3">
@@ -593,6 +662,18 @@ export function AllowanceTable() {
             </div>
           )}
         </CardContent>
+
+        {/* Card Footer */}
+        <div className="py-2.5 px-4 border-t border-border flex justify-between items-center text-xs text-muted-foreground bg-card">
+          <div>
+            Hiển thị <span className="font-semibold text-foreground">{filteredData.length}</span> nhân sự
+            <span className="text-muted-foreground ml-1">({activeAllowanceCount} đang hưởng)</span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <span className="inline-block size-1.5 rounded-full bg-purple-500" />
+            <span>Đối chiếu chỉ tiêu vi phạm khi chốt lương</span>
+          </div>
+        </div>
       </Card>
 
       {/* Modal: Form (Create / Stop / Edit) */}

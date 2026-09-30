@@ -17,7 +17,6 @@ import {
 import {
   AlertTriangle,
   Clock,
-  Info,
   Loader2,
   Moon,
   Save,

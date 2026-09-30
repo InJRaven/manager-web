@@ -55,9 +55,9 @@ export function PayrollEmptyState({
               để tính toán chính xác số tiền lương cho nhân viên.
             </p>
             <Button asChild className="gap-2">
-              <Link to="/attendance?tab=periods">
+              <Link to="/salaries/config/periods">
                 <Plus className="size-4" />
-                <span>Cấu hình Kỳ chấm công {payMonth}/{payYear}</span>
+                <span>Cấu hình Kỳ tính lương {payMonth}/{payYear}</span>
                 <ArrowRight className="size-4 ml-1" />
               </Link>
             </Button>

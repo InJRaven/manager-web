@@ -1,13 +1,9 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
-  CornerDownRight,
-  Info,
   Loader2,
   MinusCircle,
   RefreshCw,

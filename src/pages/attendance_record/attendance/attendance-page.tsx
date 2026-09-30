@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
@@ -10,33 +10,39 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Building2, CalendarDays, LogIn, ShieldCheck, User } from 'lucide-react';
+import { Building2, LogIn, ShieldCheck, User } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { AttendanceGrid } from './components/attendance-grid';
 import { AttendanceApprovalsTable } from './components/attendance-approvals-table';
-import { AttendancePeriodsTable } from '../attendance_periods/components/attendance-periods-table';
 import { CheckInDialog } from './components/check-in-dialog';
 
-type AttendanceTab = 'company' | 'approvals' | 'periods' | 'me';
+type AttendanceTab = 'company' | 'approvals' | 'me';
 
 export function AttendancePage() {
+  const queryClient = useQueryClient();
   const { can, isAdmin, hasRole } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const canViewCompany = can('attendance:view') || hasRole('admin') || isAdmin;
   const canApprove =
     hasRole('manager') || hasRole('admin') || isAdmin || can('attendance:approve');
-  const canViewPeriods =
-    can('attendance_config:view') || hasRole('admin') || isAdmin;
 
   const paramTab = searchParams.get('tab');
+
+  // If user visits ?tab=periods, redirect to the new location in Salary Config (/salaries/config/periods)
+  useEffect(() => {
+    if (paramTab === 'periods') {
+      navigate('/salaries/config/periods', { replace: true });
+    }
+  }, [paramTab, navigate]);
+
   const getInitialTab = (): AttendanceTab => {
-    if (paramTab === 'periods' && canViewPeriods) return 'periods';
     if (paramTab === 'approvals' && canApprove) return 'approvals';
     if (paramTab === 'company' && canViewCompany) return 'company';
     if (paramTab === 'me') return 'me';
     if (canViewCompany) return 'company';
     if (canApprove) return 'approvals';
-    if (canViewPeriods) return 'periods';
     return 'me';
   };
 
@@ -45,16 +51,14 @@ export function AttendancePage() {
 
   // Sync state if URL searchParam changes
   useEffect(() => {
-    if (paramTab === 'periods' && canViewPeriods) {
-      setActiveTab('periods');
-    } else if (paramTab === 'approvals' && canApprove) {
+    if (paramTab === 'approvals' && canApprove) {
       setActiveTab('approvals');
     } else if (paramTab === 'company' && canViewCompany) {
       setActiveTab('company');
     } else if (paramTab === 'me') {
       setActiveTab('me');
     }
-  }, [paramTab, canApprove, canViewCompany, canViewPeriods]);
+  }, [paramTab, canApprove, canViewCompany]);
 
   const handleTabChange = (val: string) => {
     const nextTab = val as AttendanceTab;
@@ -64,28 +68,25 @@ export function AttendancePage() {
       p.set('tab', nextTab);
       return p;
     });
+    void queryClient.invalidateQueries({ queryKey: ['attendance'] });
   };
 
   // Dynamic Toolbar heading & description
   const pageTitle =
     activeTab === 'approvals'
       ? 'Duyệt ca làm việc'
-      : activeTab === 'periods'
-        ? 'Quản lý Kỳ chấm công'
-        : activeTab === 'company'
-          ? 'Bảng chấm công toàn công ty'
-          : 'Công của tôi';
+      : activeTab === 'company'
+        ? 'Bảng chấm công toàn công ty'
+        : 'Công của tôi';
 
   const pageDescription =
     activeTab === 'approvals'
       ? 'Kiểm tra và phê duyệt các ca chấm công của nhân viên đang chờ duyệt trong toàn hệ thống.'
-      : activeTab === 'periods'
-        ? 'Thiết lập chu kỳ tính công, mốc thời gian chốt công và các định mức thưởng chuyên cần cho toàn công ty theo từng tháng.'
-        : activeTab === 'company'
-          ? 'Theo dõi ma trận chấm công toàn công ty, lịch sử vào ca và tổng hợp công tháng.'
-          : 'Theo dõi lịch sử vào ca và bảng tổng hợp ngày công cá nhân của bạn.';
+      : activeTab === 'company'
+        ? 'Theo dõi ma trận chấm công toàn công ty, lịch sử vào ca và tổng hợp công tháng.'
+        : 'Theo dõi lịch sử vào ca và bảng tổng hợp ngày công cá nhân của bạn.';
 
-  const hasMultipleTabs = canViewCompany || canApprove || canViewPeriods;
+  const hasMultipleTabs = canViewCompany || canApprove;
 
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
@@ -149,16 +150,6 @@ export function AttendancePage() {
               </TabsTrigger>
             )}
 
-            {canViewPeriods && (
-              <TabsTrigger
-                value="periods"
-                className="gap-2 text-xs font-semibold py-2.5"
-              >
-                <CalendarDays className="size-4" />
-                <span>Kỳ chấm công</span>
-              </TabsTrigger>
-            )}
-
             <TabsTrigger
               value="me"
               className="gap-2 text-xs font-semibold py-2.5"
@@ -172,6 +163,7 @@ export function AttendancePage() {
             <TabsContent value="company" className="m-0 focus-visible:outline-none">
               <AttendanceGrid
                 mode="company"
+                isActive={activeTab === 'company'}
                 onNavigateToApprovals={() => handleTabChange('approvals')}
               />
             </TabsContent>
@@ -179,28 +171,22 @@ export function AttendancePage() {
 
           {canApprove && (
             <TabsContent value="approvals" className="m-0 focus-visible:outline-none">
-              <AttendanceApprovalsTable />
-            </TabsContent>
-          )}
-
-          {canViewPeriods && (
-            <TabsContent value="periods" className="m-0 focus-visible:outline-none">
-              <AttendancePeriodsTable />
+              <AttendanceApprovalsTable isActive={activeTab === 'approvals'} />
             </TabsContent>
           )}
 
           <TabsContent value="me" className="m-0 focus-visible:outline-none">
             <AttendanceGrid
               mode="me"
+              isActive={activeTab === 'me'}
               onNavigateToApprovals={() => handleTabChange('approvals')}
             />
           </TabsContent>
         </Tabs>
-      ) : canViewPeriods ? (
-        <AttendancePeriodsTable />
       ) : (
         <AttendanceGrid
           mode="me"
+          isActive={true}
           onNavigateToApprovals={() => handleTabChange('approvals')}
         />
       )}
@@ -209,6 +195,9 @@ export function AttendancePage() {
       <CheckInDialog
         open={checkInOpen}
         onOpenChange={setCheckInOpen}
+        onSuccess={() => {
+          void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+        }}
       />
     </Container>
   );

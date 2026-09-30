@@ -21,8 +21,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
-  User,
   X,
   Loader2,
 } from 'lucide-react';

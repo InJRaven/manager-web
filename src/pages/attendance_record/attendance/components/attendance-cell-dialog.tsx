@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { AttendanceDay, DayShift, formatCheckedInTime } from '../types';
 import { AttendanceRejectDialog } from './attendance-reject-dialog';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface Props {
   open: boolean;
@@ -48,12 +49,13 @@ export function AttendanceCellDialog({
   dayData,
   dateStr,
   userName,
-  userId,
+  userId: _userId,
   canManage,
   canApprove,
   onSuccess,
   onOpenAddShift,
 }: Props) {
+  const queryClient = useQueryClient();
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
   const [isUpdatingDay, setIsUpdatingDay] = useState(false);
   const [isDayOff, setIsDayOff] = useState(dayData?.isDayOff ?? false);
@@ -74,6 +76,7 @@ export function AttendanceCellDialog({
         note: note.trim() || undefined,
       });
       toast.success('Đã cập nhật trạng thái ngày làm việc.');
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onSuccess();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi lưu thông tin ngày.');
@@ -89,6 +92,7 @@ export function AttendanceCellDialog({
     try {
       await api.post(`/attendance/${dayData.attendanceId}/shifts/${shift.shiftId}/approve`);
       toast.success(`Đã duyệt ca "${shift.shiftName}".`);
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onSuccess();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt ca.');
@@ -102,6 +106,7 @@ export function AttendanceCellDialog({
     try {
       await api.delete(`/attendance/${dayData.attendanceId}/shifts/${shift.shiftId}`);
       toast.success(`Đã gỡ ca "${shift.shiftName}".`);
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onSuccess();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi gỡ ca.');

@@ -105,14 +105,11 @@ export function useRecaptchaV2(siteKey: string) {
   };
 
   useEffect(() => {
-    let isMounted = true;
-
     if (containerRef.current) {
       initializeRecaptcha();
     }
 
     return () => {
-      isMounted = false;
       if (widgetId.current !== null) {
         const grecaptcha = (window as any).grecaptcha as ReCaptchaInstance;
         if (grecaptcha) {

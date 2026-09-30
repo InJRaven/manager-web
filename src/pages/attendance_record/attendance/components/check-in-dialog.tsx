@@ -14,6 +14,7 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Clock, Loader2, LogIn, Moon, SunMedium } from 'lucide-react';
 import { useApiQuery } from '@/hooks/use-api-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Shift, formatShiftDuration, formatShiftTime } from '@/pages/attendance_record/shifts';
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
+  const queryClient = useQueryClient();
   const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -66,6 +68,7 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
 
       const msg = res.data?.message || 'Chấm công vào ca thành công!';
       toast.success(msg);
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onOpenChange(false);
       onSuccess?.();
     } catch (error: any) {

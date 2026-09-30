@@ -21,21 +21,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import {
   AlertTriangle,
   CalendarPlus,
   Check,
   CheckCheck,
-  Clock,
   Layers,
   Loader2,
   User,
   UserCheck,
-  Users,
 } from 'lucide-react';
 import { useApiQuery } from '@/hooks/use-api-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Shift, formatShiftDuration, formatShiftTime } from '@/pages/attendance_record/shifts';
 import { recordAttendanceSchema } from '../schemas';
 import {
@@ -48,7 +47,6 @@ import {
   formatLocalDateStr,
   getDatesRange,
   getUniqueMonthsYears,
-  isDateSunday,
   runBulkAttendanceTasks,
 } from './attendance-bulk-utils';
 import { AttendanceBulkForm } from './attendance-bulk-form';
@@ -69,6 +67,7 @@ export function AttendanceRecordDialog({
   defaultDate,
   onSuccess,
 }: Props) {
+  const queryClient = useQueryClient();
   // Tabs: 'single' (Một nhân viên) vs 'bulk' (Nhập hàng loạt)
   const [activeTab, setActiveTab] = useState<'single' | 'bulk'>('single');
 
@@ -215,6 +214,7 @@ export function AttendanceRecordDialog({
       });
 
       toast.success('Đã ghi nhận ca làm việc (đang chờ duyệt).');
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onOpenChange(false);
       onSuccess?.();
     } catch (error: any) {
@@ -393,8 +393,9 @@ export function AttendanceRecordDialog({
   };
 
   // Close and refetch
-  const handleBulkClose = () => {
+  const handleBulkClose = async () => {
     if (bulkProgress.success > 0) {
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onSuccess?.();
     }
     onOpenChange(false);

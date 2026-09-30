@@ -53,13 +53,21 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
     category: 'Chấm công',
   },
   '/shifts': { title: 'Ca làm việc', category: 'Chấm công' },
-  '/attendance/periods': { title: 'Kỳ chấm công', category: 'Chấm công' },
+  '/attendance/periods': { title: 'Kỳ tính lương', category: 'Cấu hình lương' },
   '/violations': { title: 'Vi phạm', category: 'Chấm công' },
 
   // Lương (Payroll & Salaries)
   '/payroll': { title: 'Bảng lương', category: 'Lương' },
   '/salaries/config': {
     title: 'Cấu hình lương',
+    category: 'Cấu hình lương',
+  },
+  '/salaries/config/periods': {
+    title: 'Kỳ tính lương',
+    category: 'Cấu hình lương',
+  },
+  '/salaries/config/attendance-bonuses': {
+    title: 'Thưởng chuyên cần riêng',
     category: 'Cấu hình lương',
   },
   '/salaries/config/shift-rates': {

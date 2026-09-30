@@ -4,7 +4,6 @@ import { RequireAuth } from '@/auth/require-auth';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
 import { AttendancePage } from '@/pages/attendance_record/attendance';
-import { AttendancePeriodsPage } from '@/pages/attendance_record/attendance_periods';
 import { ShiftsPage } from '@/pages/attendance_record/shifts';
 import { ViolationsPage } from '@/pages/attendance_record/violations';
 import {
@@ -83,14 +82,14 @@ export function AppRoutingSetup() {
               path="/attendance/approvals"
               element={<Navigate to="/attendance?tab=approvals" replace />}
             />
-            {/* ATTENDANCE PERIODS (KỲ CHẤM CÔNG) */}
+            {/* ATTENDANCE PERIODS (KỲ TÍNH LƯƠNG - REDIRECT TO SALARY CONFIG) */}
             <Route
               path="/attendance/periods"
-              element={<Navigate to="/attendance?tab=periods" replace />}
+              element={<Navigate to="/salaries/config/periods" replace />}
             />
             <Route
               path="/periods"
-              element={<Navigate to="/attendance?tab=periods" replace />}
+              element={<Navigate to="/salaries/config/periods" replace />}
             />
             {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT) */}
             <Route path="/violations" element={<ViolationsPage />} />
@@ -109,6 +108,14 @@ export function AppRoutingSetup() {
             {/* SALARIES CONFIG (CẤU HÌNH LƯƠNG) */}
             <Route path="/salaries/config" element={<SalaryConfigPage />} />
             <Route path="/salaries/config/" element={<SalaryConfigPage />} />
+            <Route
+              path="/salaries/config/periods"
+              element={<SalaryConfigPage defaultTab="periods" />}
+            />
+            <Route
+              path="/salaries/config/attendance-bonuses"
+              element={<SalaryConfigPage defaultTab="attendance-bonuses" />}
+            />
             <Route
               path="/salaries/config/shift-rates"
               element={<SalaryConfigPage defaultTab="shift-rates" />}

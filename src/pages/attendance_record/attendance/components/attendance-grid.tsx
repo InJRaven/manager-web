@@ -1,32 +1,24 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import {
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Filter,
   Lock,
   LogIn,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
-  UserCheck,
   Users,
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
 import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { useQueryClient } from '@tanstack/react-query';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 import {
   AttendanceDay,
@@ -42,10 +34,12 @@ import { CheckInDialog } from './check-in-dialog';
 interface Props {
   mode?: 'company' | 'me';
   onNavigateToApprovals?: () => void;
+  isActive?: boolean;
 }
 
-export function AttendanceGrid({ mode = 'company', onNavigateToApprovals }: Props) {
-  const { user: currentUser, can, isAdmin, hasRole } = useAuth();
+export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActive }: Props) {
+  const { user: _currentUser, can, isAdmin, hasRole } = useAuth();
+  const queryClient = useQueryClient();
 
   const canViewCompany = can('attendance:view') || hasRole('admin') || isAdmin;
   const canRecord = can('attendance:manage') || hasRole('admin') || isAdmin;
@@ -120,9 +114,16 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals }: Prop
     queryEndpoint,
     {
       params: queryParams,
-      staleTime: 30 * 1000,
+      staleTime: 5 * 1000,
     },
   );
+
+  // Auto-refresh when tab becomes active
+  useEffect(() => {
+    if (isActive) {
+      void refetch();
+    }
+  }, [isActive, refetch]);
 
   // Normalize data response:
   // /attendance returns AttendanceGridResponse { month, year, periodStart, periodEnd, rows }
@@ -237,7 +238,10 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals }: Prop
                 variant="ghost"
                 size="sm"
                 className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
-                onClick={() => refetch()}
+                onClick={async () => {
+                  await queryClient.invalidateQueries({ queryKey: ['attendance'] });
+                  refetch();
+                }}
                 disabled={isTableLoading}
                 title="Tải lại bảng chấm công"
               >
@@ -515,7 +519,6 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals }: Prop
                                     {shifts.map((s) => {
                                       const isApproved = s.status === 'approved';
                                       const isPending = s.status === 'pending';
-                                      const isRejected = s.status === 'rejected';
 
                                       return (
                                         <span
@@ -610,7 +613,8 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals }: Prop
             userId={cellDialogData.userId}
             canManage={canRecord}
             canApprove={canApprove}
-            onSuccess={() => {
+            onSuccess={async () => {
+              await queryClient.invalidateQueries({ queryKey: ['attendance'] });
               refetch();
               setCellDialogData(null);
             }}
@@ -630,14 +634,20 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals }: Prop
           onOpenChange={setRecordDialogOpen}
           defaultUserId={recordDialogPreset?.userId}
           defaultDate={recordDialogPreset?.workDate}
-          onSuccess={() => refetch()}
+          onSuccess={async () => {
+            await queryClient.invalidateQueries({ queryKey: ['attendance'] });
+            refetch();
+          }}
         />
 
         {/* Check-In Dialog */}
         <CheckInDialog
           open={checkInOpen}
           onOpenChange={setCheckInOpen}
-          onSuccess={() => refetch()}
+          onSuccess={async () => {
+            await queryClient.invalidateQueries({ queryKey: ['attendance'] });
+            refetch();
+          }}
         />
       </Card>
     </TooltipProvider>

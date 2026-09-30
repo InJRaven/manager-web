@@ -10,7 +10,7 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Building2, Plus, User, UserCheck } from 'lucide-react';
+import { Building2, Plus, User } from 'lucide-react';
 import { ViolationsTable } from './components/violations-table';
 import { ViolationFormDialog } from './components/violation-form-dialog';
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { animate, motion, useInView, UseInViewOptions, useMotionValue } from 'motion/react';
 import { cn } from '@/lib/utils';
 

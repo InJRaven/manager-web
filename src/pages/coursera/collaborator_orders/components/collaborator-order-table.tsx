@@ -10,10 +10,8 @@ import {
 } from '@tanstack/react-table';
 import {
   AlertTriangle,
-  Award,
   Check,
   Copy,
-  CreditCard,
   Edit,
   Edit3,
   Eye,
@@ -29,7 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { api } from '@/lib/axios.config';
 import { useApiQuery } from '@/hooks/use-api-query';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';

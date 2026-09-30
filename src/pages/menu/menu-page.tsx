@@ -193,8 +193,6 @@ export function MenuPage() {
     );
   }
 
-  const isLoading = isTreeLoading || isPermsLoading;
-
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
       <Toolbar>

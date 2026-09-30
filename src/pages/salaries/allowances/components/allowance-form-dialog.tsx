@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Dialog,
@@ -14,24 +14,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   AlertCircle,
   Award,
   Calendar,
-  DollarSign,
-  Info,
   Loader2,
   Lock,
   MinusCircle,
   Plus,
   Save,
-  ShieldAlert,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
 import { api } from '@/lib/axios.config';
 import { EmployeeSelect } from '../../common/components/employee-select';
+import { QuickMoneyInput } from '../../common/components/quick-money-input';
 import {
   PayrollLockDetails,
   SalaryUser,
@@ -256,11 +253,11 @@ export function AllowanceFormDialog({
               <div className="leading-relaxed">
                 <strong>Quy định hưởng:</strong> Đây là mức được hưởng <strong>nếu số lần vi phạm trong kỳ không vượt mức cho phép</strong> (xem cấu hình tại{' '}
                 <Link
-                  to="/attendance/periods"
+                  to="/salaries/config/periods"
                   className="text-primary underline font-medium hover:text-primary/80"
                   target="_blank"
                 >
-                  Kỳ chấm công
+                  Kỳ tính lương
                 </Link>
                 ).
               </div>
@@ -294,27 +291,28 @@ export function AllowanceFormDialog({
                       </span>
                     )}
                   </div>
-                  <div className="relative">
-                    <Input
-                      id="amount"
-                      type="number"
-                      step="10000"
-                      disabled={mode === 'stop'}
-                      placeholder="VD: 2000000"
-                      {...createForm.register('amount')}
-                      className={`text-xs font-mono pr-9 ${
-                        mode === 'stop' ? 'bg-muted cursor-not-allowed font-bold text-destructive' : ''
-                      }`}
-                    />
-                    <DollarSign className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={createForm.control}
+                    name="amount"
+                    render={({ field }) => (
+                      <QuickMoneyInput
+                        id="amount"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        disabled={mode === 'stop'}
+                        placeholder="VD: 500 (hoặc 500.000)"
+                        error={createForm.formState.errors.amount?.message}
+                      />
+                    )}
+                  />
                   {mode === 'stop' ? (
                     <p className="text-[11px] text-muted-foreground">
                       Ghi nhận mức 0 ₫ từ ngày này giúp nhân viên không còn phụ cấp trong các kỳ tương lai, trong khi các kỳ quá khứ vẫn giữ nguyên số tiền đã tính.
                     </p>
                   ) : (
                     <p className="text-[11px] text-muted-foreground">
-                      Mức phụ cấp tháng được hưởng nếu không vi phạm vượt chỉ tiêu trong kỳ.
+                      Mức phụ cấp tháng được hưởng nếu không vi phạm vượt chỉ tiêu trong kỳ (nhập 500 tự hiểu là 500.000 ₫).
                     </p>
                   )}
                   {createForm.formState.errors.amount && (
@@ -402,16 +400,23 @@ export function AllowanceFormDialog({
                   <Label htmlFor="edit-amount" className="text-xs font-semibold">
                     Mức phụ cấp trách nhiệm (₫) <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="edit-amount"
-                      type="number"
-                      step="10000"
-                      {...editForm.register('amount')}
-                      className="text-xs font-mono pr-9"
-                    />
-                    <DollarSign className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={editForm.control}
+                    name="amount"
+                    render={({ field }) => (
+                      <QuickMoneyInput
+                        id="edit-amount"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        placeholder="VD: 500 (hoặc 500.000)"
+                        error={editForm.formState.errors.amount?.message}
+                      />
+                    )}
+                  />
+                  <p className="text-[11px] text-muted-foreground">
+                    Số tiền phụ cấp trách nhiệm hàng tháng (nhập 500 tự hiểu là 500.000 ₫).
+                  </p>
                   {editForm.formState.errors.amount && (
                     <p className="text-[11px] text-destructive">
                       {editForm.formState.errors.amount.message}

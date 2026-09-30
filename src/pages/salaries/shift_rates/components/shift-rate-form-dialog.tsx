@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Dialog,
@@ -19,8 +19,6 @@ import {
   AlertCircle,
   Calendar,
   Coins,
-  DollarSign,
-  Info,
   Loader2,
   Lock,
   Plus,
@@ -30,6 +28,7 @@ import {
 import { toast } from 'sonner';
 import { api } from '@/lib/axios.config';
 import { EmployeeSelect } from '../../common/components/employee-select';
+import { QuickMoneyInput } from '../../common/components/quick-money-input';
 import {
   PayrollLockDetails,
   SalaryUser,
@@ -37,7 +36,6 @@ import {
 import {
   formatSalaryDate,
   getDefaultNextMonthEffectiveDate,
-  getNextDayIsoDate,
 } from '../../common/formatters';
 import { PayrollLockedDialog } from '../../common/components/payroll-locked-dialog';
 import { ShiftRateDayType, ShiftRateItem } from '../types';
@@ -328,18 +326,19 @@ export function ShiftRateFormDialog({
 
                     {watchedHasWeekday && (
                       <div className="space-y-1 pl-6 pt-1">
-                        <div className="relative">
-                          <Input
-                            type="number"
-                            step="1000"
-                            placeholder="VD: 200000"
-                            {...createForm.register('weekdayRate')}
-                            className="pr-9 text-xs font-mono"
-                          />
-                          <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-bold">
-                            ₫
-                          </span>
-                        </div>
+                        <Controller
+                          control={createForm.control}
+                          name="weekdayRate"
+                          render={({ field }) => (
+                            <QuickMoneyInput
+                              value={field.value}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                              placeholder="VD: 200 (hoặc 200.000)"
+                              error={createForm.formState.errors.weekdayRate?.message}
+                            />
+                          )}
+                        />
                         {createForm.formState.errors.weekdayRate && (
                           <p className="text-[11px] text-destructive">
                             {createForm.formState.errors.weekdayRate.message}
@@ -370,18 +369,19 @@ export function ShiftRateFormDialog({
 
                     {watchedHasSunday && (
                       <div className="space-y-1 pl-6 pt-1">
-                        <div className="relative">
-                          <Input
-                            type="number"
-                            step="1000"
-                            placeholder="VD: 300000"
-                            {...createForm.register('sundayRate')}
-                            className="pr-9 text-xs font-mono"
-                          />
-                          <span className="absolute right-3 top-2.5 text-xs text-muted-foreground font-bold">
-                            ₫
-                          </span>
-                        </div>
+                        <Controller
+                          control={createForm.control}
+                          name="sundayRate"
+                          render={({ field }) => (
+                            <QuickMoneyInput
+                              value={field.value}
+                              onChange={field.onChange}
+                              onBlur={field.onBlur}
+                              placeholder="VD: 300 (hoặc 300.000)"
+                              error={createForm.formState.errors.sundayRate?.message}
+                            />
+                          )}
+                        />
                         {createForm.formState.errors.sundayRate && (
                           <p className="text-[11px] text-destructive">
                             {createForm.formState.errors.sundayRate.message}
@@ -484,18 +484,22 @@ export function ShiftRateFormDialog({
                   <Label htmlFor="edit-rate" className="text-xs font-semibold">
                     Đơn giá một ca (₫) <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="edit-rate"
-                      type="number"
-                      step="1000"
-                      {...editForm.register('ratePerCa')}
-                      className="text-xs font-mono pr-9"
-                    />
-                    <DollarSign className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={editForm.control}
+                    name="ratePerCa"
+                    render={({ field }) => (
+                      <QuickMoneyInput
+                        id="edit-rate"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        placeholder="VD: 200 (hoặc 200.000)"
+                        error={editForm.formState.errors.ratePerCa?.message}
+                      />
+                    )}
+                  />
                   <p className="text-[11px] text-muted-foreground">
-                    Đơn giá tính cho một ca làm việc (cho phép mức 0 ₫).
+                    Đơn giá tính cho một ca làm việc (nhập 200 tự hiểu là 200.000 ₫).
                   </p>
                   {editForm.formState.errors.ratePerCa && (
                     <p className="text-[11px] text-destructive">

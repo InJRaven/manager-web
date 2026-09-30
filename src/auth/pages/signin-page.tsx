@@ -7,7 +7,6 @@ import {
   Clock,
   Eye,
   EyeOff,
-  KeyRound,
   LoaderCircleIcon,
   ShieldCheck,
 } from 'lucide-react';

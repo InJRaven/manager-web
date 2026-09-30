@@ -57,7 +57,9 @@ export function CallbackPage() {
         };
 
         // Save auth data to context and local storage
-        saveAuth(authModel);
+        if (saveAuth) {
+          saveAuth(authModel);
+        }
         console.log('Auth data saved to context');
 
         // Get the next URL - either from query param or default to root

@@ -56,15 +56,6 @@ interface Props {
   onSuccess: () => void;
 }
 
-function formatSalaryVND(salaryStr?: string | null): string {
-  if (!salaryStr) return '';
-  const num = Number(salaryStr);
-  if (isNaN(num)) return salaryStr;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(num);
-}
 
 function generateStrongPassword(): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';

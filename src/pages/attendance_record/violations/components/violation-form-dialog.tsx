@@ -3,6 +3,7 @@ import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { QuickMoneyInput } from '@/components/ui/quick-money-input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -22,14 +23,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  AlertCircle,
-  Coins,
   Info,
   Loader2,
   Lock,
   Save,
-  User,
-  UserX,
 } from 'lucide-react';
 import { useApiQuery } from '@/hooks/use-api-query';
 import {
@@ -297,7 +294,7 @@ export function ViolationFormDialog({
                       />
                     </SelectTrigger>
                     <SelectContent className="max-h-60">
-                      {usersList.map((u) => (
+                      {usersList.map((u: UserOption) => (
                         <SelectItem key={u.id} value={String(u.id)} className="text-xs">
                           <div className="flex items-center gap-2">
                             <span>
@@ -350,20 +347,14 @@ export function ViolationFormDialog({
                   {finePreview}
                 </span>
               </div>
-              <div className="relative">
-                <Input
-                  id="fineAmount"
-                  type="number"
-                  min={0}
-                  step={1000}
-                  value={fineAmount}
-                  onChange={(e) => setFineAmount(e.target.value)}
-                  className="text-xs pr-10 font-mono"
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground font-medium">
-                  ₫
-                </span>
-              </div>
+              <QuickMoneyInput
+                id="fineAmount"
+                value={fineAmount}
+                onChange={(val) => setFineAmount(val !== undefined ? String(val) : '')}
+                placeholder="VD: 50 (hoặc 50.000, 0 là không phạt)"
+                allowZero={true}
+                error={fieldErrors.fineAmount}
+              />
               <p className="text-[11px] text-muted-foreground">
                 Nhập <strong>0 ₫</strong> nếu chỉ ghi nhận vi phạm nhắc nhở không phạt tiền.
               </p>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AlertCircle, Info, Loader2, ShieldPlus, Sparkles } from 'lucide-react';
+import { AlertCircle, Loader2, ShieldPlus, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/axios.config';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,6 @@ export function RoleCreateDialog({
   const [errorMsg, setErrorMsg] = useState('');
 
   const {
-    register,
     handleSubmit,
     setValue,
     watch,
@@ -253,7 +252,7 @@ export function RoleCreateDialog({
                               />
                               <div className="flex flex-col min-w-0">
                                 <span className="capitalize truncate leading-tight">
-                                  {meta?.label || p.action}
+                                  {meta?.title || p.action}
                                 </span>
                                 <span className="text-[9px] text-muted-foreground font-mono truncate">
                                   {p.code}

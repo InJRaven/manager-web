@@ -23,12 +23,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  AlertTriangle,
   Calendar,
   Coins,
   Copy,
   Info,
-  Layers,
   Loader2,
   Lock,
   Save,
@@ -45,6 +43,7 @@ import {
   getDefaultPeriodDates,
 } from '../schemas';
 import { AttendancePeriodWarningDialog } from './attendance-period-warning-dialog';
+import { QuickMoneyInput } from '@/pages/salaries/common/components/quick-money-input';
 
 interface Props {
   period: AttendancePeriod | null; // null for Create, AttendancePeriod for Edit
@@ -256,7 +255,7 @@ export function AttendancePeriodFormDialog({
 
         await api.post('/attendance/periods', payload);
         toast.success(
-          `Đã tạo kỳ chấm công Tháng ${data.payMonth}/${data.payYear} thành công.`,
+          `Đã tạo kỳ tính lương Tháng ${data.payMonth}/${data.payYear} thành công.`,
         );
       } else if (period) {
         // PATCH /attendance/periods/:id
@@ -295,7 +294,7 @@ export function AttendancePeriodFormDialog({
 
         await api.patch(`/attendance/periods/${period.id}`, patchBody);
         toast.success(
-          `Đã cập nhật kỳ chấm công Tháng ${period.payMonth}/${period.payYear} thành công.`,
+          `Đã cập nhật kỳ tính lương Tháng ${period.payMonth}/${period.payYear} thành công.`,
         );
       }
 
@@ -310,9 +309,9 @@ export function AttendancePeriodFormDialog({
       if (code === 'DUPLICATE_RESOURCE' || status === 409) {
         setFieldErrors((prev) => ({
           ...prev,
-          payMonth: `Kỳ chấm công Tháng ${data.payMonth}/${data.payYear} đã tồn tại trong hệ thống.`,
+          payMonth: `Kỳ tính lương Tháng ${data.payMonth}/${data.payYear} đã tồn tại trong hệ thống.`,
         }));
-        toast.error(`Kỳ chấm công Tháng ${data.payMonth}/${data.payYear} đã tồn tại.`);
+        toast.error(`Kỳ tính lương Tháng ${data.payMonth}/${data.payYear} đã tồn tại.`);
       } else if (code === 'PERIOD_RANGE_INVALID' || status === 422) {
         setFieldErrors((prev) => ({
           ...prev,
@@ -324,7 +323,7 @@ export function AttendancePeriodFormDialog({
         setFieldErrors(respData.errors);
       } else {
         toast.error(
-          respData?.message || 'Có lỗi xảy ra khi lưu kỳ chấm công. Vui lòng thử lại.',
+          respData?.message || 'Có lỗi xảy ra khi lưu kỳ tính lương. Vui lòng thử lại.',
         );
       }
     } finally {
@@ -341,8 +340,8 @@ export function AttendancePeriodFormDialog({
               <div>
                 <DialogTitle className="text-lg font-semibold text-foreground">
                   {isEdit
-                    ? `Sửa kỳ chấm công — Tháng ${period?.payMonth}/${period?.payYear}`
-                    : 'Tạo kỳ chấm công mới'}
+                    ? `Sửa kỳ tính lương — Tháng ${period?.payMonth}/${period?.payYear}`
+                    : 'Tạo kỳ tính lương mới'}
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1">
                   Thiết lập tham số thưởng chuyên cần và quy định tính lương cho toàn công ty.
@@ -565,20 +564,13 @@ export function AttendancePeriodFormDialog({
                         {bonusPreview}
                       </span>
                     </div>
-                    <div className="relative">
-                      <Input
-                        id="bonusAmount"
-                        type="number"
-                        min={0}
-                        step={1000}
-                        value={bonusAmount}
-                        onChange={(e) => setBonusAmount(e.target.value)}
-                        className="text-xs pr-10 font-mono"
-                      />
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                        ₫
-                      </span>
-                    </div>
+                    <QuickMoneyInput
+                      id="bonusAmount"
+                      value={bonusAmount}
+                      onChange={(val) => setBonusAmount(val !== undefined ? String(val) : '')}
+                      placeholder="VD: 500 (hoặc 500.000)"
+                      error={fieldErrors.bonusAmount}
+                    />
                     <p className="text-[11px] text-muted-foreground">
                       Số tiền trả cho mỗi nhân viên đủ điều kiện chuyên cần.
                     </p>
@@ -686,7 +678,7 @@ export function AttendancePeriodFormDialog({
                 ) : (
                   <>
                     <Save className="size-4" />
-                    {isEdit ? 'Lưu thay đổi' : 'Tạo kỳ chấm công'}
+                    {isEdit ? 'Lưu thay đổi' : 'Tạo kỳ tính lương'}
                   </>
                 )}
               </Button>

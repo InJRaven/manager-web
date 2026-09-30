@@ -45,16 +45,6 @@ interface Props {
   onSuccess: () => void;
 }
 
-function formatSalaryVND(salaryStr?: string | null): string {
-  if (!salaryStr) return '';
-  const num = Number(salaryStr);
-  if (isNaN(num)) return salaryStr;
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-  }).format(num);
-}
-
 export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   // Basic user fields
   const [fullName, setFullName] = useState('');
@@ -346,10 +336,6 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   };
 
   if (!user) return null;
-
-  const selectedPosition = positions.find(
-    (p) => String(p.id) === String(positionId),
-  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

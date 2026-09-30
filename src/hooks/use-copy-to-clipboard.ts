@@ -31,5 +31,10 @@ export function useCopyToClipboard({
     }, console.error);
   };
 
-  return { isCopied, copyToClipboard };
+  return {
+    isCopied,
+    copyToClipboard,
+    copied: isCopied,
+    copy: copyToClipboard,
+  };
 }

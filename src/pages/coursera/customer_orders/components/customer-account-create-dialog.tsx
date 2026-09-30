@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { api } from '@/lib/axios.config';
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Plus, User } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Loader2, Lock, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';

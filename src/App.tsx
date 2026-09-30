@@ -1,5 +1,5 @@
 import { AppRouting } from '@/routing/app-routing';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { HelmetProvider } from 'react-helmet-async';
 import { BrowserRouter } from 'react-router';
 import { LoadingBarContainer } from 'react-top-loading-bar';

@@ -72,7 +72,14 @@ export interface CreateCustomerOrderBaseDto {
 
 export type CreateCustomerOrderDto =
   | (CreateCustomerOrderBaseDto & { accountId: number })
-  | (CreateCustomerOrderBaseDto & { account: CreateOrderAccountPayload });
+  | (CreateCustomerOrderBaseDto & { account: CreateOrderAccountPayload })
+  | (CreateCustomerOrderBaseDto & {
+      customerName?: string;
+      courseraAccount?: string;
+      password?: string;
+      accountId?: number;
+      account?: CreateOrderAccountPayload;
+    });
 
 export interface UpdateCustomerOrderDto {
   accountId?: number; // transfer order to another account
@@ -83,6 +90,9 @@ export interface UpdateCustomerOrderDto {
   hasCertificate?: boolean;
   isPaid?: boolean;
   note?: string;
+  customerName?: string;
+  courseraAccount?: string;
+  password?: string | null;
 }
 
 export interface CreateCustomerAccountDto {

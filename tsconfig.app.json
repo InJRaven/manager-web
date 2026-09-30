@@ -25,5 +25,16 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["./src"]
+  "include": ["./src"],
+  "exclude": [
+    "src/pages/account",
+    "src/partials/mega-menu",
+    "src/partials/dialogs/give-award-dialog.tsx",
+    "src/partials/dropdown-menu/dropdown-menu-9.tsx",
+    "src/auth/adapters/supabase-adapter.ts",
+    "src/auth/providers/supabase-provider.tsx",
+    "src/components/supabase",
+    "src/components/ui/input-otp.tsx",
+    "src/components/ui/tree.tsx"
+  ]
 }

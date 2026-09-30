@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import {
   AlertTriangle,
-  Check,
-  CheckCircle2,
   FileCheck,
   Loader2,
   Lock,
@@ -18,7 +16,6 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { PayrollCloseRowRequest, PayrollPeriod, PayrollPreviewRow } from '../types';
-import { formatVnd } from '../utils/payroll-formatters';
 
 interface PayrollCloseDialogProps {
   open: boolean;

@@ -25,6 +25,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { QuickMoneyInput } from '@/components/ui/quick-money-input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -446,16 +447,13 @@ export function CustomerOrderFormDialog({
                     {formatCurrencyVND(priceInput)}
                   </span>
                 </div>
-                <Input
+                <QuickMoneyInput
                   id="order-price"
-                  type="number"
-                  min="0"
-                  step="1000"
                   value={priceInput}
-                  onChange={(e) => setPriceInput(e.target.value)}
-                  placeholder="1500000"
-                  className="font-mono h-9 text-xs"
+                  onChange={(val) => setPriceInput(val !== undefined ? String(val) : '')}
+                  placeholder="VD: 1500 (hoặc 1.500.000)"
                   disabled={isSubmitting}
+                  error={fieldErrors.price}
                 />
                 {fieldErrors.price && (
                   <span className="text-[11px] text-destructive">

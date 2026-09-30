@@ -114,6 +114,7 @@ export interface UserModel {
   roles?: string[] | number[];
   permissions?: string[];
   pic?: string;
+  avatar?: string;
   is_admin?: boolean;
 }
 

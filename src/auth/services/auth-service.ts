@@ -1,5 +1,4 @@
 import {
-  AuthUser,
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -7,7 +6,6 @@ import {
   RefreshResponse,
   SessionItem,
   SessionMeResponse,
-  TwoFactorChallengeResponse,
   TwoFactorDisablePayload,
   TwoFactorEnableResponse,
   TwoFactorSetupResponse,

@@ -13,6 +13,7 @@ export interface AllowanceItem {
 export interface AllowanceCurrentRow {
   user: SalaryUser;
   current: AllowanceItem | null;
+  historyCount?: number;
 }
 
 export interface CreateAllowanceDto {

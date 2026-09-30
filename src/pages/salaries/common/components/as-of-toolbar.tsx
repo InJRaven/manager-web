@@ -4,7 +4,6 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import {
-  AlertTriangle,
   Calendar,
   History,
   Plus,
@@ -61,7 +60,7 @@ export function AsOfToolbar({
   const resolvedSearch = search ?? searchTerm ?? '';
   const resolvedIsRefreshing = Boolean(isRefreshing ?? isFetching);
   const resolvedButtonText =
-    addNewButtonText || addNewLabel || 'Thêm mức mới từ ngày…';
+    addNewButtonText || addNewLabel || 'Thêm mức mới';
   const today = getTodayIsoDate();
   const isViewingPast = useMemo(() => {
     return asOf && asOf !== today;
@@ -69,15 +68,15 @@ export function AsOfToolbar({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         {/* Banner cảnh báo khi đang xem quá khứ (asOf !== today) */}
         {isViewingPast && (
-          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-950 dark:text-amber-200 flex items-center justify-between gap-2 transition-all">
+          <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-950 dark:text-amber-200 flex items-center justify-between gap-2 transition-all">
             <div className="flex items-center gap-2">
               <History className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>
-                <strong>Đang xem mốc lịch sử:</strong> Bạn đang xem mức tham số áp dụng tại ngày{' '}
-                <strong className="underline">{formatSalaryDate(asOf)}</strong>. Đây có thể không phải mức áp dụng hiện tại.
+                <strong>Mốc lịch sử:</strong> Đang xem tại ngày{' '}
+                <strong className="underline">{formatSalaryDate(asOf)}</strong>.
               </span>
             </div>
             <Button
@@ -85,22 +84,22 @@ export function AsOfToolbar({
               variant="outline"
               size="sm"
               onClick={() => onAsOfChange(today)}
-              className="h-7 text-xs gap-1 border-amber-500/40 hover:bg-amber-500/20 text-amber-900 dark:text-amber-100 shrink-0"
+              className="h-6.5 text-[11px] px-2 gap-1 border-amber-500/40 hover:bg-amber-500/20 text-amber-900 dark:text-amber-100 shrink-0"
             >
               <RotateCcw className="size-3" />
-              <span>Về ngày hôm nay</span>
+              <span>Về hôm nay</span>
             </Button>
           </div>
         )}
 
         {/* Toolbar chính */}
         <div
-          className={`p-4 border border-border rounded-lg flex flex-col xl:flex-row xl:items-center justify-between gap-3 transition-colors ${
+          className={`p-3 border border-border rounded-lg flex flex-wrap items-center justify-between gap-2.5 transition-colors ${
             isViewingPast ? 'bg-amber-500/5' : 'bg-card'
           }`}
         >
           {/* Left: AsOf Date picker & Inactive switch */}
-          <div className="flex items-center gap-3 flex-wrap sm:flex-nowrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
             {/* asOf picker */}
             <div className="flex items-center gap-1.5">
               <Label
@@ -108,7 +107,7 @@ export function AsOfToolbar({
                 className="text-xs text-muted-foreground font-medium shrink-0 flex items-center gap-1"
               >
                 <Calendar className="size-3.5 text-primary" />
-                <span>Xem mức tại ngày:</span>
+                <span>Mốc ngày:</span>
               </Label>
               <div className="flex items-center gap-1">
                 <Input
@@ -116,7 +115,7 @@ export function AsOfToolbar({
                   type="date"
                   value={asOf}
                   onChange={(e) => onAsOfChange(e.target.value)}
-                  className="h-8 w-34 text-xs bg-background"
+                  className="h-8 w-32 text-xs bg-background font-mono"
                 />
                 {isViewingPast && (
                   <Button
@@ -124,7 +123,7 @@ export function AsOfToolbar({
                     variant="ghost"
                     size="sm"
                     onClick={() => onAsOfChange(today)}
-                    className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    className="h-8 px-1.5 text-xs text-muted-foreground hover:text-foreground"
                     title="Đặt lại về hôm nay"
                   >
                     Hôm nay
@@ -134,26 +133,26 @@ export function AsOfToolbar({
             </div>
 
             {/* includeInactive switch */}
-            <div className="flex items-center gap-2 pl-2 sm:border-l border-border/70">
+            <div className="flex items-center gap-1.5 pl-2 border-l border-border/70">
               <Switch
                 id="includeInactive"
                 checked={includeInactive}
                 onCheckedChange={onIncludeInactiveChange}
-                className="scale-90"
+                className="scale-75"
               />
               <Label
                 htmlFor="includeInactive"
-                className="text-xs text-muted-foreground cursor-pointer select-none"
+                className="text-[11px] text-muted-foreground cursor-pointer select-none whitespace-nowrap"
               >
-                Hiện cả nhân viên đã khóa/nghỉ
+                Hiện người đã nghỉ
               </Label>
             </div>
           </div>
 
           {/* Right: Search, Refresh & Add New Button */}
-          <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
             {/* Keyword Search */}
-            <div className="relative min-w-[200px]">
+            <div className="relative w-36 sm:w-44">
               <Search className="size-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder={searchPlaceholder}
@@ -179,7 +178,7 @@ export function AsOfToolbar({
               size="sm"
               onClick={onRefresh}
               disabled={resolvedIsRefreshing}
-              className="h-8 px-2.5 text-xs"
+              className="h-8 px-2 text-xs"
               title="Làm mới"
             >
               <RefreshCw
@@ -187,13 +186,13 @@ export function AsOfToolbar({
               />
             </Button>
 
-            {/* Primary Action Button: "Thêm mức mới từ ngày..." */}
+            {/* Primary Action Button */}
             {canManage && onAddNew ? (
               <Button
                 type="button"
                 size="sm"
                 onClick={onAddNew}
-                className="h-8 gap-1.5 text-xs font-medium shrink-0"
+                className="h-8 px-3 gap-1.5 text-xs font-medium shrink-0 whitespace-nowrap"
               >
                 <Plus className="size-3.5" />
                 <span>{resolvedButtonText}</span>
@@ -206,7 +205,7 @@ export function AsOfToolbar({
                       type="button"
                       size="sm"
                       disabled
-                      className="h-8 gap-1.5 text-xs font-medium opacity-60 cursor-not-allowed shrink-0"
+                      className="h-8 px-3 gap-1.5 text-xs font-medium opacity-60 cursor-not-allowed shrink-0 whitespace-nowrap"
                     >
                       <Plus className="size-3.5" />
                       <span>{resolvedButtonText}</span>

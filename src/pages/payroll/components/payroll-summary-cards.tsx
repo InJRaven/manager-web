@@ -1,12 +1,6 @@
 import {
-  AlertTriangle,
-  Award,
-  CalendarCheck,
-  CheckCircle,
   Coins,
   CreditCard,
-  DollarSign,
-  TrendingDown,
   Users,
   Wallet,
 } from 'lucide-react';

@@ -1,4 +1,4 @@
-import { Calendar, CheckCircle2, FileText, Info, Sparkles } from 'lucide-react';
+import { Calendar, CheckCircle2, FileText, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { PayrollPeriod, PayrollViewMode } from '../types';
 import { formatDateVi, formatVnd } from '../utils/payroll-formatters';
@@ -62,7 +62,7 @@ export function PayrollPeriodBanner({
             <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 leading-relaxed">
               <span className="inline-flex items-center gap-1">
                 <Sparkles className="size-3 text-amber-500" />
-                Đủ <strong>{period.minShiftsForBonus} ca</strong> được thưởng{' '}
+                Đủ <strong>{period.minShiftsForBonus} ca</strong> được thưởng <strong>mức chung</strong>{' '}
                 <strong className="text-foreground">{bonusAmountFormatted}</strong>
               </span>
               <span className="text-muted-foreground/60">·</span>

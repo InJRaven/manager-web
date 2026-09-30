@@ -1,29 +1,15 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  AlertTriangle,
   Calendar,
-  Check,
   CheckCheck,
-  Clock,
-  Copy,
-  HelpCircle,
   Info,
   Loader2,
-  Minus,
   Plus,
-  RefreshCw,
-  Search,
   Sparkles,
   Trash2,
-  Users,
-  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
 import {
   Select,
   SelectContent,
@@ -39,7 +25,6 @@ import {
   formatLocalDateStr,
   getDatesRange,
   getUniqueMonthsYears,
-  parseLocalDateStr,
 } from './attendance-bulk-utils';
 import { AttendanceShiftMatrix } from './attendance-shift-matrix';
 
@@ -60,7 +45,7 @@ interface AttendanceBulkFormProps {
 export function AttendanceBulkForm({
   users,
   activeShifts,
-  isLoadingShifts,
+  isLoadingShifts: _isLoadingShifts,
   onStartBulk,
   onCancel,
   isPreparing = false,
@@ -75,7 +60,6 @@ export function AttendanceBulkForm({
 
   // Selected users to include in the matrix (defaults to all users)
   const [selectedUserIds, setSelectedUserIds] = useState<number[]>([]);
-  const [userSearch, setUserSearch] = useState<string>('');
 
   // Matrix data: key = `${userId}_${dateStr}` -> shiftIds[]
   const [matrix, setMatrix] = useState<Record<string, number[]>>({});

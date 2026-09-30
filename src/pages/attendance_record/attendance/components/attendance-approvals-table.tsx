@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
@@ -19,13 +19,19 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { PendingApprovalItem, formatCheckedInTime } from '../types';
 import { AttendanceApprovalsSkeleton } from './attendance-approvals-skeleton';
 import { AttendanceRejectDialog } from './attendance-reject-dialog';
 
-export function AttendanceApprovalsTable() {
+interface AttendanceApprovalsTableProps {
+  isActive?: boolean;
+}
+
+export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableProps = {}) {
   const { user: currentUser } = useAuth();
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
@@ -44,6 +50,13 @@ export function AttendanceApprovalsTable() {
       staleTime: 15 * 1000,
     },
   );
+
+  // Auto-refresh when tab becomes active
+  useEffect(() => {
+    if (isActive) {
+      void refetch();
+    }
+  }, [isActive, refetch]);
 
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
     isLoading,
@@ -78,6 +91,7 @@ export function AttendanceApprovalsTable() {
         `/attendance/${item.attendanceId}/shifts/${item.shift.shiftId}/approve`,
       );
       toast.success(`Đã duyệt ca "${item.shift.shiftName}" của ${item.user.fullName}.`);
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       refetch();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt ca.');
@@ -105,6 +119,7 @@ export function AttendanceApprovalsTable() {
         }
       }
       toast.success(`Đã duyệt thành công ${successCount}/${filteredList.length} ca làm việc.`);
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       refetch();
     } finally {
       setIsBatchApproving(false);
@@ -376,6 +391,7 @@ export function AttendanceApprovalsTable() {
         onOpenChange={(op) => !op && setRejectTarget(null)}
         onSuccess={() => {
           setRejectTarget(null);
+          void queryClient.invalidateQueries({ queryKey: ['attendance'] });
           refetch();
         }}
       />

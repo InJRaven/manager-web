@@ -54,7 +54,7 @@ export function AttendancePeriodDeleteDialog({
       // DELETE /attendance/periods/:id -> 204 No Content
       await api.delete(`/attendance/periods/${period.id}`);
       toast.success(
-        `Đã xóa kỳ chấm công ${formatPeriodMonth(period.payMonth, period.payYear)} thành công.`,
+        `Đã xóa kỳ tính lương ${formatPeriodMonth(period.payMonth, period.payYear)} thành công.`,
       );
       handleClose(false);
       onSuccess();
@@ -72,20 +72,20 @@ export function AttendancePeriodDeleteDialog({
           payrollCount: count,
           message:
             respData?.message ||
-            `Kỳ chấm công này đã có ${count} dòng bảng lương chốt. Không thể xoá.`,
+            `Kỳ tính lương này đã có ${count} dòng bảng lương chốt. Không thể xoá.`,
         });
         toast.error(
           `Không thể xoá: Tháng ${period.payMonth}/${period.payYear} đã có ${count} dòng bảng lương đã chốt.`,
         );
       } else if (code === 'RESOURCE_NOT_FOUND' || status === 404) {
-        toast.error('Kỳ chấm công không tồn tại hoặc đã bị xóa trước đó.');
+        toast.error('Kỳ tính lương không tồn tại hoặc đã bị xóa trước đó.');
         handleClose(false);
         onSuccess();
       } else if (status === 403) {
-        toast.error('Bạn không có quyền quản lý cấu hình để xóa kỳ chấm công.');
+        toast.error('Bạn không có quyền quản lý cấu hình để xóa kỳ tính lương.');
       } else {
         toast.error(
-          respData?.message || 'Có lỗi xảy ra khi xóa kỳ chấm công. Vui lòng thử lại.',
+          respData?.message || 'Có lỗi xảy ra khi xóa kỳ tính lương. Vui lòng thử lại.',
         );
       }
     } finally {
@@ -114,8 +114,8 @@ export function AttendancePeriodDeleteDialog({
             <div>
               <DialogTitle className="text-base font-semibold text-foreground">
                 {hasPayroll
-                  ? 'Không thể xóa kỳ chấm công'
-                  : 'Xác nhận xóa kỳ chấm công'}
+                  ? 'Không thể xóa kỳ tính lương'
+                  : 'Xác nhận xóa kỳ tính lương'}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
                 {formatPeriodMonth(period.payMonth, period.payYear)}
@@ -149,7 +149,7 @@ export function AttendancePeriodDeleteDialog({
             /* Confirm Delete when payrollCount === 0 */
             <div className="space-y-3 text-xs">
               <p className="text-muted-foreground leading-relaxed">
-                Bạn có chắc chắn muốn xóa kỳ chấm công{' '}
+                Bạn có chắc chắn muốn xóa kỳ tính lương{' '}
                 <strong className="text-foreground font-semibold">
                   {formatPeriodMonth(period.payMonth, period.payYear)}
                 </strong>{' '}

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { AlertCircle, Loader2, XCircle } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { rejectShiftSchema } from '../schemas';
 
 interface TargetShiftInfo {
@@ -33,6 +34,7 @@ interface Props {
 }
 
 export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }: Props) {
+  const queryClient = useQueryClient();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -67,6 +69,7 @@ export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }
       toast.success(
         `Đã từ chối ca "${target.shiftName}" của ${target.employeeName} thành công.`,
       );
+      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onOpenChange(false);
       onSuccess?.();
     } catch (err: any) {

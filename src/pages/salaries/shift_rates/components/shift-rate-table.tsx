@@ -2,12 +2,17 @@ import { useMemo, useState } from 'react';
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,28 +22,24 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   AlertCircle,
-  AlertTriangle,
   Calendar,
-  CheckCircle2,
-  Clock,
   Coins,
-  DollarSign,
   Filter,
   History,
+  Info,
   MoreHorizontal,
   Pencil,
   Plus,
   RefreshCw,
+  Search,
   Sun,
-  Trash2,
-  User,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { Link } from 'react-router';
 import { useApiQuery } from '@/hooks/use-api-query';
 import { useAuth } from '@/auth/context/auth-context';
-import { useMinDelay } from '@/hooks/use-min-delay';
 import { SalaryUser } from '../../common/types';
 import {
   formatSalaryDate,
@@ -268,7 +269,7 @@ export function ShiftRateTable() {
           onRefresh={() => void refetch()}
           onAddNew={() => handleOpenCreate()}
           canManage={canManage}
-          addNewButtonText="Thêm mức mới từ ngày..."
+          addNewButtonText="Thêm đơn giá"
         />
         <Card className="border border-border">
           <CardContent className="p-12 text-center flex flex-col items-center justify-center gap-3">
@@ -294,104 +295,176 @@ export function ShiftRateTable() {
   }
 
   // 3. Main render
-  return (
-    <div className="space-y-4">
-      {/* 1. Toolbar */}
-      <AsOfToolbar
-        asOf={asOf}
-        onAsOfChange={setAsOf}
-        includeInactive={includeInactive}
-        onIncludeInactiveChange={setIncludeInactive}
-        search={searchTerm}
-        onSearchChange={setSearchTerm}
-        isRefreshing={isFetching}
-        onRefresh={() => void refetch()}
-        onAddNew={() => handleOpenCreate()}
-        canManage={canManage}
-        addNewButtonText="Thêm mức mới từ ngày..."
-      />
+  const today = getTodayIsoDate();
+  const isViewingPast = Boolean(asOf && asOf !== today);
 
-      {/* TH1: Chưa khởi tạo cho ai -> Hướng dẫn trung tính */}
-      {chuaKhoiTao && (
-        <div className="rounded-lg border border-primary/20 bg-primary/5 p-4 text-xs text-foreground space-y-2.5">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div className="flex items-center gap-2 font-semibold text-primary">
-              <Coins className="size-4" />
-              <span>Chưa ai được đặt đơn giá ca — Bắt đầu cấu hình từ đây</span>
+  return (
+    <div className="w-full">
+      <Card className="border border-border shadow-xs overflow-hidden">
+        {/* Unified Card Header */}
+        <div className="p-4 border-b border-border flex items-center justify-between gap-3 bg-card min-h-[72px]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="size-7 rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold text-xs shrink-0">
+              1
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground truncate">
+                  Đơn giá ca làm việc
+                </h3>
+                <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono text-muted-foreground shrink-0">
+                  {filteredData.length} nhân sự
+                </Badge>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Info className="size-3.5 text-muted-foreground hover:text-foreground cursor-pointer shrink-0" />
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="text-xs max-w-xs">
+                    Đơn giá tính cho từng CA làm việc (không phải ngày công). Cột Ngày thường và Chủ nhật đối chiếu song song.
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                Đơn giá ca ngày thường và chủ nhật theo từng nhân viên
+              </p>
+            </div>
+          </div>
+
+          {canManage && (
+            <Button
+              size="sm"
+              onClick={() => handleOpenCreate()}
+              className="h-8 px-3 gap-1.5 text-xs font-medium shrink-0"
+            >
+              <Plus className="size-3.5" />
+              <span>Thêm đơn giá</span>
+            </Button>
+          )}
+        </div>
+
+        {/* Compact Integrated Filter Strip */}
+        <div className="px-4 py-2 bg-muted/20 border-b border-border flex items-center justify-between gap-2.5 min-h-[46px]">
+          {/* Left: Date & Inactive Toggle */}
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Calendar className="size-3 text-amber-500" />
+              <span className="font-medium text-[11px]">Mốc:</span>
+              <Input
+                type="date"
+                value={asOf}
+                onChange={(e) => setAsOf(e.target.value)}
+                className="h-7 w-28 text-xs bg-background font-mono px-1.5"
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5 pl-2 border-l border-border/70">
+              <Switch
+                id="shiftRateInactive"
+                checked={includeInactive}
+                onCheckedChange={setIncludeInactive}
+                className="scale-75"
+              />
+              <Label
+                htmlFor="shiftRateInactive"
+                className="text-[11px] text-muted-foreground cursor-pointer select-none"
+              >
+                Hiện đã nghỉ
+              </Label>
+            </div>
+          </div>
+
+          {/* Right: Search, Filter toggle & Refresh */}
+          <div className="flex items-center gap-1.5">
+            {thieuSot && (
+              <Button
+                type="button"
+                variant={onlyMissingRates ? 'destructive' : 'outline'}
+                size="sm"
+                onClick={() => setOnlyMissingRates((prev) => !prev)}
+                className={`h-7 px-2 text-[11px] gap-1 shrink-0 ${
+                  onlyMissingRates
+                    ? 'bg-destructive text-destructive-foreground'
+                    : 'border-destructive/30 text-destructive hover:bg-destructive/10'
+                }`}
+              >
+                <Filter className="size-3" />
+                <span>{onlyMissingRates ? 'Hiện tất cả' : `Thiếu (${missingCount})`}</span>
+              </Button>
+            )}
+
+            <div className="relative w-36 sm:w-44">
+              <Search className="size-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Tìm nhân viên..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="h-7 pl-7 pr-6 text-xs bg-background"
+              />
+              {searchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
+            </div>
+
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => void refetch()}
+              disabled={isFetching}
+              className="size-7 text-muted-foreground hover:text-foreground"
+              title="Làm mới"
+            >
+              <RefreshCw className={`size-3 ${isFetching ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </div>
+
+        {/* Warning if viewing past date */}
+        {isViewingPast && (
+          <div className="px-4 py-1.5 bg-amber-500/10 border-b border-amber-500/20 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <History className="size-3.5 text-amber-600 shrink-0" />
+              <span>Đang xem tại ngày <strong>{formatSalaryDate(asOf)}</strong></span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setAsOf(today)}
+              className="h-5 px-1.5 text-[11px] text-amber-900 dark:text-amber-200 hover:bg-amber-500/20"
+            >
+              Về hôm nay
+            </Button>
+          </div>
+        )}
+
+        {/* Warning if unconfigured rates */}
+        {chuaKhoiTao && (
+          <div className="px-4 py-2 bg-primary/5 border-b border-primary/20 text-xs text-foreground flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Coins className="size-3.5 text-primary shrink-0" />
+              <span>Chưa ai được đặt đơn giá ca. Mọi ca chấm công sẽ tính 0 ₫ cho tới khi có đơn giá.</span>
             </div>
             {canManage && (
               <Button
+                type="button"
+                variant="ghost"
                 size="sm"
                 onClick={() => handleOpenCreate()}
-                className="h-7 text-xs gap-1 font-medium"
+                className="h-6 px-2 text-xs text-primary font-medium hover:bg-primary/10"
               >
-                <Plus className="size-3.5" />
-                <span>Thêm mức mới từ ngày…</span>
+                + Đặt mức đầu tiên
               </Button>
             )}
           </div>
-          <p className="text-muted-foreground leading-relaxed">
-            Mọi ca đã chấm công sẽ được tính <strong>0 đồng</strong> cho tới khi có đơn giá. Mỗi người cần <strong>hai</strong> mức: <em>ngày thường</em> và <em>chủ nhật</em>.
-          </p>
-          <p className="text-[11px] text-amber-600 dark:text-amber-400 font-medium pt-1 border-t border-border/60">
-            ⚠ <strong>Lưu ý quan trọng:</strong> Ngày hiệu lực nên đặt từ <strong>đầu kỳ lương đầu tiên</strong> bạn định chốt, không phải hôm nay.
-          </p>
-        </div>
-      )}
+        )}
 
-      {/* TH2: Thiếu sót (Đã có người đặt, nhưng một số người chưa đủ 2 loại ngày) -> Cảnh báo thật */}
-      {thieuSot && (
-        <div className="p-3.5 rounded-lg border border-destructive/30 bg-destructive/10 text-destructive flex items-center justify-between gap-3 flex-wrap shadow-2xs">
-          <div className="flex items-center gap-2.5">
-            <div className="size-8 rounded-full bg-destructive/15 flex items-center justify-center shrink-0">
-              <AlertTriangle className="size-4.5 text-destructive" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-destructive">
-                Cảnh báo: Có {missingCount} nhân sự chưa đặt đủ đơn giá ca (ngày thường hoặc chủ nhật)!
-              </p>
-              <p className="text-[11px] text-destructive/80 mt-0.5">
-                Các ca làm việc thuộc loại ngày chưa đặt sẽ bị tính <strong>0 ₫</strong> khi chốt bảng lương!
-              </p>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            variant={onlyMissingRates ? 'destructive' : 'outline'}
-            size="sm"
-            onClick={() => setOnlyMissingRates((prev) => !prev)}
-            className={`text-xs h-7 gap-1.5 ${
-              onlyMissingRates
-                ? 'bg-destructive hover:bg-destructive/90 text-destructive-foreground'
-                : 'border-destructive/30 text-destructive hover:bg-destructive/10'
-            }`}
-          >
-            <Filter className="size-3" />
-            <span>{onlyMissingRates ? 'Hiển thị tất cả' : `Lọc ${missingCount} người thiếu đơn giá`}</span>
-          </Button>
-        </div>
-      )}
-
-      {/* 3. Main Data Table */}
-      <Card className="border border-border shadow-2xs">
-        <CardHeader className="p-4 border-b border-border">
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <CardTitle className="text-sm font-semibold flex items-center gap-2">
-                <Coins className="size-4 text-primary" />
-                <span>Bảng đơn giá ca đang áp dụng</span>
-                <Badge variant="secondary" className="text-[11px] font-mono px-2 py-0">
-                  {filteredData.length} nhân sự
-                </Badge>
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Đơn giá được tính cho từng <strong>CA</strong> làm việc (không phải ngày công). Cột Ngày thường và Chủ nhật hiển thị song song để dễ đối chiếu.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-
+        {/* Table Content */}
         <CardContent className="p-0">
           {filteredData.length === 0 ? (
             <div className="p-12 text-center text-muted-foreground flex flex-col items-center justify-center gap-2">
@@ -423,21 +496,21 @@ export function ShiftRateTable() {
               <table className="w-full text-xs text-left border-collapse">
                 <thead>
                   <tr className="border-b border-border bg-muted/40 font-medium text-muted-foreground">
-                    <th className="py-2.5 px-4 w-60">Nhân viên</th>
-                    <th className="py-2.5 px-4 w-44">
-                      <div className="flex items-center gap-1.5">
+                    <th className="py-2.5 px-4 w-52">Nhân viên</th>
+                    <th className="py-2.5 px-4 w-36 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
                         <Coins className="size-3.5 text-primary" />
-                        <span>Đơn giá Ngày thường</span>
+                        <span>Ngày thường</span>
                       </div>
                     </th>
-                    <th className="py-2.5 px-4 w-44">
-                      <div className="flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
+                    <th className="py-2.5 px-4 w-36 text-center">
+                      <div className="flex items-center justify-center gap-1.5 text-amber-600 dark:text-amber-400">
                         <Sun className="size-3.5" />
-                        <span>Đơn giá Chủ nhật</span>
+                        <span>Chủ nhật</span>
                       </div>
                     </th>
-                    <th className="py-2.5 px-4 w-48">Từ ngày hiệu lực</th>
-                    <th className="py-2.5 px-4 w-28 text-right">Thao tác</th>
+                    <th className="py-2.5 px-4 w-40">Hiệu lực</th>
+                    <th className="py-2.5 px-4 w-24 text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -480,9 +553,9 @@ export function ShiftRateTable() {
                         </td>
 
                         {/* 2. Weekday Rate */}
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 text-center">
                           {weekday ? (
-                            <div className="flex flex-col">
+                            <div className="flex flex-col items-center">
                               <span className="font-mono font-bold text-foreground text-xs">
                                 {formatVndCurrency(weekday.ratePerCa)}/ca
                               </span>
@@ -503,9 +576,9 @@ export function ShiftRateTable() {
                         </td>
 
                         {/* 3. Sunday Rate */}
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 text-center">
                           {sunday ? (
-                            <div className="flex flex-col">
+                            <div className="flex flex-col items-center">
                               <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-xs">
                                 {formatVndCurrency(sunday.ratePerCa)}/ca
                               </span>
@@ -616,6 +689,17 @@ export function ShiftRateTable() {
             </div>
           )}
         </CardContent>
+
+        {/* Card Footer */}
+        <div className="py-2.5 px-4 border-t border-border flex justify-between items-center text-xs text-muted-foreground bg-card">
+          <div>
+            Hiển thị <span className="font-semibold text-foreground">{filteredData.length}</span> nhân sự
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            <span className="inline-block size-1.5 rounded-full bg-emerald-500" />
+            <span>Tự động áp dụng khi tính ca</span>
+          </div>
+        </div>
       </Card>
 
       {/* Modal: Form (Create / Edit) */}

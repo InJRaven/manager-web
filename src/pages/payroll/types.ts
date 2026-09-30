@@ -49,6 +49,7 @@ export interface PayrollPreviewRow {
   totalFine: string;
 
   bonusShifts: string;
+  attendanceBonusOverride?: string | null;
   attendanceBonus: string;
 
   allowanceRate: string | null;
