@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -29,12 +29,13 @@ import {
 } from 'lucide-react';
 import { EmploymentStatus, UpdateUserStatusDto, UserListItem } from '../types';
 import { updateUserStatusSchema } from '../schemas';
+import { useUpdateUserStatus } from '../api';
 
 interface Props {
   user: UserListItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   isSelf?: boolean;
 }
 
@@ -48,7 +49,8 @@ export function UserStatusDialog({
   const [isActive, setIsActive] = useState<boolean>(true);
   const [employmentStatus, setEmploymentStatus] =
     useState<EmploymentStatus>('active');
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const statusMutation = useUpdateUserStatus();
+  const isSubmitting = statusMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
@@ -94,23 +96,20 @@ export function UserStatusDialog({
       return;
     }
 
-    setIsSubmitting(true);
     setErrorMsg('');
 
     try {
-      await api.patch(`/users/${user.id}/status`, payload);
+      await statusMutation.mutateAsync({ id: user.id, dto: payload });
       toast.success(
         `Updated account status for ${user.username} successfully!`,
       );
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
-    } catch (e: any) {
+    } catch (e) {
       setErrorMsg(
-        e?.response?.data?.message ||
-          'An error occurred while updating account status.',
+        parseApiError(e, 'An error occurred while updating account status.')
+          .message,
       );
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

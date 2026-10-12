@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import {
   AlertDialog,
@@ -25,8 +25,11 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
-import { profileService } from '../services/profile-service';
-import { SessionItem } from '../types';
+import {
+  useDeleteSession,
+  useLogoutAllSessions,
+  useSessions,
+} from '../api';
 import { SessionListItem } from './session-list-item';
 
 interface SessionsCardProps {
@@ -42,41 +45,26 @@ export function SessionsCard({ className }: SessionsCardProps) {
   const [logoutAllDialogOpen, setLogoutAllDialogOpen] = useState(false);
   const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
 
-  const [sessions, setSessions] = useState<SessionItem[]>([]);
-  const [isLoadingSessions, setIsLoadingSessions] = useState(false);
+  // Sorted by lastUsedAt descending (see useSessions select)
+  const { data: sessionData = [], isLoading: isLoadingSessions } = useSessions();
+  const { mutateAsync: deleteSession } = useDeleteSession();
+  const { mutateAsync: logoutAllSessions } = useLogoutAllSessions();
+  // Rows hidden immediately after revoke, before the refetch lands
+  const [revokedIds, setRevokedIds] = useState<string[]>([]);
+  const sessions = sessionData.filter((s) => !revokedIds.includes(s.sessionId));
   const [currentPage, setCurrentPage] = useState(1);
-
-  const fetchSessions = async () => {
-    setIsLoadingSessions(true);
-    try {
-      const data = await profileService.getSessions();
-      // Ensure sorted by lastUsedAt descending
-      const sorted = [...data].sort((a, b) => b.lastUsedAt - a.lastUsedAt);
-      setSessions(sorted);
-    } catch (err) {
-      console.error('Failed to load active sessions:', err);
-    } finally {
-      setIsLoadingSessions(false);
-    }
-  };
-
-  useEffect(() => {
-    void fetchSessions();
-  }, []);
 
   const handleRevokeSingle = async (sessionId: string) => {
     try {
-      await profileService.deleteSession(sessionId);
+      await deleteSession(sessionId);
       toast.success('Đã đăng xuất thiết bị thành công.');
-      // Remove row immediately and refetch
-      setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
-      await fetchSessions();
+      // Remove row immediately (mutation refetches the list)
+      setRevokedIds((prev) => [...prev, sessionId]);
     } catch (err: any) {
       const status = err?.response?.status;
       if (status === 404) {
-        // Session expired or not yours -> remove row and reload
-        setSessions((prev) => prev.filter((s) => s.sessionId !== sessionId));
-        await fetchSessions();
+        // Session expired or not yours -> remove row (mutation reloads the list)
+        setRevokedIds((prev) => [...prev, sessionId]);
       } else if (status === 403) {
         toast.error('Không thể đăng xuất phiên làm việc hiện tại.');
       } else {
@@ -88,7 +76,7 @@ export function SessionsCard({ className }: SessionsCardProps) {
   const handleLogoutAll = async () => {
     setIsLoggingOutAll(true);
     try {
-      await profileService.logoutAllSessions();
+      await logoutAllSessions();
       toast.success('Đã đăng xuất tất cả các thiết bị.');
       setLogoutAllDialogOpen(false);
       // Revokes all sessions including current. Redirect to login.

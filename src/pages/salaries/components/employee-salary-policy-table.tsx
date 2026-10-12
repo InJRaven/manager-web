@@ -45,7 +45,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useAllowancesCurrent, useAttendanceBonuses } from '../api';
+import { useAttendancePeriods } from '@/pages/attendance_record/attendance_periods/api';
 import { useAuth } from '@/auth/context/auth-context';
 import { SalaryUser } from '../common/types';
 import {
@@ -55,7 +56,6 @@ import {
 } from '../common/formatters';
 import { AllowanceCurrentRow, AllowanceItem } from '../allowances/types';
 import { AttendanceBonusItem, formatBonusAmount, isZeroBonus } from '../attendance_bonuses/types';
-import { AttendancePeriod } from '@/pages/attendance_record/attendance_periods/types';
 import { AllowanceFormDialog } from '../allowances/components/allowance-form-dialog';
 import { AllowanceDeleteDialog } from '../allowances/components/allowance-delete-dialog';
 import { SalaryHistoryDialog, HistoryItem } from '../common/components/salary-history-dialog';
@@ -100,14 +100,9 @@ export function EmployeeSalaryPolicyTable() {
 
   // 1. Fetch General Bonus from latest Attendance Period
   const currentYear = new Date().getFullYear();
-  const { data: periods = [] } = useApiQuery<AttendancePeriod[]>(
-    ['attendance-periods', currentYear],
-    '/attendance/periods',
-    {
-      params: { year: currentYear },
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  const { data: periods = [] } = useAttendancePeriods(currentYear, {
+    staleTime: 5 * 60 * 1000,
+  });
 
   const latestPeriod = useMemo(() => {
     if (!periods || periods.length === 0) return null;
@@ -124,17 +119,7 @@ export function EmployeeSalaryPolicyTable() {
     isError: isAllowancesError,
     error: allowancesError,
     refetch: refetchAllowances,
-  } = useApiQuery<AllowanceCurrentRow[]>(
-    ['allowances', 'current', asOf, includeInactive],
-    '/salaries/config/allowances/current',
-    {
-      params: {
-        asOf: asOf || undefined,
-        includeInactive: includeInactive ? 'true' : 'false',
-      },
-      staleTime: 15 * 1000,
-    },
-  );
+  } = useAllowancesCurrent({ asOf, includeInactive });
 
   const allowanceList: AllowanceCurrentRow[] = useMemo(() => {
     if (Array.isArray(rawAllowances)) return rawAllowances;
@@ -147,13 +132,7 @@ export function EmployeeSalaryPolicyTable() {
     isLoading: isBonusesLoading,
     isFetching: isBonusesFetching,
     refetch: refetchBonuses,
-  } = useApiQuery<AttendanceBonusItem[]>(
-    ['attendance-bonuses'],
-    '/salaries/config/attendance-bonuses',
-    {
-      staleTime: 15 * 1000,
-    },
-  );
+  } = useAttendanceBonuses();
 
   const bonusList: AttendanceBonusItem[] = useMemo(() => {
     if (Array.isArray(rawBonuses)) return rawBonuses;
@@ -711,7 +690,6 @@ export function EmployeeSalaryPolicyTable() {
         mode={allowanceFormMode}
         editingItem={editingAllowance}
         targetUser={allowanceTargetUser}
-        onSuccess={() => void refetchAllowances()}
       />
 
       <AllowanceDeleteDialog
@@ -720,7 +698,6 @@ export function EmployeeSalaryPolicyTable() {
         item={deletingAllowance}
         user={deletingAllowanceUser}
         allHistory={deletingAllowanceHistory}
-        onSuccess={() => void refetchAllowances()}
       />
 
       <SalaryHistoryDialog
@@ -728,7 +705,7 @@ export function EmployeeSalaryPolicyTable() {
         onOpenChange={setAllowanceHistoryOpen}
         user={allowanceHistoryUser}
         title="Lịch sử phụ cấp trách nhiệm"
-        endpoint="/salaries/config/allowances"
+        resource="allowances"
         canManage={canManage}
         onAddNewRate={(u) => handleOpenCreateAllowance(u)}
         onEditItem={(item, u) =>
@@ -786,7 +763,6 @@ export function EmployeeSalaryPolicyTable() {
         targetUser={bonusTargetUser}
         currentGeneralBonus={currentGeneralBonus}
         suggestedPeriodStart={latestPeriod?.periodStart}
-        onSuccess={() => void refetchBonuses()}
       />
 
       <AttendanceBonusDeleteDialog
@@ -794,7 +770,6 @@ export function EmployeeSalaryPolicyTable() {
         onOpenChange={setBonusDeleteOpen}
         item={deletingBonus}
         currentGeneralBonus={currentGeneralBonus}
-        onSuccess={() => void refetchBonuses()}
       />
     </TooltipProvider>
   );

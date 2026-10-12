@@ -1,6 +1,7 @@
 import { useAuth } from '@/auth/context/auth-context';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { MenuConfig } from '@/config/types';
+import { queryKeys } from '@/lib/query-keys';
 import { useApiQuery } from './use-api-query';
 
 /**
@@ -18,7 +19,7 @@ export function useDynamicMenu(endpoint: string = '/menu') {
   const userId = user?.id ?? 'guest';
 
   const query = useApiQuery<MenuConfig>(
-    ['menus', 'sidebar', userId, endpoint],
+    queryKeys.menus.sidebar(userId, endpoint),
     endpoint,
     {
       staleTime: 5 * 60 * 1000, // 5 minutes fresh

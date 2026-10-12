@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -22,12 +22,13 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { formatRoleName, RoleDetail } from '../types';
+import { useDeleteRole } from '../api';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   role: RoleDetail | null;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function RoleDeleteDialog({
@@ -38,7 +39,8 @@ export function RoleDeleteDialog({
 }: Props) {
   const navigate = useNavigate();
   const [confirmName, setConfirmName] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteRole = useDeleteRole();
+  const isDeleting = deleteRole.isPending;
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleClose = (newOpen: boolean) => {
@@ -58,28 +60,25 @@ export function RoleDeleteDialog({
   const handleDelete = async () => {
     if (isSystemRole || hasUsers || !isConfirmed) return;
 
-    setIsDeleting(true);
     setErrorMsg('');
 
     try {
-      await api.delete(`/roles/${role.id}`);
+      await deleteRole.mutateAsync(role.id);
       toast.success(`Role "${role.name}" deleted successfully!`);
-      onSuccess();
+      onSuccess?.();
       handleClose(false);
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
+    } catch (e) {
+      const { code: serverCode, message } = parseApiError(
+        e,
+        'An error occurred while deleting the role.',
+      );
       if (serverCode === 'ROLE_HAS_USERS') {
         setErrorMsg('Cannot delete role while employees are still assigned to it.');
       } else if (serverCode === 'ROLE_IS_SYSTEM') {
         setErrorMsg('System roles cannot be deleted.');
       } else {
-        setErrorMsg(
-          e?.response?.data?.message ||
-            'An error occurred while deleting the role.',
-        );
+        setErrorMsg(message);
       }
-    } finally {
-      setIsDeleting(false);
     }
   };
 

@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -22,18 +22,21 @@ import {
   Save,
   SunMedium,
 } from 'lucide-react';
-import { Shift, formatShiftDuration } from '../types';
+import { Shift, UpdateShiftDto, formatShiftDuration } from '../types';
 import { computeShiftPreview, shiftFormSchema } from '../schemas';
+import { useCreateShift, useUpdateShift } from '../api';
 
 interface Props {
   shift: Shift | null; // null for Create, Shift for Edit
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props) {
   const isEdit = Boolean(shift);
+  const createShift = useCreateShift();
+  const updateShift = useUpdateShift();
 
   // Form states
   const [code, setCode] = useState('');
@@ -162,12 +165,12 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
           isActive,
         };
 
-        await api.post('/shifts', payload);
+        await createShift.mutateAsync(payload);
         toast.success(`Đã tạo ca làm việc "${name.trim()}" thành công`);
       } else if (shift) {
         // PATCH /shifts/:id
         // ⚠ CRITICAL: Chỉ gửi khoá thay đổi, tuyệt đối không gửi null
-        const patchBody: Record<string, any> = {};
+        const patchBody: UpdateShiftDto = {};
 
         const origCode = shift.code || '';
         const origName = shift.name || '';
@@ -189,16 +192,19 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
           return;
         }
 
-        await api.patch(`/shifts/${shift.id}`, patchBody);
+        await updateShift.mutateAsync({ id: shift.id, dto: patchBody });
         toast.success(`Đã cập nhật ca làm việc "${name.trim()}" thành công`);
       }
 
       onOpenChange(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const codeErr = respData?.code;
-      const status = error?.response?.status;
+      onSuccess?.();
+    } catch (error) {
+      const {
+        code: codeErr,
+        status,
+        errors,
+        message,
+      } = parseApiError(error, 'Có lỗi xảy ra khi lưu ca làm việc.');
 
       if (codeErr === 'DUPLICATE_RESOURCE' || status === 409) {
         setFieldErrors((prev) => ({
@@ -212,10 +218,10 @@ export function ShiftFormDialog({ shift, open, onOpenChange, onSuccess }: Props)
         }));
       } else if (codeErr === 'SHIFT_NOTHING_TO_UPDATE') {
         toast.warning('Không có thay đổi nào để cập nhật.');
-      } else if (status === 400 && respData?.errors) {
-        setFieldErrors(respData.errors);
+      } else if (status === 400 && errors) {
+        setFieldErrors(errors);
       } else {
-        toast.error(respData?.message || 'Có lỗi xảy ra khi lưu ca làm việc.');
+        toast.error(message);
       }
     } finally {
       setIsSubmitting(false);

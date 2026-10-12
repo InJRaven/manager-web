@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,12 +20,13 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { UserListItem } from '../types';
+import { useDeleteUser, useUpdateUserStatus } from '../api';
 
 interface Props {
   user: UserListItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   isSelf?: boolean;
 }
 
@@ -37,8 +38,10 @@ export function UserDeleteDialog({
   isSelf,
 }: Props) {
   const [confirmUsername, setConfirmUsername] = useState('');
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isDeactivating, setIsDeactivating] = useState(false);
+  const deleteMutation = useDeleteUser();
+  const deactivateMutation = useUpdateUserStatus();
+  const isDeleting = deleteMutation.isPending;
+  const isDeactivating = deactivateMutation.isPending;
   const [hasDataError, setHasDataError] = useState<string | null>(null);
   const [generalError, setGeneralError] = useState('');
 
@@ -63,49 +66,44 @@ export function UserDeleteDialog({
       return;
     }
 
-    setIsDeleting(true);
     setHasDataError(null);
     setGeneralError('');
 
     try {
-      await api.delete(`/users/${user.id}`);
+      await deleteMutation.mutateAsync(user.id);
       toast.success(`Account ${user.username} deleted permanently!`);
-      onSuccess();
+      onSuccess?.();
       handleClose(false);
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
-      const msg =
-        e?.response?.data?.message ||
-        'Account has related operational records and cannot be deleted.';
+    } catch (e) {
+      const error = parseApiError(
+        e,
+        'Account has related operational records and cannot be deleted.',
+      );
 
-      if (serverCode === 'USER_HAS_DATA' || e?.response?.status === 422) {
-        setHasDataError(msg);
+      if (error.code === 'USER_HAS_DATA' || error.status === 422) {
+        setHasDataError(error.message);
       } else {
-        setGeneralError(msg);
+        setGeneralError(error.message);
       }
-    } finally {
-      setIsDeleting(false);
     }
   };
 
   // Immediate fallback deactivation action when USER_HAS_DATA occurs
   const handleDeactivateInstead = async () => {
     if (!user) return;
-    setIsDeactivating(true);
 
     try {
-      await api.patch(`/users/${user.id}/status`, { isActive: false });
+      await deactivateMutation.mutateAsync({
+        id: user.id,
+        dto: { isActive: false },
+      });
       toast.success(
         `Account ${user.username} deactivated successfully. All active sessions have been revoked.`,
       );
-      onSuccess();
+      onSuccess?.();
       handleClose(false);
-    } catch (e: any) {
-      toast.error(
-        e?.response?.data?.message || 'Failed to deactivate account.',
-      );
-    } finally {
-      setIsDeactivating(false);
+    } catch (e) {
+      toast.error(parseApiError(e, 'Failed to deactivate account.').message);
     }
   };
 

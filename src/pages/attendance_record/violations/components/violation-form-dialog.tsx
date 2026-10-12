@@ -27,7 +27,9 @@ import {
   Lock,
   Save,
 } from 'lucide-react';
-import { useApiQuery, useApiMutation } from '@/hooks/use-api-query';
+import { useUserOptions, type UserOption } from '@/hooks/use-user-options';
+import { isNotFoundError, parseApiError } from '@/lib/api-error';
+import { useCreateViolation, useUpdateViolation } from '../api';
 import {
   ViolationItem,
   CreateViolationDto,
@@ -36,19 +38,12 @@ import {
 } from '../types';
 import { violationFormSchema } from '../schemas';
 
-interface UserOption {
-  id: number;
-  fullName: string;
-  username: string;
-  employeeCode?: string | null;
-  isActive?: boolean;
-}
-
 interface Props {
   violation: ViolationItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  /** Optional side-effect after save. Cache refresh is handled by the mutation hooks. */
+  onSuccess?: () => void;
   defaultUserId?: number | null;
 }
 
@@ -70,40 +65,16 @@ export function ViolationFormDialog({
   const [description, setDescription] = useState<string>('');
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Tự động invalidate cache ['violations'] khi ghi/sửa thành công
-  const createMutation = useApiMutation<unknown, CreateViolationDto>(
-    'post',
-    '/violations',
-    { invalidateKeys: [['violations']] },
-  );
-  const updateMutation = useApiMutation<unknown, UpdateViolationDto>(
-    'patch',
-    `/violations/${violation?.id ?? ''}`,
-    { invalidateKeys: [['violations']] },
-  );
+  // Mutations: cache invalidation (violations + payroll) lives inside the hooks
+  const createMutation = useCreateViolation();
+  const updateMutation = useUpdateViolation();
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-  // Fetch users for dropdown (includes both active and locked/inactive users)
-  // Backend returns all users without requiring isActive=true filter
-  const { data: usersData, isLoading: isLoadingUsers } = useApiQuery<any>(
-    ['users', 'violation-select'],
-    '/users',
-    {
-      params: {
-        limit: 100,
-        order: 'asc',
-        sortBy: 'fullName',
-      },
-      staleTime: 5 * 60 * 1000,
-      enabled: open && !isEdit,
-    },
-  );
-
-  const usersList = useMemo(() => {
-    if (Array.isArray(usersData)) return usersData;
-    return usersData?.items || usersData?.data || [];
-  }, [usersData]);
+  // Shared user dropdown list (includes locked/inactive users)
+  const { users: usersList, isLoading: isLoadingUsers } = useUserOptions({
+    enabled: open && !isEdit,
+  });
 
   // Reset or fill form when open
   useEffect(() => {
@@ -181,7 +152,6 @@ export function ViolationFormDialog({
       return;
     }
 
-    setIsSubmitting(true);
     setFieldErrors({});
 
     try {
@@ -220,37 +190,33 @@ export function ViolationFormDialog({
 
         if (Object.keys(patchBody).length === 0) {
           toast.info('Không có thay đổi nào để cập nhật.');
-          setIsSubmitting(false);
           return;
         }
 
-        await updateMutation.mutateAsync(patchBody);
+        await updateMutation.mutateAsync({ id: violation.id, dto: patchBody });
         toast.success('Đã cập nhật bản ghi vi phạm thành công.');
       }
 
       onOpenChange(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const code = respData?.code;
-      const status = error?.response?.status;
+      onSuccess?.();
+    } catch (err) {
+      const error = parseApiError(
+        err,
+        'Có lỗi xảy ra khi lưu vi phạm. Vui lòng thử lại.',
+      );
 
-      if (code === 'RESOURCE_NOT_FOUND' || status === 404) {
+      if (isNotFoundError(error)) {
         setFieldErrors((prev) => ({
           ...prev,
           userId: 'Nhân viên hoặc bản ghi không tồn tại trong hệ thống.',
         }));
-      } else if (code === 'VIOLATION_NOTHING_TO_UPDATE' || status === 422) {
+      } else if (error.code === 'VIOLATION_NOTHING_TO_UPDATE' || error.status === 422) {
         toast.info('Không có thay đổi nào để cập nhật.');
-      } else if (status === 400 && respData?.errors) {
-        setFieldErrors(respData.errors);
+      } else if (error.status === 400 && error.errors) {
+        setFieldErrors(error.errors);
       } else {
-        toast.error(
-          respData?.message || 'Có lỗi xảy ra khi lưu vi phạm. Vui lòng thử lại.',
-        );
+        toast.error(error.message);
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

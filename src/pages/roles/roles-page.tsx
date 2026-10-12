@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { Container } from '@/components/common/container';
 import {
   Toolbar,
@@ -10,10 +9,14 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { Card, CardContent } from '@/components/ui/card';
 import { Lock } from 'lucide-react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
-import { useApiQuery } from '@/hooks/use-api-query';
-import { PermissionItem, RoleDetail, RoleItem } from './types';
+import { parseApiError } from '@/lib/api-error';
+import {
+  useRoleDetail,
+  useRolePermissions,
+  useRoles,
+  useUpdateRolePermissions,
+} from './api';
 import { RoleList } from './components/role-list';
 import { PermissionMatrix } from './components/permission-matrix';
 import { RolesSkeleton } from './components/roles-skeleton';
@@ -23,7 +26,6 @@ import { RoleDeleteDialog } from './components/role-delete-dialog';
 import { useMinDelay } from '@/hooks/use-min-delay';
 
 export function RolesPage() {
-  const queryClient = useQueryClient();
   const { can, isAdmin, hasRole, roles: userRoles, refreshProfile } = useAuth();
 
   const canView = can('roles:view') || hasRole('admin') || isAdmin;
@@ -36,31 +38,20 @@ export function RolesPage() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [isSavingPermissions, setIsSavingPermissions] = useState(false);
+  const updatePermissions = useUpdateRolePermissions();
+  const isSavingPermissions = updatePermissions.isPending;
 
   // Fetch all roles
   const {
     data: roles = [],
     isLoading: isLoadingRoles,
     isFetching: isFetchingRoles,
-  } = useApiQuery<RoleItem[]>(
-    ['roles'],
-    '/roles',
-    {
-      enabled: canView,
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  } = useRoles({ enabled: canView });
 
   // Fetch all available permissions in the system
-  const { data: allPermissions = [] } = useApiQuery<PermissionItem[]>(
-    ['roles', 'permissions'],
-    '/roles/permissions',
-    {
-      enabled: canView,
-      staleTime: 10 * 60 * 1000,
-    },
-  );
+  const { data: allPermissions = [] } = useRolePermissions({
+    enabled: canView,
+  });
 
   // Auto-select first role when loaded or if current selected is gone
   useEffect(() => {
@@ -76,14 +67,7 @@ export function RolesPage() {
     data: roleDetail = null,
     isLoading: isLoadingRoleDetail,
     isFetching: isFetchingRoleDetail,
-  } = useApiQuery<RoleDetail>(
-    ['roles', selectedRoleId],
-    `/roles/${selectedRoleId}`,
-    {
-      enabled: canView && selectedRoleId !== null,
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  } = useRoleDetail(selectedRoleId, { enabled: canView });
 
   // Minimum duration skeleton handling (initial load: 800ms)
   const { showInitialSkeleton } = useMinDelay({
@@ -112,22 +96,10 @@ export function RolesPage() {
   // Handler: Save permissions matrix for active role
   const handleSavePermissions = async (permissionIds: number[]) => {
     if (!selectedRoleId || !roleDetail) return;
-    setIsSavingPermissions(true);
 
     try {
-      const updated = await api.put<RoleDetail>(
-        `/roles/${selectedRoleId}/permissions`,
-        { permissionIds },
-      );
-
-      // Immediately update query cache with new role detail
-      queryClient.setQueryData(['roles', selectedRoleId], updated);
-
-      // Invalidate roles list to update permission count badge
-      queryClient.invalidateQueries({ queryKey: ['roles'] });
-
-      // Invalidate system navigation menus in case user holds this role
-      queryClient.invalidateQueries({ queryKey: ['menu'] });
+      // Cache update + roles/menus invalidation are handled by the mutation hook
+      await updatePermissions.mutateAsync({ id: selectedRoleId, permissionIds });
 
       // If logged in user holds this role, refresh profile permissions
       if (userRoles.includes(roleDetail.name)) {
@@ -137,8 +109,11 @@ export function RolesPage() {
       toast.success(
         `Permissions updated successfully for "${roleDetail.name}"!`,
       );
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
+    } catch (e) {
+      const { code: serverCode, message } = parseApiError(
+        e,
+        'An error occurred while updating permissions.',
+      );
       if (serverCode === 'ROLE_SELF_LOCKOUT') {
         toast.error(
           'Cannot remove roles:manage permission from your own role to prevent system lockout.',
@@ -146,19 +121,13 @@ export function RolesPage() {
       } else if (serverCode === 'ROLE_IS_SYSTEM') {
         toast.error('System roles cannot be modified.');
       } else {
-        toast.error(
-          e?.response?.data?.message ||
-            'An error occurred while updating permissions.',
-        );
+        toast.error(message);
       }
-    } finally {
-      setIsSavingPermissions(false);
     }
   };
 
   // Handler: After role deletion, select another role
   const handleDeleteSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['roles'] });
     const remaining = roles.filter((r) => r.id !== selectedRoleId);
     if (remaining.length > 0) {
       setSelectedRoleId(remaining[0].id);
@@ -169,14 +138,7 @@ export function RolesPage() {
 
   // Handler: After role creation, select the new role
   const handleCreateSuccess = (newRoleId: number) => {
-    queryClient.invalidateQueries({ queryKey: ['roles'] });
     setSelectedRoleId(newRoleId);
-  };
-
-  // Handler: After role edit, invalidate cache
-  const handleEditSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['roles'] });
-    queryClient.invalidateQueries({ queryKey: ['roles', selectedRoleId] });
   };
 
   // Access Denied Screen
@@ -267,7 +229,6 @@ export function RolesPage() {
         open={editDialogOpen}
         onOpenChange={setEditDialogOpen}
         role={roleDetail}
-        onSuccess={handleEditSuccess}
       />
 
       <RoleDeleteDialog

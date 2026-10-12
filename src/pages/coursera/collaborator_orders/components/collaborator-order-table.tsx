@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
-import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -28,8 +27,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSearchParams } from 'react-router';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useUserOptions } from '@/hooks/use-user-options';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMinDelay } from '@/hooks/use-min-delay';
@@ -62,15 +60,19 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  AssigneeOption,
   CollaboratorOption,
   CollaboratorOrderItem,
-  CollaboratorOrderListResponse,
   CollaboratorOrderSortBy,
   CredentialStatus,
   formatCurrencyVND,
   SubjectOption,
 } from '../types';
+import {
+  useActiveCollaboratorOptions,
+  useCollaboratorOrders,
+  useUpdateCollaboratorOrder,
+} from '../api';
+import { useSubjectOptions } from '@/pages/coursera/subjects/api';
 import { CollaboratorOrderFormDialog } from './collaborator-order-form-dialog';
 import { CollaboratorOrderImportDialog } from './collaborator-order-import-dialog';
 import { CollaboratorOrderTableSkeleton } from './collaborator-order-table-skeleton';
@@ -201,11 +203,12 @@ function NoteCell({
 }: {
   order: CollaboratorOrderItem;
   canManage: boolean;
-  onSaved: () => void;
+  onSaved?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [noteText, setNoteText] = useState(order.note || '');
   const [isSaving, setIsSaving] = useState(false);
+  const { mutateAsync: updateOrder } = useUpdateCollaboratorOrder();
 
   useEffect(() => {
     setNoteText(order.note || '');
@@ -214,12 +217,13 @@ function NoteCell({
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await api.patch(`/coursera/collaborator-orders/${order.id}`, {
-        note: noteText.trim() || null,
+      await updateOrder({
+        id: order.id,
+        dto: { note: noteText.trim() || null },
       });
       toast.success(`Updated note for order #${order.id}`);
       setIsOpen(false);
-      onSaved();
+      onSaved?.();
     } catch {
       toast.error('Failed to update note.');
     } finally {
@@ -354,7 +358,7 @@ function ToggleStatusCell({
 
 export function CollaboratorOrderTable() {
   const { can, isAdmin } = useAuth();
-  const queryClient = useQueryClient();
+  const { mutateAsync: updateOrder } = useUpdateCollaboratorOrder();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const canManage = can('collaborator_orders:manage') || isAdmin;
@@ -435,14 +439,7 @@ export function CollaboratorOrderTable() {
     data: collaboratorsData,
     isLoading: isLoadingCollaborators,
     error: collaboratorFetchError,
-  } = useApiQuery<
-    | { items?: CollaboratorOption[] }
-    | CollaboratorOption[]
-    | { data?: CollaboratorOption[] }
-  >(['collaborators', 'active-options'], '/collaborators?isActive=true', {
-    staleTime: 10 * 60 * 1000,
-    enabled: canViewCollaborators,
-  });
+  } = useActiveCollaboratorOptions({ enabled: canViewCollaborators });
 
   const collaborators: CollaboratorOption[] = Array.isArray(collaboratorsData)
     ? collaboratorsData
@@ -451,27 +448,12 @@ export function CollaboratorOrderTable() {
       [];
 
   // Fetch subjects for course filter dropdown
-  const { data: subjectsData } = useApiQuery<
-    { items?: SubjectOption[] } | SubjectOption[]
-  >(['coursera', 'subjects', 'options'], '/coursera/subjects?limit=100', {
-    staleTime: 10 * 60 * 1000,
-  });
+  const { subjects: subjectOptions } = useSubjectOptions();
 
-  const subjects: SubjectOption[] = Array.isArray(subjectsData)
-    ? subjectsData
-    : (subjectsData as any)?.items || [];
+  const subjects: SubjectOption[] = subjectOptions;
 
   // Fetch assignees for assignee filter dropdown
-  const { data: usersData } = useApiQuery<
-    { items?: AssigneeOption[] } | AssigneeOption[]
-  >(['users', 'assignee-options'], '/users?limit=100', {
-    staleTime: 10 * 60 * 1000,
-    enabled: canViewUsers,
-  });
-
-  const assignees: AssigneeOption[] = Array.isArray(usersData)
-    ? usersData
-    : (usersData as any)?.items || [];
+  const { users: assignees } = useUserOptions({ enabled: canViewUsers });
 
   // Construct query parameters
   const queryParams = useMemo(() => {
@@ -552,15 +534,7 @@ export function CollaboratorOrderTable() {
 
   // Main Data Query - NO POLLING
   const { data, isLoading, isFetching, refetch } =
-    useApiQuery<CollaboratorOrderListResponse>(
-      ['coursera', 'collaborator-orders', queryParams],
-      '/coursera/collaborator-orders',
-      {
-        params: queryParams,
-        placeholderData: keepPreviousData,
-        staleTime: 0,
-      },
-    );
+    useCollaboratorOrders(queryParams);
 
   // Minimum duration skeleton handling (initial load: 800ms, search/filter: 650ms)
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -833,18 +807,13 @@ export function CollaboratorOrderTable() {
             checkedColor="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
             onToggle={async (newVal) => {
               try {
-                await api.patch(
-                  `/coursera/collaborator-orders/${row.original.id}`,
-                  {
-                    isCompleted: newVal,
-                  },
-                );
+                await updateOrder({
+                  id: row.original.id,
+                  dto: { isCompleted: newVal },
+                });
                 toast.success(
                   `Order #${row.original.id} marked as ${newVal ? 'completed' : 'incomplete'}`,
                 );
-                queryClient.invalidateQueries({
-                  queryKey: ['coursera', 'collaborator-orders'],
-                });
               } catch {
                 toast.error('Failed to update completion status.');
                 throw new Error();
@@ -875,18 +844,13 @@ export function CollaboratorOrderTable() {
             checkedColor="data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
             onToggle={async (newVal) => {
               try {
-                await api.patch(
-                  `/coursera/collaborator-orders/${row.original.id}`,
-                  {
-                    hasCertificate: newVal,
-                  },
-                );
+                await updateOrder({
+                  id: row.original.id,
+                  dto: { hasCertificate: newVal },
+                });
                 toast.success(
                   `Order #${row.original.id} certificate ${newVal ? 'marked' : 'unmarked'}`,
                 );
-                queryClient.invalidateQueries({
-                  queryKey: ['coursera', 'collaborator-orders'],
-                });
               } catch {
                 toast.error('Failed to update certificate status.');
                 throw new Error();
@@ -918,18 +882,13 @@ export function CollaboratorOrderTable() {
             checkedColor="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
             onToggle={async (newVal) => {
               try {
-                await api.patch(
-                  `/coursera/collaborator-orders/${row.original.id}`,
-                  {
-                    isPaid: newVal,
-                  },
-                );
+                await updateOrder({
+                  id: row.original.id,
+                  dto: { isPaid: newVal },
+                });
                 toast.success(
                   `Order #${row.original.id} marked as ${newVal ? 'paid' : 'unpaid'}`,
                 );
-                queryClient.invalidateQueries({
-                  queryKey: ['coursera', 'collaborator-orders'],
-                });
               } catch {
                 toast.error('Failed to update payment status.');
                 throw new Error();
@@ -949,11 +908,6 @@ export function CollaboratorOrderTable() {
           <NoteCell
             order={row.original}
             canManage={canManage}
-            onSaved={() => {
-              queryClient.invalidateQueries({
-                queryKey: ['coursera', 'collaborator-orders'],
-              });
-            }}
           />
         ),
       },
@@ -980,7 +934,7 @@ export function CollaboratorOrderTable() {
           ),
       },
     ];
-  }, [pagination.pageIndex, pagination.pageSize, canManage]);
+  }, [pagination.pageIndex, pagination.pageSize, canManage, updateOrder]);
 
   // TanStack Table Instance
   const table = useReactTable({
@@ -1358,25 +1312,12 @@ export function CollaboratorOrderTable() {
         defaultCollaboratorId={
           collaboratorFilter !== 'all' ? Number(collaboratorFilter) : null
         }
-        onSuccess={() => {
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'collaborator-orders'],
-          });
-        }}
       />
 
       {/* 2-Step Import Dialog */}
       <CollaboratorOrderImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        onSuccess={() => {
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'collaborator-orders'],
-          });
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-accounts'],
-          });
-        }}
       />
     </>
   );

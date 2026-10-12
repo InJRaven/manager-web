@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,9 +12,9 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Clock, Loader2, LogIn, Moon, SunMedium } from 'lucide-react';
-import { useApiQuery } from '@/hooks/use-api-query';
-import { useQueryClient } from '@tanstack/react-query';
 import { Shift, formatShiftDuration, formatShiftTime } from '@/pages/attendance_record/shifts';
+import { useShifts } from '@/pages/attendance_record/shifts/api';
+import { useCheckIn } from '../api';
 
 interface Props {
   open: boolean;
@@ -24,20 +23,16 @@ interface Props {
 }
 
 export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
-  const queryClient = useQueryClient();
   const [selectedShiftId, setSelectedShiftId] = useState<number | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const checkInMutation = useCheckIn();
+  const isSubmitting = checkInMutation.isPending;
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Fetch available shifts
-  const { data: allShifts = [], isLoading: isLoadingShifts } = useApiQuery<Shift[]>(
-    ['shifts', 'list'],
-    '/shifts',
-    {
-      staleTime: 60 * 1000,
-      enabled: open,
-    },
-  );
+  const { data: allShifts = [] as Shift[], isLoading: isLoadingShifts } = useShifts({
+    enabled: open,
+    staleTime: 60 * 1000,
+  });
 
   // Only show active shifts in check-in dialog
   const activeShifts = allShifts.filter((s) => s.isActive);
@@ -57,18 +52,16 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
   const handleCheckIn = async () => {
     if (!selectedShiftId || isSubmitting) return;
 
-    setIsSubmitting(true);
     setErrorMessage(null);
 
     try {
       // ⚠ CRITICAL: check-in CHỈ gửi { shiftId }, không gửi workDate, userId, checkedInAt!
-      const res = await api.post('/attendance/check-in', {
+      const res = await checkInMutation.mutateAsync({
         shiftId: selectedShiftId,
       });
 
-      const msg = res.data?.message || 'Chấm công vào ca thành công!';
+      const msg = res?.message || 'Chấm công vào ca thành công!';
       toast.success(msg);
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onOpenChange(false);
       onSuccess?.();
     } catch (error: any) {
@@ -88,8 +81,6 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
 
       setErrorMessage(userMsg);
       toast.error(userMsg);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

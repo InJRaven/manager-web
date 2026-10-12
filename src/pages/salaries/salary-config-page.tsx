@@ -20,11 +20,11 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { ShiftRateTable } from './shift_rates/components/shift-rate-table';
 import { AttendancePeriodsTable } from '../attendance_record/attendance_periods/components/attendance-periods-table';
-import { AttendancePeriod } from '../attendance_record/attendance_periods/types';
+import { useAttendancePeriods } from '../attendance_record/attendance_periods/api';
 import { AttendanceBonusItem, formatBonusAmount } from './attendance_bonuses/types';
+import { useAttendanceBonuses } from './api';
 import { formatSalaryDate } from './common/formatters';
 import { EmployeeSalaryPolicyTable } from './components/employee-salary-policy-table';
 
@@ -56,24 +56,13 @@ export function SalaryConfigPage({ defaultTab }: SalaryConfigPageProps) {
 
   // Fetch summary data for live KPI cards
   const currentYear = new Date().getFullYear();
-  const { data: periods = [] } = useApiQuery<AttendancePeriod[]>(
-    ['attendance-periods', currentYear],
-    '/attendance/periods',
-    {
-      params: { year: currentYear },
-      staleTime: 60 * 1000,
-      enabled: canViewPeriods,
-    },
-  );
+  const { data: periods = [] } = useAttendancePeriods(currentYear, {
+    enabled: canViewPeriods,
+  });
 
-  const { data: rawBonuses = [] } = useApiQuery<AttendanceBonusItem[]>(
-    ['attendance-bonuses'],
-    '/salaries/config/attendance-bonuses',
-    {
-      staleTime: 30 * 1000,
-      enabled: canViewBonuses,
-    },
-  );
+  const { data: rawBonuses = [] } = useAttendanceBonuses({
+    enabled: canViewBonuses,
+  });
 
   const bonusItems: AttendanceBonusItem[] = useMemo(() => {
     if (Array.isArray(rawBonuses)) return rawBonuses;

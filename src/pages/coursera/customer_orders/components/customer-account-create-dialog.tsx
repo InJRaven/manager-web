@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useCreateCustomerAccount } from '../api';
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -26,7 +26,7 @@ import {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: (acc: CourseraAccount) => void;
+  onSuccess?: (acc: CourseraAccount) => void;
 }
 
 export function CustomerAccountCreateDialog({
@@ -34,6 +34,7 @@ export function CustomerAccountCreateDialog({
   onOpenChange,
   onSuccess,
 }: Props) {
+  const { mutateAsync: createAccount } = useCreateCustomerAccount();
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -75,12 +76,9 @@ export function CustomerAccountCreateDialog({
         note: values.note?.trim() || undefined,
       };
 
-      const res = await api.post<CourseraAccount>(
-        '/coursera/customer-accounts',
-        payload,
-      );
+      const res = await createAccount(payload);
       toast.success(`Created account for customer "${res.customerName}"`);
-      onSuccess(res);
+      onSuccess?.(res);
       onOpenChange(false);
     } catch (err: any) {
       const code = err?.response?.data?.code;

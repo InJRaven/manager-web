@@ -12,8 +12,9 @@ import {
   User,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useUserOptions } from '@/hooks/use-user-options';
+import { useSubjectOptions } from '@/pages/coursera/subjects/api';
+import { useCreateCustomerOrder, useUpdateCustomerOrder } from '../api';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -37,7 +38,6 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  AssigneeOption,
   CreateCustomerOrderDto,
   CustomerOrderItem,
   formatCurrencyVND,
@@ -49,7 +49,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   order: CustomerOrderItem | null; // null = Create Mode, object = Edit Mode
-  onSuccess: (savedOrder?: CustomerOrderItem) => void;
+  onSuccess?: (savedOrder?: CustomerOrderItem) => void;
 }
 
 export function CustomerOrderFormDialog({
@@ -79,32 +79,17 @@ export function CustomerOrderFormDialog({
   const [note, setNote] = useState('');
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createMutation = useCreateCustomerOrder();
+  const updateMutation = useUpdateCustomerOrder();
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Fetch subjects for course dropdown
-  const { data: subjectsData } = useApiQuery<
-    { items?: SubjectOption[] } | SubjectOption[]
-  >(['coursera', 'subjects', 'options'], '/coursera/subjects?limit=100', {
-    staleTime: 10 * 60 * 1000,
-    enabled: open,
-  });
-
-  const subjects: SubjectOption[] = Array.isArray(subjectsData)
-    ? subjectsData
-    : (subjectsData as any)?.items || [];
+  // Fetch subjects for course dropdown (shared cache, refreshed by subject mutations)
+  const { subjects: subjectItems } = useSubjectOptions({ enabled: open });
+  const subjects: SubjectOption[] = subjectItems;
 
   // Fetch users for assignee dropdown (only if user has permission)
-  const { data: usersData } = useApiQuery<
-    { items?: AssigneeOption[] } | AssigneeOption[]
-  >(['users', 'assignee-options'], '/users?limit=100', {
-    staleTime: 10 * 60 * 1000,
-    enabled: open && canViewUsers,
-  });
-
-  const assignees: AssigneeOption[] = Array.isArray(usersData)
-    ? usersData
-    : (usersData as any)?.items || [];
+  const { users: assignees } = useUserOptions({ enabled: open && canViewUsers });
 
   // Populate or reset form values when opening
   useEffect(() => {
@@ -191,7 +176,6 @@ export function CustomerOrderFormDialog({
     e.preventDefault();
     if (!validateForm()) return;
 
-    setIsSubmitting(true);
     setErrorMsg('');
 
     try {
@@ -217,12 +201,9 @@ export function CustomerOrderFormDialog({
           payload.password = password.trim();
         }
 
-        const res = await api.post<CustomerOrderItem>(
-          '/coursera/customer-orders',
-          payload,
-        );
+        const res = await createMutation.mutateAsync(payload);
         toast.success(`Order created for customer "${res.customerName}"`);
-        onSuccess(res);
+        onSuccess?.(res);
         onOpenChange(false);
       } else if (order) {
         // UPDATE ORDER - Compute Dirty Fields Only
@@ -280,12 +261,9 @@ export function CustomerOrderFormDialog({
           return;
         }
 
-        const res = await api.patch<CustomerOrderItem>(
-          `/coursera/customer-orders/${order.id}`,
-          patchDto,
-        );
+        const res = await updateMutation.mutateAsync({ id: order.id, dto: patchDto });
         toast.success(`Order #${order.id} updated`);
-        onSuccess(res);
+        onSuccess?.(res);
         onOpenChange(false);
       }
     } catch (err: any) {
@@ -299,8 +277,6 @@ export function CustomerOrderFormDialog({
       } else {
         setErrorMsg(msg || 'An error occurred, please verify your data.');
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

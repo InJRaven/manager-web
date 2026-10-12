@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
-import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -25,8 +24,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useCustomerAccountCredentialCheck, useCustomerAccounts } from '../api';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMinDelay } from '@/hooks/use-min-delay';
@@ -53,9 +51,7 @@ import {
 } from '@/components/ui/select';
 import {
   CourseraAccount,
-  CredentialCheckDto,
   CredentialStatus,
-  CustomerAccountListResponse,
   CustomerAccountSortBy,
 } from '../types';
 import { CustomerAccountCreateDialog } from './customer-account-create-dialog';
@@ -195,7 +191,7 @@ interface Props {
 
 export function CustomerAccountTable({ onViewOrders }: Props) {
   const { can, isAdmin } = useAuth();
-  const queryClient = useQueryClient();
+  const { mutateAsync: checkCredential } = useCustomerAccountCredentialCheck();
 
   const canCreate = can('customer_orders:create') || isAdmin;
   const canUpdate = can('customer_orders:update') || isAdmin;
@@ -284,16 +280,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
   ]);
 
   // Fetch accounts query
-  const { data, isLoading, isFetching, refetch } =
-    useApiQuery<CustomerAccountListResponse>(
-      ['coursera', 'customer-accounts', queryParams],
-      '/coursera/customer-accounts',
-      {
-        params: queryParams,
-        placeholderData: keepPreviousData,
-        staleTime: 0,
-      },
-    );
+  const { data, isLoading, isFetching, refetch } = useCustomerAccounts(queryParams);
 
   // Minimum duration skeleton handling (initial load: 800ms, search/filter: 650ms)
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -335,23 +322,13 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
 
     setCheckingId(account.id);
     try {
-      const payload: CredentialCheckDto = { status };
-      await api.post(
-        `/coursera/customer-accounts/${account.id}/credential-check`,
-        payload,
-      );
+      // Mutation invalidates accounts + orders (+ collaborator orders) cache
+      await checkCredential({ id: account.id, status });
       toast.success(
         status === 'ok'
           ? `Marked Login OK for account "${account.customerName}"`
           : `Marked Wrong password for account "${account.customerName}"`,
       );
-      // Invalidate both accounts and orders cache
-      queryClient.invalidateQueries({
-        queryKey: ['coursera', 'customer-accounts'],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['coursera', 'customer-orders'],
-      });
     } catch (err: any) {
       const code = err?.response?.data?.code;
       if (code === 'ACCOUNT_HAS_NO_PASSWORD') {
@@ -804,15 +781,7 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
       </Card>
 
       {/* Create Account Dialog */}
-      <CustomerAccountCreateDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        onSuccess={() => {
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-accounts'],
-          });
-        }}
-      />
+      <CustomerAccountCreateDialog open={createOpen} onOpenChange={setCreateOpen} />
 
       {/* Edit Account Dialog */}
       <CustomerAccountEditDialog
@@ -821,14 +790,6 @@ export function CustomerAccountTable({ onViewOrders }: Props) {
           if (!open) setEditAccount(null);
         }}
         account={editAccount}
-        onSuccess={() => {
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-accounts'],
-          });
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-orders'],
-          });
-        }}
       />
     </>
   );

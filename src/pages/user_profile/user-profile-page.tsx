@@ -2,9 +2,8 @@ import { useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
-import { PositionOption } from '@/pages/users/types';
+import { usePositions } from '@/pages/users/api';
 import { AlertCircle, ArrowLeft, RefreshCw } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router';
 import { Helmet } from 'react-helmet-async';
@@ -19,7 +18,7 @@ import { SecurityCard } from './components/security-card';
 import { SessionsCard } from './components/sessions-card';
 import { UserProfileSkeleton } from './components/user-profile-skeleton';
 import { WorkInfoCard } from './components/work-info-card';
-import { UserProfileResponse } from './types';
+import { useMyProfile, useUserProfile } from './api';
 
 interface UserProfilePageProps {
   mode?: 'my_profile' | 'admin';
@@ -37,8 +36,10 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
   const canUpdate = isMyProfile || can('users:update');
 
   // Query profile data
-  const profileEndpoint = isMyProfile ? '/users/me' : `/users/${id}`;
-  const queryKey = isMyProfile ? ['users', 'me'] : ['users', id, 'profile'];
+  const myProfileQuery = useMyProfile({ enabled: isMyProfile });
+  const userProfileQuery = useUserProfile(id, {
+    enabled: !isMyProfile && canViewAdmin,
+  });
 
   const {
     data: user,
@@ -46,18 +47,10 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
     isFetching,
     error,
     refetch,
-  } = useApiQuery<UserProfileResponse>(queryKey, profileEndpoint, {
-    enabled: Boolean(isMyProfile || (id && canViewAdmin)),
-  });
+  } = isMyProfile ? myProfileQuery : userProfileQuery;
 
   // Query job positions for position lookup
-  const { data: positions = [] } = useApiQuery<PositionOption[]>(
-    ['users', 'positions'],
-    '/users/positions',
-    {
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  const { data: positions = [] } = usePositions();
 
   // Smooth skeleton delay to prevent UI flicker
   const { showInitialSkeleton } = useMinDelay({
@@ -217,10 +210,7 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
 
           {/* Right Column: Security (Password + Email + 2FA), Sessions (Thiết bị đăng nhập) */}
           <div className="flex flex-col gap-6 h-full">
-            <SecurityCard
-              user={user}
-              onProfileRefresh={() => refetch()}
-            />
+            <SecurityCard user={user} />
             <SessionsCard className="flex-1" />
           </div>
         </div>
@@ -250,7 +240,6 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
           onOpenChange={setEditDialogOpen}
           user={user}
           isMyProfile={isMyProfile}
-          onSuccess={() => refetch()}
         />
       )}
 
@@ -259,7 +248,6 @@ export function UserProfilePage({ mode = 'my_profile' }: UserProfilePageProps) {
         <EmailVerificationDialog
           open={emailVerifyDialogOpen}
           onOpenChange={setEmailVerifyDialogOpen}
-          onSuccess={() => refetch()}
         />
       )}
     </div>

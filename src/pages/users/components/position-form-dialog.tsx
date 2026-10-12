@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,12 +17,18 @@ import {
 import { Briefcase, Loader2, Save } from 'lucide-react';
 import { Position } from '../types';
 import { positionFormSchema } from '../schemas';
+import {
+  useCreatePosition,
+  useUpdatePosition,
+  type CreatePositionDto,
+  type UpdatePositionDto,
+} from '../api';
 
 interface Props {
   position: Position | null; // null for Create, Position for Edit
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   canSeeSalary?: boolean;
 }
 
@@ -39,7 +45,9 @@ export function PositionFormDialog({
   const [description, setDescription] = useState('');
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createMutation = useCreatePosition();
+  const updateMutation = useUpdatePosition();
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   // Initialize or reset form when modal opens or position changes
   useEffect(() => {
@@ -96,12 +104,10 @@ export function PositionFormDialog({
       return;
     }
 
-    setIsSubmitting(true);
-
     try {
       if (!isEdit) {
         // POST /users/positions
-        const payload: Record<string, any> = {
+        const payload: CreatePositionDto = {
           name: name.trim(),
         };
 
@@ -109,13 +115,13 @@ export function PositionFormDialog({
           payload.description = description.trim();
         }
 
-        await api.post('/users/positions', payload);
+        await createMutation.mutateAsync(payload);
         toast.success(`Đã thêm chức vụ "${name.trim()}" thành công`);
       } else if (position) {
         // PATCH /users/positions/:id
         // ⚠ CRITICAL: Gửi khoá nào thì ghi khoá đó. null = xoá. Không gửi khoá không đổi.
         // Ngừng gửi defaultSalary để không can thiệp vào trường này.
-        const patchBody: Record<string, any> = {};
+        const patchBody: UpdatePositionDto = {};
 
         const origName = position.name || '';
         const origDesc = position.description || '';
@@ -130,35 +136,30 @@ export function PositionFormDialog({
 
         if (Object.keys(patchBody).length === 0) {
           toast.info('Không có thay đổi nào để lưu.');
-          setIsSubmitting(false);
           return;
         }
 
-        await api.patch(`/users/positions/${position.id}`, patchBody);
+        await updateMutation.mutateAsync({ id: position.id, dto: patchBody });
         toast.success(`Đã cập nhật chức vụ "${name.trim()}" thành công`);
       }
 
       onOpenChange(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const code = respData?.code;
-      const status = error?.response?.status;
+      onSuccess?.();
+    } catch (err) {
+      const error = parseApiError(err, 'Có lỗi xảy ra khi lưu chức vụ.');
 
-      if (code === 'DUPLICATE_RESOURCE' || status === 409) {
+      if (error.code === 'DUPLICATE_RESOURCE' || error.status === 409) {
         setFieldErrors((prev) => ({
           ...prev,
           name: 'Tên chức vụ này đã tồn tại trong hệ thống. Vui lòng chọn tên khác.',
         }));
-      } else if (code === 'POSITION_NOTHING_TO_UPDATE' || status === 422) {
+      } else if (error.code === 'POSITION_NOTHING_TO_UPDATE' || error.status === 422) {
         toast.warning('Không có thay đổi nào để cập nhật.');
-      } else if (status === 400 && respData?.errors) {
-        setFieldErrors(respData.errors);
+      } else if (error.status === 400 && error.errors) {
+        setFieldErrors(error.errors);
       } else {
-        toast.error(respData?.message || 'Có lỗi xảy ra khi lưu chức vụ.');
+        toast.error(error.message);
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

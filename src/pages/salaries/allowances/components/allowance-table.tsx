@@ -38,7 +38,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link } from 'react-router';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useAllowancesCurrent } from '../../api';
 import { useAuth } from '@/auth/context/auth-context';
 import { SalaryUser } from '../../common/types';
 import {
@@ -91,17 +91,7 @@ export function AllowanceTable() {
     isError,
     error,
     refetch,
-  } = useApiQuery<AllowanceCurrentRow[]>(
-    ['allowances', 'current', asOf, includeInactive],
-    '/salaries/config/allowances/current',
-    {
-      params: {
-        asOf: asOf || undefined,
-        includeInactive: includeInactive ? 'true' : 'false',
-      },
-      staleTime: 15 * 1000,
-    },
-  );
+  } = useAllowancesCurrent({ asOf, includeInactive });
 
   const isLoading = isQueryLoading;
 
@@ -684,7 +674,6 @@ export function AllowanceTable() {
         editingItem={editingItem}
         targetUser={targetUser}
         initialEffectiveDate={formInitialDate}
-        onSuccess={() => void refetch()}
       />
 
       {/* Modal: Delete */}
@@ -694,7 +683,6 @@ export function AllowanceTable() {
         item={deletingItem}
         user={deletingUser}
         allHistory={deletingUserHistory}
-        onSuccess={() => void refetch()}
         onOpenAddModalWithDate={(suggestedDate) => {
           setFormMode('create');
           setTargetUser(deletingUser);
@@ -710,7 +698,7 @@ export function AllowanceTable() {
         onOpenChange={setHistoryModalOpen}
         user={historyUser}
         title="Lịch sử phụ cấp trách nhiệm"
-        endpoint="/salaries/config/allowances"
+        resource="allowances"
         canManage={canManage}
         onAddNewRate={(u) => handleOpenCreate(u)}
         onEditItem={(item, u) =>

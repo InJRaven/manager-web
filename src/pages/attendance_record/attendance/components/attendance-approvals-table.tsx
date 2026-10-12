@@ -1,5 +1,4 @@
 import { useState, useMemo, useEffect } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -17,9 +16,8 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
-import { useQueryClient } from '@tanstack/react-query';
+import { useApproveShift, useApproveShiftsBatch, usePendingApprovals } from '../api';
 
 import { PendingApprovalItem, formatCheckedInTime } from '../types';
 import { AttendanceApprovalsSkeleton } from './attendance-approvals-skeleton';
@@ -31,7 +29,8 @@ interface AttendanceApprovalsTableProps {
 
 export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableProps = {}) {
   const { user: currentUser } = useAuth();
-  const queryClient = useQueryClient();
+  const approveMutation = useApproveShift();
+  const approveBatchMutation = useApproveShiftsBatch();
 
   const [search, setSearch] = useState('');
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
@@ -39,17 +38,11 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
 
   // Query Backend (GET /attendance/pending)
   const {
-    data: pendingList = [],
+    data: pendingList = [] as PendingApprovalItem[],
     isLoading,
     isFetching,
     refetch,
-  } = useApiQuery<PendingApprovalItem[]>(
-    ['attendance', 'pending'],
-    '/attendance/pending',
-    {
-      staleTime: 15 * 1000,
-    },
-  );
+  } = usePendingApprovals();
 
   // Auto-refresh when tab becomes active
   useEffect(() => {
@@ -87,12 +80,11 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
   const handleApprove = async (item: PendingApprovalItem) => {
     setProcessingId(item.shift.shiftId);
     try {
-      await api.post(
-        `/attendance/${item.attendanceId}/shifts/${item.shift.shiftId}/approve`,
-      );
+      await approveMutation.mutateAsync({
+        attendanceId: item.attendanceId,
+        shiftId: item.shift.shiftId,
+      });
       toast.success(`Đã duyệt ca "${item.shift.shiftName}" của ${item.user.fullName}.`);
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      refetch();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt ca.');
     } finally {
@@ -101,29 +93,12 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
   };
 
   // Batch Approve All
-  const [isBatchApproving, setIsBatchApproving] = useState(false);
+  const isBatchApproving = approveBatchMutation.isPending;
   const handleApproveAll = async () => {
     if (filteredList.length === 0 || isBatchApproving) return;
 
-    setIsBatchApproving(true);
-    let successCount = 0;
-    try {
-      for (const item of filteredList) {
-        try {
-          await api.post(
-            `/attendance/${item.attendanceId}/shifts/${item.shift.shiftId}/approve`,
-          );
-          successCount++;
-        } catch {
-          // continue
-        }
-      }
-      toast.success(`Đã duyệt thành công ${successCount}/${filteredList.length} ca làm việc.`);
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      refetch();
-    } finally {
-      setIsBatchApproving(false);
-    }
+    const { successCount, total } = await approveBatchMutation.mutateAsync(filteredList);
+    toast.success(`Đã duyệt thành công ${successCount}/${total} ca làm việc.`);
   };
 
   if (showInitialSkeleton) {
@@ -389,11 +364,7 @@ export function AttendanceApprovalsTable({ isActive }: AttendanceApprovalsTableP
         target={rejectTarget}
         open={Boolean(rejectTarget)}
         onOpenChange={(op) => !op && setRejectTarget(null)}
-        onSuccess={() => {
-          setRejectTarget(null);
-          void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-          refetch();
-        }}
+        onSuccess={() => setRejectTarget(null)}
       />
     </Card>
   );

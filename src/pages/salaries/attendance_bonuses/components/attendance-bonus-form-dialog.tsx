@@ -26,12 +26,17 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useCreateAttendanceBonus, useUpdateAttendanceBonus } from '../../api';
 import { EmployeeSelect } from '../../common/components/employee-select';
 import { QuickMoneyInput } from '../../common/components/quick-money-input';
 import { SalaryUser } from '../../common/types';
 import { formatSalaryDate, getDefaultNextMonthEffectiveDate } from '../../common/formatters';
-import { AttendanceBonusItem, AttendanceBonusUser, formatBonusAmount } from '../types';
+import {
+  AttendanceBonusItem,
+  AttendanceBonusUser,
+  UpdateAttendanceBonusDto,
+  formatBonusAmount,
+} from '../types';
 import {
   CreateAttendanceBonusFormData,
   createAttendanceBonusSchema,
@@ -48,7 +53,7 @@ interface Props {
   initialEffectiveDate?: string;
   suggestedPeriodStart?: string;
   currentGeneralBonus?: string;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function AttendanceBonusFormDialog({
@@ -62,6 +67,8 @@ export function AttendanceBonusFormDialog({
   currentGeneralBonus,
   onSuccess,
 }: Props) {
+  const createBonus = useCreateAttendanceBonus();
+  const updateBonus = useUpdateAttendanceBonus();
   const [selectedUser, setSelectedUser] = useState<SalaryUser | null>(
     targetUser ? ({ ...targetUser } as SalaryUser) : null,
   );
@@ -165,7 +172,7 @@ export function AttendanceBonusFormDialog({
         return;
       }
 
-      const patchPayload: Record<string, any> = {};
+      const patchPayload: UpdateAttendanceBonusDto = {};
       if (isAmountChanged && values.bonusAmount !== undefined) {
         patchPayload.bonusAmount = values.bonusAmount;
       }
@@ -177,9 +184,9 @@ export function AttendanceBonusFormDialog({
       }
 
       try {
-        await api.patch(`/salaries/config/attendance-bonuses/${editingItem.id}`, patchPayload);
+        await updateBonus.mutateAsync({ id: editingItem.id, dto: patchPayload });
         toast.success(`Đã cập nhật mức thưởng riêng của ${editingItem.user.fullName}`);
-        onSuccess();
+        onSuccess?.();
         onOpenChange(false);
       } catch (err: any) {
         handleApiError(err, values.effectiveDate || editingItem.effectiveDate);
@@ -198,14 +205,14 @@ export function AttendanceBonusFormDialog({
       };
 
       try {
-        await api.post('/salaries/config/attendance-bonuses', payload);
+        await createBonus.mutateAsync(payload);
         const userName = selectedUser?.fullName || 'nhân viên';
         toast.success(
           mode === 'new_rate'
             ? `Đã thêm mức thưởng mới cho ${userName} từ ngày ${formatSalaryDate(values.effectiveDate)}`
             : `Đã thiết lập ngoại lệ thưởng chuyên cần cho ${userName}`,
         );
-        onSuccess();
+        onSuccess?.();
         onOpenChange(false);
       } catch (err: any) {
         handleApiError(err, values.effectiveDate);

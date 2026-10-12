@@ -11,7 +11,6 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,11 +26,15 @@ import {
   CollaboratorOrderImportPreviewResponse,
   formatCurrencyVND,
 } from '../types';
+import {
+  useImportCollaboratorOrdersConfirm,
+  useImportCollaboratorOrdersPreview,
+} from '../api';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 type Step = 'upload' | 'preview' | 'result';
@@ -44,6 +47,8 @@ export function CollaboratorOrderImportDialog({
   const [step, setStep] = useState<Step>('upload');
   const [isUploading, setIsUploading] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
+  const { mutateAsync: importPreview } = useImportCollaboratorOrdersPreview();
+  const { mutateAsync: importConfirm } = useImportCollaboratorOrdersConfirm();
 
   const [previewData, setPreviewData] =
     useState<CollaboratorOrderImportPreviewResponse | null>(null);
@@ -105,17 +110,9 @@ export function CollaboratorOrderImportDialog({
     }
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-      const res = await api.post<CollaboratorOrderImportPreviewResponse>(
-        '/coursera/collaborator-orders/import/preview',
-        formData,
-        {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        },
-      );
+      const res = await importPreview(file);
 
       setPreviewData(res);
       setStep('preview');
@@ -163,10 +160,7 @@ export function CollaboratorOrderImportDialog({
     setIsConfirming(true);
 
     try {
-      const res = await api.post<CollaboratorOrderImportConfirmResponse>(
-        '/coursera/collaborator-orders/import/confirm',
-        { importId: previewData.importId },
-      );
+      const res = await importConfirm(previewData.importId);
 
       setConfirmData(res);
       setStep('result');
@@ -769,7 +763,7 @@ export function CollaboratorOrderImportDialog({
               type="button"
               size="sm"
               onClick={() => {
-                onSuccess();
+                onSuccess?.();
                 onOpenChange(false);
               }}
               className="ml-auto text-xs"

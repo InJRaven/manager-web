@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
+import { isNotFoundError, parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,12 +13,13 @@ import {
 } from '@/components/ui/dialog';
 import { AlertTriangle, Loader2, Trash2, Users } from 'lucide-react';
 import { Position } from '../types';
+import { useDeletePosition } from '../api';
 
 interface Props {
   position: Position | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   onViewUsersWithPosition?: (positionName: string) => void;
 }
 
@@ -29,7 +30,8 @@ export function PositionDeleteDialog({
   onSuccess,
   onViewUsersWithPosition,
 }: Props) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteMutation = useDeletePosition();
+  const isDeleting = deleteMutation.isPending;
   const [inUseError, setInUseError] = useState<{
     userCount: number;
     commissionRuleCount?: number;
@@ -45,40 +47,38 @@ export function PositionDeleteDialog({
   const handleDelete = async () => {
     if (!position) return;
 
-    setIsDeleting(true);
     setInUseError(null);
 
     try {
       // DELETE returns 204 No Content
-      await api.delete(`/users/positions/${position.id}`);
+      await deleteMutation.mutateAsync(position.id);
       toast.success(`Đã xóa chức vụ "${position.name}" thành công`);
       handleClose(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const code = respData?.code;
+      onSuccess?.();
+    } catch (err) {
+      const error = parseApiError(err, 'Có lỗi xảy ra khi xóa chức vụ.');
 
-      if (code === 'POSITION_IN_USE' || error?.response?.status === 422) {
-        const details = respData?.details;
+      if (error.code === 'POSITION_IN_USE' || error.status === 422) {
+        const details = error.details as
+          | { userCount?: number; commissionRuleCount?: number }
+          | undefined;
         setInUseError({
           userCount: details?.userCount ?? position.userCount ?? 1,
           commissionRuleCount: details?.commissionRuleCount ?? 0,
         });
         toast.error(
-          respData?.message ||
+          error.message ||
             'Không thể xóa chức vụ đang được phân công cho nhân viên.',
         );
-      } else if (code === 'RESOURCE_NOT_FOUND' || error?.response?.status === 404) {
+      } else if (isNotFoundError(error)) {
         toast.error('Chức vụ không tồn tại hoặc đã bị xóa trước đó.');
         handleClose(false);
-        onSuccess();
-      } else if (error?.response?.status === 403) {
+        onSuccess?.();
+      } else if (error.status === 403) {
         toast.error('Bạn không có quyền thực hiện thao tác này.');
       } else {
-        toast.error(respData?.message || 'Có lỗi xảy ra khi xóa chức vụ.');
+        toast.error(error.message);
       }
-    } finally {
-      setIsDeleting(false);
     }
   };
 

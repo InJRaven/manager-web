@@ -1,11 +1,12 @@
 import { Card, CardTable } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
-export function PositionTableSkeleton({
-  canSeeSalary: _canSeeSalary = false,
-}: {
-  canSeeSalary?: boolean;
-} = {}) {
+export function PositionTableSkeleton(
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _props: {
+    canSeeSalary?: boolean;
+  } = {},
+) {
   return (
     <Card className="border border-border shadow-xs">
       {/* Header Skeleton */}

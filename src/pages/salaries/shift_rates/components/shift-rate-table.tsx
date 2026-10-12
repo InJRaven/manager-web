@@ -38,7 +38,7 @@ import {
   X,
 } from 'lucide-react';
 import { Link } from 'react-router';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useShiftRatesCurrent } from '../../api';
 import { useAuth } from '@/auth/context/auth-context';
 import { SalaryUser } from '../../common/types';
 import {
@@ -92,17 +92,7 @@ export function ShiftRateTable() {
     isError,
     error,
     refetch,
-  } = useApiQuery<ShiftRateCurrentRow[]>(
-    ['shift-rates', 'current', asOf, includeInactive],
-    '/salaries/config/shift-rates/current',
-    {
-      params: {
-        asOf: asOf || undefined,
-        includeInactive: includeInactive ? 'true' : 'false',
-      },
-      staleTime: 15 * 1000,
-    },
-  );
+  } = useShiftRatesCurrent({ asOf, includeInactive });
 
   const isLoading = isQueryLoading;
 
@@ -711,7 +701,6 @@ export function ShiftRateTable() {
         targetUser={targetUser}
         defaultDayType={targetDayType}
         initialEffectiveDate={formInitialDate}
-        onSuccess={() => void refetch()}
       />
 
       {/* Modal: Delete */}
@@ -721,7 +710,6 @@ export function ShiftRateTable() {
         item={deletingItem}
         user={deletingUser}
         allHistoryForType={deletingUserHistory}
-        onSuccess={() => void refetch()}
         onOpenAddModalWithDate={(suggestedDate) => {
           setFormMode('create');
           setTargetUser(deletingUser);
@@ -738,7 +726,7 @@ export function ShiftRateTable() {
         onOpenChange={setHistoryModalOpen}
         user={historyUser}
         title="Lịch sử đơn giá ca"
-        endpoint="/salaries/config/shift-rates"
+        resource="shiftRates"
         canManage={canManage}
         onAddNewRate={(u) => handleOpenCreate(u)}
         onEditItem={(item, u) =>

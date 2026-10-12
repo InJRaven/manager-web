@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,8 +15,7 @@ import {
   ShieldOff,
   Smartphone,
 } from 'lucide-react';
-import { profileService } from '../services/profile-service';
-import { TwoFactorStatusResponse } from '../types';
+import { useTwoFactorStatus } from '../api';
 import { cn } from '@/lib/utils';
 import { TwoFactorDisableDialog } from './two-factor-disable-dialog';
 import { TwoFactorSetupDialog } from './two-factor-setup-dialog';
@@ -26,27 +25,10 @@ interface TwoFactorCardProps {
 }
 
 export function TwoFactorCard({ className }: TwoFactorCardProps = {}) {
-  const [status, setStatus] = useState<TwoFactorStatusResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: status, isLoading } = useTwoFactorStatus();
   const [setupDialogOpen, setSetupDialogOpen] = useState(false);
   const [disableDialogOpen, setDisableDialogOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
-
-  const fetchStatus = async () => {
-    setIsLoading(true);
-    try {
-      const data = await profileService.get2faStatus();
-      setStatus(data);
-    } catch (err) {
-      console.error('Failed to load 2FA status:', err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void fetchStatus();
-  }, []);
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return '';
@@ -193,14 +175,12 @@ export function TwoFactorCard({ className }: TwoFactorCardProps = {}) {
       <TwoFactorSetupDialog
         open={setupDialogOpen}
         onOpenChange={setSetupDialogOpen}
-        onSuccess={fetchStatus}
       />
 
       {/* Dialog tắt 2FA */}
       <TwoFactorDisableDialog
         open={disableDialogOpen}
         onOpenChange={setDisableDialogOpen}
-        onSuccess={fetchStatus}
       />
     </>
   );

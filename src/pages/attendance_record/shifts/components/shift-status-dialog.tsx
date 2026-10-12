@@ -1,6 +1,5 @@
-import { useState } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,38 +12,41 @@ import {
 } from '@/components/ui/dialog';
 import { Loader2, Power, PowerOff } from 'lucide-react';
 import { Shift } from '../types';
+import { useUpdateShift } from '../api';
 
 interface Props {
   shift: Shift | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function ShiftStatusDialog({ shift, open, onOpenChange, onSuccess }: Props) {
-  const [isProcessing, setIsProcessing] = useState(false);
+  const updateShift = useUpdateShift();
+  const isProcessing = updateShift.isPending;
 
   if (!shift) return null;
 
   const willActivate = !shift.isActive;
 
   const handleToggle = async () => {
-    setIsProcessing(true);
     try {
-      await api.patch(`/shifts/${shift.id}`, { isActive: willActivate });
+      await updateShift.mutateAsync({
+        id: shift.id,
+        dto: { isActive: willActivate },
+      });
       toast.success(
         willActivate
           ? `Đã kích hoạt ca làm việc "${shift.name}" thành công`
           : `Đã tắt ca làm việc "${shift.name}" thành công`,
       );
       onOpenChange(false);
-      onSuccess();
-    } catch (error: any) {
+      onSuccess?.();
+    } catch (error) {
       toast.error(
-        error?.response?.data?.message || 'Có lỗi xảy ra khi cập nhật trạng thái ca làm việc.',
+        parseApiError(error, 'Có lỗi xảy ra khi cập nhật trạng thái ca làm việc.')
+          .message,
       );
-    } finally {
-      setIsProcessing(false);
     }
   };
 

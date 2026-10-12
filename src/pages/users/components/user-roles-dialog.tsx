@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,29 +12,26 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { ShieldCheck, Loader2, Check, AlertCircle, Sparkles } from 'lucide-react';
-import { formatRoleName, UserListItem, UserRole } from '../types';
+import { formatRoleName, UserListItem } from '../types';
+import { useRoleOptions, useUpdateUserRoles } from '../api';
 
 interface Props {
   user: UserListItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) {
   const [selectedRoleIds, setSelectedRoleIds] = useState<number[]>([]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const rolesMutation = useUpdateUserRoles();
+  const isSubmitting = rolesMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
 
   // Fetch available roles
-  const { data: roles = [], isLoading: isLoadingRoles } = useApiQuery<UserRole[]>(
-    ['users', 'roles'],
-    '/users/roles',
-    {
-      enabled: open,
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  const { data: roles = [], isLoading: isLoadingRoles } = useRoleOptions({
+    enabled: open,
+  });
 
   useEffect(() => {
     if (user && open) {
@@ -67,28 +63,20 @@ export function UserRolesDialog({ user, open, onOpenChange, onSuccess }: Props) 
       return;
     }
 
-    setIsSubmitting(true);
-
     try {
-      // Execute additions sequentially or via Promise.all
-      for (const roleId of addedRoleIds) {
-        await api.post(`/users/${user.id}/roles`, { roleId });
-      }
-
-      // Execute deletions sequentially or via Promise.all
-      for (const roleId of removedRoleIds) {
-        await api.delete(`/users/${user.id}/roles/${roleId}`);
-      }
+      await rolesMutation.mutateAsync({
+        userId: user.id,
+        addRoleIds: addedRoleIds,
+        removeRoleIds: removedRoleIds,
+      });
 
       toast.success(`Roles updated for ${user.fullName} successfully!`);
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
-    } catch (e: any) {
+    } catch (e) {
       setErrorMsg(
-        e?.response?.data?.message || 'An error occurred while updating roles.',
+        parseApiError(e, 'An error occurred while updating roles.').message,
       );
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

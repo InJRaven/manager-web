@@ -1,5 +1,4 @@
 import { useMemo, useState, useEffect } from 'react';
-import { keepPreviousData } from '@tanstack/react-query';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -34,10 +33,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useSubjects } from '../api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMinDelay } from '@/hooks/use-min-delay';
-import { SubjectListResponse, SubjectItem } from '../types';
+import { SubjectItem } from '../types';
 import { SubjectImportDialog } from './subject-import-dialog';
 import { SubjectCreateDialog } from './subject-create-dialog';
 import { SubjectEditDialog } from './subject-edit-dialog';
@@ -167,12 +166,7 @@ export function SubjectTable() {
     queryParams.order = 'asc';
   }
 
-  const { data, isLoading, refetch, isFetching } =
-    useApiQuery<SubjectListResponse>(['subjects', queryParams], '/coursera/subjects', {
-      params: queryParams,
-      placeholderData: keepPreviousData,
-      staleTime: 0,
-    });
+  const { data, isLoading, refetch, isFetching } = useSubjects(queryParams);
 
   // Minimum duration skeleton handling (initial load: 800ms, search/filter: 650ms)
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -487,36 +481,27 @@ export function SubjectTable() {
       <SubjectImportDialog
         open={importOpen}
         onOpenChange={setImportOpen}
-        onSuccess={() => {
-          refetch();
-          setPagination((p) => ({ ...p, pageIndex: 0 }));
-        }}
+        onSuccess={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
       />
       <SubjectCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onSuccess={() => {
-          refetch();
-          setPagination((p) => ({ ...p, pageIndex: 0 }));
-        }}
+        onSuccess={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
       />
       <SubjectEditDialog
         item={editItem}
         open={Boolean(editItem)}
         onOpenChange={(open) => !open && setEditItem(null)}
-        onSuccess={() => refetch()}
       />
       <SubjectDeleteDialog
         item={deleteItem}
         open={Boolean(deleteItem)}
         onOpenChange={(open) => !open && setDeleteItem(null)}
-        onSuccess={() => refetch()}
       />
       <SubjectToggleDialog
         item={toggleItem}
         open={Boolean(toggleItem)}
         onOpenChange={(open) => !open && setToggleItem(null)}
-        onSuccess={() => refetch()}
       />
       <SubjectDetailsDialog
         item={detailsItem}

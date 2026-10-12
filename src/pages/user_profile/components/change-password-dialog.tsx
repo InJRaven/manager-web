@@ -16,7 +16,7 @@ import { Label } from '@/components/ui/label';
 import { AlertTriangle, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { changePasswordSchema, ChangePasswordFormValues } from '../schemas';
-import { profileService } from '../services/profile-service';
+import { useChangePassword } from '../api';
 
 interface ChangePasswordDialogProps {
   open: boolean;
@@ -29,6 +29,7 @@ export function ChangePasswordDialog({
 }: ChangePasswordDialogProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  const { mutateAsync: changePassword } = useChangePassword();
 
   const form = useForm<ChangePasswordFormValues>({
     resolver: zodResolver(changePasswordSchema) as any,
@@ -44,7 +45,7 @@ export function ChangePasswordDialog({
     setServerError(null);
 
     try {
-      await profileService.changePassword({
+      await changePassword({
         currentPassword: values.currentPassword,
         newPassword: values.newPassword,
       });

@@ -13,7 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useImportCustomerOrdersConfirm, useImportCustomerOrdersPreview } from '../api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -33,7 +33,7 @@ import {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 type Step = 'upload' | 'preview' | 'result';
@@ -43,6 +43,8 @@ export function CustomerOrderImportDialog({
   onOpenChange,
   onSuccess,
 }: Props) {
+  const { mutateAsync: uploadPreview } = useImportCustomerOrdersPreview();
+  const { mutateAsync: confirmImport } = useImportCustomerOrdersConfirm();
   const [step, setStep] = useState<Step>('upload');
   const [isUploading, setIsUploading] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -107,17 +109,9 @@ export function CustomerOrderImportDialog({
     }
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-      const res = await api.post<ImportPreviewResponse>(
-        '/coursera/customer-orders/import/preview',
-        formData,
-        {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        },
-      );
+      const res = await uploadPreview(file);
 
       setPreviewData(res);
       setStep('preview');
@@ -161,10 +155,7 @@ export function CustomerOrderImportDialog({
     setIsConfirming(true);
 
     try {
-      const res = await api.post<ImportConfirmResponse>(
-        '/coursera/customer-orders/import/confirm',
-        { importId: previewData.importId },
-      );
+      const res = await confirmImport(previewData.importId);
 
       setConfirmData(res);
       setStep('result');
@@ -190,7 +181,7 @@ export function CustomerOrderImportDialog({
 
   const handleClose = () => {
     if (step === 'result') {
-      onSuccess();
+      onSuccess?.();
     }
     onOpenChange(false);
   };

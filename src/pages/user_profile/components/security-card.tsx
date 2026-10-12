@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,8 +16,8 @@ import {
   ShieldOff,
   Smartphone,
 } from 'lucide-react';
-import { profileService } from '../services/profile-service';
-import { TwoFactorStatusResponse, UserProfileResponse } from '../types';
+import { useTwoFactorStatus } from '../api';
+import { UserProfileResponse } from '../types';
 import { ChangePasswordDialog } from './change-password-dialog';
 import { EmailVerificationDialog } from './email-verification-dialog';
 import { TwoFactorDisableDialog } from './two-factor-disable-dialog';
@@ -26,13 +26,11 @@ import { EmailVerifiedBadge } from './user-status-badge';
 
 interface SecurityCardProps {
   user: UserProfileResponse;
-  onProfileRefresh: () => void;
   className?: string;
 }
 
 export function SecurityCard({
   user,
-  onProfileRefresh,
   className,
 }: SecurityCardProps) {
   // Password and Email dialogs
@@ -40,27 +38,10 @@ export function SecurityCard({
   const [emailDialogOpen, setEmailDialogOpen] = useState(false);
 
   // 2FA state & dialogs
-  const [twoFactorStatus, setTwoFactorStatus] = useState<TwoFactorStatusResponse | null>(null);
-  const [is2faLoading, setIs2faLoading] = useState(true);
+  const { data: twoFactorStatus, isLoading: is2faLoading } = useTwoFactorStatus();
   const [setup2faDialogOpen, setSetup2faDialogOpen] = useState(false);
   const [disable2faDialogOpen, setDisable2faDialogOpen] = useState(false);
   const [show2faHelp, setShow2faHelp] = useState(false);
-
-  const fetch2faStatus = async () => {
-    setIs2faLoading(true);
-    try {
-      const data = await profileService.get2faStatus();
-      setTwoFactorStatus(data);
-    } catch (err) {
-      console.error('Failed to load 2FA status:', err);
-    } finally {
-      setIs2faLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void fetch2faStatus();
-  }, []);
 
   const formatDate = (dateStr: string | null) => {
     if (!dateStr) return '';
@@ -261,21 +242,18 @@ export function SecurityCard({
       <EmailVerificationDialog
         open={emailDialogOpen}
         onOpenChange={setEmailDialogOpen}
-        onSuccess={onProfileRefresh}
       />
 
       {/* 2FA Setup Dialog */}
       <TwoFactorSetupDialog
         open={setup2faDialogOpen}
         onOpenChange={setSetup2faDialogOpen}
-        onSuccess={fetch2faStatus}
       />
 
       {/* 2FA Disable Dialog */}
       <TwoFactorDisableDialog
         open={disable2faDialogOpen}
         onOpenChange={setDisable2faDialogOpen}
-        onSuccess={fetch2faStatus}
       />
     </>
   );

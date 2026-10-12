@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useDeleteShiftRate } from '../../api';
 import { PayrollLockDetails, SalaryUser } from '../../common/types';
 import {
   formatSalaryDate,
@@ -26,7 +26,7 @@ interface Props {
   item: ShiftRateItem | null;
   user: SalaryUser | null;
   allHistoryForType: ShiftRateItem[]; // All history records for this user matching item's dayType
-  onSuccess: () => void;
+  onSuccess?: () => void;
   onOpenAddModalWithDate?: (suggestedDate: string) => void;
 }
 
@@ -41,7 +41,8 @@ export function ShiftRateDeleteDialog({
 }: Props) {
   const [payrollLockDetails, setPayrollLockDetails] =
     useState<PayrollLockDetails | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteShiftRate = useDeleteShiftRate();
+  const isDeleting = deleteShiftRate.isPending;
 
   if (!item) return null;
 
@@ -60,14 +61,13 @@ export function ShiftRateDeleteDialog({
     item.dayType === 'sunday' ? 'Chủ nhật' : 'Ngày thường';
 
   const handleDelete = async () => {
-    setIsDeleting(true);
     try {
-      await api.delete(`/salaries/config/shift-rates/${item.id}`);
+      await deleteShiftRate.mutateAsync(item.id);
       toast.success(
         `Đã xóa thành công mức đơn giá ca ${dayTypeLabel} của ${user?.fullName || 'nhân viên'}!`,
       );
       onOpenChange(false);
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       const data = err?.response?.data;
       if (data?.code === 'SHIFT_RATE_LOCKED_BY_PAYROLL' && data?.details) {
@@ -77,8 +77,6 @@ export function ShiftRateDeleteDialog({
       toast.error(
         data?.message || 'Có lỗi xảy ra khi xóa bản ghi đơn giá ca.',
       );
-    } finally {
-      setIsDeleting(false);
     }
   };
 

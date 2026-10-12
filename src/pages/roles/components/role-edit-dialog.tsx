@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, AlertTriangle, Edit3, Info, Loader2 } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -18,16 +18,18 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { UpdateRoleFormValues, updateRoleSchema } from '../schemas';
 import { formatRoleName, RoleDetail, UpdateRoleDto } from '../types';
+import { useUpdateRole } from '../api';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   role: RoleDetail | null;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function RoleEditDialog({ open, onOpenChange, role, onSuccess }: Props) {
   const [errorMsg, setErrorMsg] = useState('');
+  const updateRole = useUpdateRole();
 
   const {
     register,
@@ -84,22 +86,22 @@ export function RoleEditDialog({ open, onOpenChange, role, onSuccess }: Props) {
     }
 
     try {
-      await api.patch(`/roles/${role.id}`, payload);
+      await updateRole.mutateAsync({ id: role.id, dto: payload });
       toast.success(`Role "${role.name}" updated successfully!`);
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
-      if (serverCode === 'DUPLICATE_RESOURCE' || e?.response?.status === 409) {
+    } catch (e) {
+      const { code: serverCode, status, message } = parseApiError(
+        e,
+        'An error occurred while updating the role.',
+      );
+      if (serverCode === 'DUPLICATE_RESOURCE' || status === 409) {
         setError('name', { message: 'A role with this key already exists' });
         setErrorMsg('Role key already in use by another role.');
       } else if (serverCode === 'ROLE_IS_SYSTEM') {
         setErrorMsg('System roles cannot be modified.');
       } else {
-        setErrorMsg(
-          e?.response?.data?.message ||
-            'An error occurred while updating the role.',
-        );
+        setErrorMsg(message);
       }
     }
   };

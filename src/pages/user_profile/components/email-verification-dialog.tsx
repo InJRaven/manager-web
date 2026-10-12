@@ -16,12 +16,12 @@ import { Label } from '@/components/ui/label';
 import { AlertCircle, CheckCircle2, Loader2, Mail, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { verifyEmailSchema, VerifyEmailFormValues } from '../schemas';
-import { profileService } from '../services/profile-service';
+import { useRequestEmailVerification, useVerifyEmail } from '../api';
 
 interface EmailVerificationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function EmailVerificationDialog({
@@ -29,6 +29,8 @@ export function EmailVerificationDialog({
   onOpenChange,
   onSuccess,
 }: EmailVerificationDialogProps) {
+  const { mutateAsync: requestEmailVerification } = useRequestEmailVerification();
+  const { mutateAsync: verifyEmail } = useVerifyEmail();
   const [step, setStep] = useState<'initial' | 'code_sent' | 'no_email' | 'already_verified'>('initial');
   const [isLoading, setIsLoading] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
@@ -68,7 +70,7 @@ export function EmailVerificationDialog({
     setErrorMessage(null);
 
     try {
-      const res = await profileService.requestEmailVerification();
+      const res = await requestEmailVerification();
 
       if (res.code === 'VERIFICATION_CODE_SENT') {
         setServerMessage(res.message);
@@ -77,7 +79,7 @@ export function EmailVerificationDialog({
       } else if (res.code === 'EMAIL_ALREADY_VERIFIED') {
         setStep('already_verified');
         toast.success(res.message || 'Email của bạn đã được xác thực!');
-        onSuccess();
+        onSuccess?.();
       } else if (res.code === 'NO_EMAIL_ON_FILE') {
         setStep('no_email');
         setServerMessage(res.message || 'Tài khoản chưa có thông tin email. Vui lòng liên hệ quản trị viên.');
@@ -104,9 +106,9 @@ export function EmailVerificationDialog({
     setErrorMessage(null);
 
     try {
-      const res = await profileService.verifyEmail(values.code);
+      const res = await verifyEmail(values.code);
       toast.success(res.message || 'Xác thực email thành công!');
-      onSuccess();
+      onSuccess?.();
       handleClose(false);
     } catch (err: any) {
       const status = err?.response?.status;

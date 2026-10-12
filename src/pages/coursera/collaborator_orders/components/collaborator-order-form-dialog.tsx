@@ -16,8 +16,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useUserOptions } from '@/hooks/use-user-options';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -41,7 +40,6 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  AssigneeOption,
   CollaboratorOption,
   CollaboratorOrderItem,
   CourseraAccount,
@@ -50,6 +48,16 @@ import {
   SubjectOption,
   UpdateCollaboratorOrderDto,
 } from '../types';
+import {
+  useActiveCollaboratorOptions,
+  useCreateCollaboratorOrder,
+  useUpdateCollaboratorOrder,
+} from '../api';
+import { useSubjectOptions } from '@/pages/coursera/subjects/api';
+import {
+  useCustomerAccountOptions,
+  useUpdateCustomerAccount,
+} from '@/pages/coursera/customer_orders/api';
 import { AccountPasswordMismatchDialog } from './account-password-mismatch-dialog';
 
 interface Props {
@@ -57,7 +65,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   order: CollaboratorOrderItem | null; // null = Create Mode, object = Edit Mode
   defaultCollaboratorId?: number | null;
-  onSuccess: (savedOrder?: CollaboratorOrderItem) => void;
+  onSuccess?: (savedOrder?: CollaboratorOrderItem) => void;
 }
 
 export function CollaboratorOrderFormDialog({
@@ -103,19 +111,16 @@ export function CollaboratorOrderFormDialog({
   } | null>(null);
   const [isResolvingMismatch, setIsResolvingMismatch] = useState(false);
 
+  const { mutateAsync: createOrder } = useCreateCollaboratorOrder();
+  const { mutateAsync: updateOrder } = useUpdateCollaboratorOrder();
+  const { mutateAsync: updateCustomerAccount } = useUpdateCustomerAccount();
+
   // Fetch collaborators (only active ones for create/dropdown)
   const {
     data: collaboratorsData,
     isLoading: isLoadingCollaborators,
     error: collaboratorFetchError,
-  } = useApiQuery<
-    | { items?: CollaboratorOption[] }
-    | CollaboratorOption[]
-    | { data?: CollaboratorOption[] }
-  >(['collaborators', 'active-options'], '/collaborators?isActive=true', {
-    staleTime: 10 * 60 * 1000,
-    enabled: open && canViewCollaborators,
-  });
+  } = useActiveCollaboratorOptions({ enabled: open && canViewCollaborators });
 
   const collaborators: CollaboratorOption[] = Array.isArray(collaboratorsData)
     ? collaboratorsData
@@ -124,34 +129,18 @@ export function CollaboratorOrderFormDialog({
       [];
 
   // Fetch subjects for course dropdown
-  const { data: subjectsData, isLoading: isLoadingSubjects } = useApiQuery<
-    { items?: SubjectOption[] } | SubjectOption[]
-  >(['coursera', 'subjects', 'options'], '/coursera/subjects?limit=100', {
-    staleTime: 10 * 60 * 1000,
-    enabled: open,
-  });
+  const { subjects: subjectOptions, isLoading: isLoadingSubjects } =
+    useSubjectOptions({ enabled: open });
 
-  const subjects: SubjectOption[] = Array.isArray(subjectsData)
-    ? subjectsData
-    : (subjectsData as any)?.items || [];
+  const subjects: SubjectOption[] = subjectOptions;
 
   // Fetch users for assignee dropdown
-  const { data: usersData } = useApiQuery<
-    { items?: AssigneeOption[] } | AssigneeOption[]
-  >(['users', 'assignee-options'], '/users?limit=100', {
-    staleTime: 10 * 60 * 1000,
+  const { users: assignees } = useUserOptions({
     enabled: open && canViewUsers,
   });
 
-  const assignees: AssigneeOption[] = Array.isArray(usersData)
-    ? usersData
-    : (usersData as any)?.items || [];
-
   // Fetch existing customer accounts for "existing" mode selection
-  const { data: accountsData } = useApiQuery<{
-    items?: CourseraAccount[];
-  }>(['coursera', 'customer-accounts', 'options'], '/coursera/customer-accounts?limit=100', {
-    staleTime: 5 * 60 * 1000,
+  const { data: accountsData } = useCustomerAccountOptions({
     enabled: open && !isEditMode && accountMode === 'existing',
   });
 
@@ -302,14 +291,11 @@ export function CollaboratorOrderFormDialog({
           };
         }
 
-        const res = await api.post<CollaboratorOrderItem>(
-          '/coursera/collaborator-orders',
-          payload,
-        );
+        const res = await createOrder(payload);
         toast.success(
           `Created collaborator order for customer "${res.account?.customerName || customerName}"`,
         );
-        onSuccess(res);
+        onSuccess?.(res);
         onOpenChange(false);
       } else if (order) {
         // UPDATE ORDER - Send changed fields only
@@ -355,12 +341,9 @@ export function CollaboratorOrderFormDialog({
           return;
         }
 
-        const res = await api.patch<CollaboratorOrderItem>(
-          `/coursera/collaborator-orders/${order.id}`,
-          patchDto,
-        );
+        const res = await updateOrder({ id: order.id, dto: patchDto });
         toast.success(`Updated collaborator order #${order.id}`);
-        onSuccess(res);
+        onSuccess?.(res);
         onOpenChange(false);
       }
     } catch (err: any) {
@@ -418,15 +401,12 @@ export function CollaboratorOrderFormDialog({
         note: note.trim() || undefined,
       };
 
-      const res = await api.post<CollaboratorOrderItem>(
-        '/coursera/collaborator-orders',
-        payload,
-      );
+      const res = await createOrder(payload);
       toast.success(
         `Order created successfully with saved password for customer "${res.account?.customerName || customerName}"`,
       );
       setMismatchDialogOpen(false);
-      onSuccess(res);
+      onSuccess?.(res);
       onOpenChange(false);
     } catch (err: any) {
       handleApiError(err);
@@ -442,10 +422,10 @@ export function CollaboratorOrderFormDialog({
     setIsResolvingMismatch(true);
     try {
       // 1. Update password on existing customer account
-      await api.patch(
-        `/coursera/customer-accounts/${mismatchDetails.accountId}`,
-        { password: password.trim() },
-      );
+      await updateCustomerAccount({
+        id: mismatchDetails.accountId,
+        dto: { password: password.trim() },
+      });
 
       // 2. Create order referencing this accountId
       const numPrice = Number(priceInput) || 0;
@@ -464,15 +444,12 @@ export function CollaboratorOrderFormDialog({
         note: note.trim() || undefined,
       };
 
-      const res = await api.post<CollaboratorOrderItem>(
-        '/coursera/collaborator-orders',
-        payload,
-      );
+      const res = await createOrder(payload);
       toast.success(
         `Updated new password and created order successfully for customer "${res.account?.customerName || customerName}"`,
       );
       setMismatchDialogOpen(false);
-      onSuccess(res);
+      onSuccess?.(res);
       onOpenChange(false);
     } catch (err: any) {
       handleApiError(err);

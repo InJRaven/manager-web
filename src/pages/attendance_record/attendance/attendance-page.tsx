@@ -11,7 +11,6 @@ import { useAuth } from '@/auth/context/auth-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Building2, LogIn, ShieldCheck, User } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { AttendanceGrid } from './components/attendance-grid';
 import { AttendanceApprovalsTable } from './components/attendance-approvals-table';
 import { CheckInDialog } from './components/check-in-dialog';
@@ -19,7 +18,6 @@ import { CheckInDialog } from './components/check-in-dialog';
 type AttendanceTab = 'company' | 'approvals' | 'me';
 
 export function AttendancePage() {
-  const queryClient = useQueryClient();
   const { can, isAdmin, hasRole } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -68,7 +66,7 @@ export function AttendancePage() {
       p.set('tab', nextTab);
       return p;
     });
-    void queryClient.invalidateQueries({ queryKey: ['attendance'] });
+    // No manual invalidate: each tab refetches itself when it becomes active (isActive)
   };
 
   // Dynamic Toolbar heading & description
@@ -192,13 +190,7 @@ export function AttendancePage() {
       )}
 
       {/* Global Check-in Dialog */}
-      <CheckInDialog
-        open={checkInOpen}
-        onOpenChange={setCheckInOpen}
-        onSuccess={() => {
-          void queryClient.invalidateQueries({ queryKey: ['attendance'] });
-        }}
-      />
+      <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
     </Container>
   );
 }

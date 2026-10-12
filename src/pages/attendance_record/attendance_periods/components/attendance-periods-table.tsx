@@ -30,7 +30,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   Tooltip,
@@ -48,6 +47,7 @@ import {
 import { AttendancePeriodsTableSkeleton } from './attendance-periods-table-skeleton';
 import { AttendancePeriodFormDialog } from './attendance-period-form-dialog';
 import { AttendancePeriodDeleteDialog } from './attendance-period-delete-dialog';
+import { useAttendancePeriods } from '../api';
 
 export function AttendancePeriodsTable() {
   const { can, isAdmin, hasRole } = useAuth();
@@ -71,14 +71,7 @@ export function AttendancePeriodsTable() {
     isLoading,
     isFetching,
     refetch,
-  } = useApiQuery<AttendancePeriod[]>(
-    ['attendance-periods', selectedYear],
-    '/attendance/periods',
-    {
-      params: { year: selectedYear },
-      staleTime: 60 * 1000,
-    },
-  );
+  } = useAttendancePeriods(selectedYear);
 
   // Min-delay handling for polished UX
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -612,7 +605,6 @@ export function AttendancePeriodsTable() {
         period={formPeriod}
         cloneSource={cloneSourcePeriod}
         latestPeriod={latestPeriod}
-        onSuccess={() => void refetch()}
       />
 
       {/* Delete Dialog */}
@@ -620,7 +612,6 @@ export function AttendancePeriodsTable() {
         open={Boolean(deletePeriod)}
         onOpenChange={(open) => !open && setDeletePeriod(null)}
         period={deletePeriod}
-        onSuccess={() => void refetch()}
       />
     </TooltipProvider>
   );

@@ -28,7 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useUserOptions } from '@/hooks/use-user-options';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   Tooltip,
@@ -38,13 +38,14 @@ import {
 } from '@/components/ui/tooltip';
 
 import {
+  ViolationFilterParams,
   ViolationItem,
-  ViolationsResponse,
   formatViolationDate,
   formatViolationDateTime,
   formatVndCurrency,
 } from '../types';
 import { validateDateRange } from '../schemas';
+import { useViolations } from '../api';
 import { ViolationsTableSkeleton } from './violations-table-skeleton';
 import { ViolationFormDialog } from './violation-form-dialog';
 import { ViolationDeleteDialog } from './violation-delete-dialog';
@@ -52,12 +53,6 @@ import { ViolationDeleteDialog } from './violation-delete-dialog';
 interface Props {
   mode?: 'all' | 'me';
   onAddViolation?: () => void;
-}
-
-interface UserOption {
-  id: number;
-  fullName: string;
-  username: string;
 }
 
 const pad2 = (n: number) => n.toString().padStart(2, '0');
@@ -95,30 +90,13 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
     return validateDateRange(from, to);
   }, [from, to]);
 
-  // Query users for employee filter dropdown (only when in mode='all')
-  const { data: usersData } = useApiQuery<any>(
-    ['users', 'filter-options'],
-    '/users',
-    {
-      params: {
-        limit: 100,
-        order: 'asc',
-        sortBy: 'fullName',
-      },
-      staleTime: 5 * 60 * 1000,
-      enabled: mode === 'all',
-    },
-  );
-  const usersList: UserOption[] = Array.isArray(usersData)
-    ? usersData
-    : usersData?.items || usersData?.data || [];
+  // Shared employee list for the filter dropdown (only when in mode='all')
+  const { users: usersList } = useUserOptions({ enabled: mode === 'all' });
 
-  // Query violations from API
   // mode='all' -> /violations?from=&to=&userId=
   // mode='me'  -> /violations/me?from=&to= (NO permissions needed)
-  const endpoint = mode === 'all' ? '/violations' : '/violations/me';
-  const queryParams = useMemo(() => {
-    const p: Record<string, any> = {};
+  const queryParams = useMemo<ViolationFilterParams>(() => {
+    const p: ViolationFilterParams = {};
     if (from && !dateRangeError) p.from = from;
     if (to && !dateRangeError) p.to = to;
     if (mode === 'all' && selectedUserId !== 'all') {
@@ -132,17 +110,9 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
     isLoading,
     isFetching,
     refetch,
-  } = useApiQuery<ViolationsResponse>(
-    ['violations', mode, queryParams],
-    endpoint,
-    {
-      params: queryParams,
-      staleTime: 30 * 1000,
-      enabled: !dateRangeError,
-    },
-  );
+  } = useViolations(mode, queryParams, { enabled: !dateRangeError });
 
-  const rawItems = responseData?.items || [];
+  const rawItems = useMemo(() => responseData?.items ?? [], [responseData]);
   const summary = responseData?.summary || { count: 0, totalFine: '0.00' };
 
   // Min-delay handling for smooth skeleton transitions
@@ -690,12 +660,11 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
           </CardFooter>
         </Card>
 
-        {/* Form Dialog */}
+        {/* Form Dialog — cache refresh handled by mutation hooks */}
         <ViolationFormDialog
           open={isFormOpen}
           onOpenChange={setIsFormOpen}
           violation={formViolation}
-          onSuccess={() => void refetch()}
         />
 
         {/* Delete Dialog */}
@@ -703,7 +672,6 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
           open={Boolean(deleteViolation)}
           onOpenChange={(open) => !open && setDeleteViolation(null)}
           violation={deleteViolation}
-          onSuccess={() => void refetch()}
         />
       </div>
     </TooltipProvider>

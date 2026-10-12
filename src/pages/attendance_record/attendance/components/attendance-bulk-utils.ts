@@ -1,4 +1,4 @@
-import { api } from '@/lib/axios.config';
+import { attendanceApi } from '../api/attendance.api';
 import {
   AttendanceDayData,
   BulkExecutionProgress,
@@ -84,9 +84,7 @@ export async function fetchExistingAttendanceForMonths(
   // Fetch for all relevant months in parallel
   const promises = monthsYears.map(async ({ month, year }) => {
     try {
-      const response: any = await api.get('/attendance', {
-        params: { month, year, includeInactive: true },
-      });
+      const response: any = await attendanceApi.grid({ month, year, includeInactive: true });
 
       const rows: any[] = response?.rows || [];
       for (const row of rows) {
@@ -130,7 +128,7 @@ async function postAttendanceWithRetry(
 
   while (true) {
     try {
-      return await api.post('/attendance', {
+      return await attendanceApi.create({
         userId: task.userId,
         workDate: task.date,
         shiftIds: task.shiftIds,

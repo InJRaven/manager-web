@@ -19,8 +19,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { parseApiError } from '@/lib/api-error';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { Button } from '@/components/ui/button';
 import {
@@ -46,14 +45,13 @@ import {
   CreateUserDto,
   EmploymentStatus,
   formatRoleName,
-  PositionOption,
-  UserRole,
 } from '../types';
+import { useCreateUser, usePositions, useRoleOptions } from '../api';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 
@@ -106,7 +104,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const [showProfileFields, setShowProfileFields] = useState(false);
 
   // UI state
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createMutation = useCreateUser();
+  const isSubmitting = createMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [confirmEmptyRoles, setConfirmEmptyRoles] = useState(false);
@@ -122,20 +121,12 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     onCopy: () => toast.success('Account credentials copied to clipboard'),
   });
 
-  // Fetch available roles
-  const { data: roles = [], isLoading: isLoadingRoles } = useApiQuery<
-    UserRole[]
-  >(['users', 'roles'], '/users/roles', {
+  // Fetch available roles & positions (shared caches)
+  const { data: roles = [], isLoading: isLoadingRoles } = useRoleOptions({
     enabled: open,
-    staleTime: 5 * 60 * 1000,
   });
-
-  // Fetch available positions
-  const { data: positions = [], isLoading: isLoadingPositions } = useApiQuery<
-    PositionOption[]
-  >(['users', 'positions'], '/users/positions', {
+  const { data: positions = [], isLoading: isLoadingPositions } = usePositions({
     enabled: open,
-    staleTime: 5 * 60 * 1000,
   });
 
   const resetForm = () => {
@@ -264,8 +255,6 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       return;
     }
 
-    setIsSubmitting(true);
-
     try {
       const cleanBankAccount = bankAccount.replace(/[\s-]+/g, '');
       const hasProfileData = Boolean(
@@ -308,9 +297,9 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         ...(profilePayload ? { profile: profilePayload } : {}),
       };
 
-      await api.post('/users', payload);
+      await createMutation.mutateAsync(payload);
       toast.success('Employee account created successfully!');
-      onSuccess();
+      onSuccess?.();
 
       // Show credentials summary dialog so admin can copy credentials
       setCreatedSummary({
@@ -318,13 +307,15 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
         password,
         fullName: fullName.trim(),
       });
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
-      const details = e?.response?.data?.details;
+    } catch (e) {
+      const error = parseApiError(
+        e,
+        'An error occurred while creating the employee. Please try again.',
+      );
 
-      if (serverCode === 'DUPLICATE_RESOURCE' && details?.fields) {
+      if (error.code === 'DUPLICATE_RESOURCE' && error.details?.fields) {
         const errors: Record<string, string> = {};
-        for (const f of details.fields) {
+        for (const f of error.details.fields) {
           if (f === 'username')
             errors.username = 'This username is already taken';
           if (f === 'email')
@@ -337,13 +328,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
           'Duplicate information detected. Please check the highlighted fields.',
         );
       } else {
-        setErrorMsg(
-          e?.response?.data?.message ||
-            'An error occurred while creating the employee. Please try again.',
-        );
+        setErrorMsg(error.message);
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

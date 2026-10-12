@@ -9,7 +9,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useImportSubjectsConfirm, useImportSubjectsPreview } from '../api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,7 +31,7 @@ import {
 interface SubjectImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 type Step = 'upload' | 'preview' | 'result';
@@ -41,6 +41,8 @@ export function SubjectImportDialog({
   onOpenChange,
   onSuccess,
 }: SubjectImportDialogProps) {
+  const { mutateAsync: uploadPreview } = useImportSubjectsPreview();
+  const { mutateAsync: confirmImport } = useImportSubjectsConfirm();
   const [step, setStep] = useState<Step>('upload');
   const [isUploading, setIsUploading] = useState(false);
   const [isConfirming, setIsConfirming] = useState(false);
@@ -121,19 +123,9 @@ export function SubjectImportDialog({
     }
 
     setIsUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-      const res = await api.post<ImportPreviewResponse>(
-        '/coursera/subjects/import/preview',
-        formData,
-        {
-          headers: {
-            'Content-Type': 'multipart/form-data',
-          },
-        },
-      );
+      const res = await uploadPreview(file);
       setPreviewData(res);
       setStep('preview');
     } catch (err: any) {
@@ -149,12 +141,7 @@ export function SubjectImportDialog({
 
     setIsConfirming(true);
     try {
-      const res = await api.post<ImportConfirmResponse>(
-        '/coursera/subjects/import/confirm',
-        {
-          importId: previewData.importId,
-        },
-      );
+      const res = await confirmImport(previewData.importId);
       setConfirmData(res);
       setStep('result');
     } catch (err: any) {
@@ -166,7 +153,7 @@ export function SubjectImportDialog({
 
   const handleClose = () => {
     if (step === 'result' && confirmData?.created && confirmData.created > 0) {
-      onSuccess();
+      onSuccess?.();
     }
     onOpenChange(false);
   };

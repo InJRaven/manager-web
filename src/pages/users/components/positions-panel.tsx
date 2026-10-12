@@ -1,7 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { parseApiError } from '@/lib/api-error';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
@@ -35,6 +34,7 @@ import { Position } from '../types';
 import { PositionTableSkeleton } from './position-table-skeleton';
 import { PositionFormDialog } from './position-form-dialog';
 import { PositionDeleteDialog } from './position-delete-dialog';
+import { usePositions } from '../api';
 
 interface PositionsPanelProps {
   onFilterUsersByPosition?: (positionName: string) => void;
@@ -44,7 +44,6 @@ export function PositionsPanel({
   onFilterUsersByPosition,
 }: PositionsPanelProps) {
   const { can, isAdmin } = useAuth();
-  const queryClient = useQueryClient();
 
   const canView = can('positions:view') || isAdmin;
   const canManage = can('positions:manage') || isAdmin;
@@ -68,10 +67,7 @@ export function PositionsPanel({
     isError,
     error,
     refetch,
-  } = useApiQuery<Position[]>(['users', 'positions'], '/users/positions', {
-    enabled: canView,
-    staleTime: 60 * 1000,
-  });
+  } = usePositions({ enabled: canView, staleTime: 60 * 1000 });
 
   // Skeleton minimum delay handling
   const { isTableLoading } = useMinDelay({
@@ -111,11 +107,6 @@ export function PositionsPanel({
     setDeleteOpen(true);
   };
 
-  const handleSuccess = () => {
-    queryClient.invalidateQueries({ queryKey: ['users', 'positions'] });
-    // Also invalidate general positions list used in employee create/edit dialogs
-    queryClient.invalidateQueries({ queryKey: ['users', 'positions'] });
-  };
 
   if (!canView) {
     return (
@@ -149,9 +140,10 @@ export function PositionsPanel({
             Không thể tải danh sách chức vụ
           </h3>
           <p className="text-xs text-muted-foreground max-w-sm mb-3">
-            {(error as any)?.response?.data?.message ||
-              (error as any)?.message ||
-              'Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.'}
+            {parseApiError(
+              error,
+              'Đã xảy ra lỗi khi kết nối tới máy chủ. Vui lòng thử lại.',
+            ).message}
           </p>
           <Button
             variant="outline"
@@ -438,12 +430,11 @@ export function PositionsPanel({
           </div>
         </CardTable>
 
-        {/* Create & Edit Dialog */}
+        {/* Create & Edit Dialog — cache refresh handled by mutation hooks */}
         <PositionFormDialog
           position={selectedPosition}
           open={formOpen}
           onOpenChange={setFormOpen}
-          onSuccess={handleSuccess}
         />
 
         {/* Delete Confirmation Dialog */}
@@ -451,7 +442,6 @@ export function PositionsPanel({
           position={positionToDelete}
           open={deleteOpen}
           onOpenChange={setDeleteOpen}
-          onSuccess={handleSuccess}
           onViewUsersWithPosition={onFilterUsersByPosition}
         />
       </Card>

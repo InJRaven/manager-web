@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,14 +34,15 @@ import {
   Landmark,
   Image as ImageIcon,
 } from 'lucide-react';
-import { PositionOption, UpdateUserDto, UserListItem } from '../types';
+import { UpdateUserDto, UserListItem } from '../types';
 import { updateUserSchema } from '../schemas';
+import { usePositions, useUpdateUser, useUserDetail } from '../api';
 
 interface Props {
   user: UserListItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
@@ -66,84 +66,66 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
   // Profile visibility permission & collapse state
   const [hasProfilePermission, setHasProfilePermission] = useState(false);
   const [showProfileFields, setShowProfileFields] = useState(true);
-  const [detailedUser, setDetailedUser] = useState<any>(null);
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  /** Baseline record used to compute the PATCH diff (detail, or table row as fallback) */
+  const [detailedUser, setDetailedUser] = useState<UserListItem | null>(null);
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const updateMutation = useUpdateUser();
+  const isSubmitting = updateMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  // Fetch available positions
-  const { data: positions = [] } = useApiQuery<PositionOption[]>(
-    ['users', 'positions'],
-    '/users/positions',
-    {
-      enabled: open,
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  // Shared positions cache
+  const { data: positions = [] } = usePositions({ enabled: open });
+
+  // Full user record (includes `profile` only when caller has permission)
+  const {
+    data: detail,
+    isFetching: isFetchingDetail,
+    isError: isDetailError,
+  } = useUserDetail(user?.id, { enabled: open && Boolean(user) });
+
+  // Fill the form ONCE per opening, so a background refetch never wipes in-progress edits
+  const [filledForUserId, setFilledForUserId] = useState<number | null>(null);
+  useEffect(() => {
+    if (!open) setFilledForUserId(null);
+  }, [open]);
+
+  /** True until the form has been populated with fresh data for the current user */
+  const isLoadingDetail = Boolean(open && user && filledForUserId !== user.id);
 
   useEffect(() => {
-    if (user && open) {
-      setErrorMsg('');
-      setFieldErrors({});
-      setIsLoadingDetail(true);
+    if (!open || !user || filledForUserId === user.id) return;
+    // Don't fill from a cached (possibly outdated) record while a fresh fetch is in flight
+    if (isFetchingDetail) return;
 
-      api
-        .get(`/users/${user.id}`)
-        .then((res) => {
-          const data = res.data;
-          setDetailedUser(data);
-          setFullName(data.fullName || '');
-          setEmail(data.email || '');
-          setEmployeeCode(data.employeeCode || '');
-          setDepartment(data.department || '');
-          setPositionId(data.positionId ? String(data.positionId) : '');
-          setHireDate(
-            data.hireDate ? data.hireDate.substring(0, 10) : '',
-          );
+    // Fallback to table row data if the detail request failed
+    const data = detail ?? (isDetailError ? user : null);
+    if (!data) return;
 
-          // Check if profile key exists in response (Section 4.2 of specification)
-          const hasPerm = 'profile' in data;
-          setHasProfilePermission(hasPerm);
+    setFilledForUserId(user.id);
+    setErrorMsg('');
+    setFieldErrors({});
+    setDetailedUser(data);
+    setFullName(data.fullName || '');
+    setEmail(data.email || '');
+    setEmployeeCode(data.employeeCode || '');
+    setDepartment(data.department || '');
+    setPositionId(data.positionId ? String(data.positionId) : '');
+    setHireDate(data.hireDate ? data.hireDate.substring(0, 10) : '');
 
-          if (hasPerm && data.profile) {
-            setPhone(data.profile.phone || '');
-            setAvatarUrl(data.profile.avatarUrl || '');
-            setIdCardNumber(data.profile.idCardNumber || '');
-            setDateOfBirth(
-              data.profile.dateOfBirth
-                ? data.profile.dateOfBirth.substring(0, 10)
-                : '',
-            );
-            setAddress(data.profile.address || '');
-            setBankAccount(data.profile.bankAccount || '');
-            setBankName(data.profile.bankName || '');
-          } else {
-            setPhone('');
-            setAvatarUrl('');
-            setIdCardNumber('');
-            setDateOfBirth('');
-            setAddress('');
-            setBankAccount('');
-            setBankName('');
-          }
-        })
-        .catch((err) => {
-          console.error('Failed to fetch user details:', err);
-          // Fallback to table row data
-          setFullName(user.fullName || '');
-          setEmail(user.email || '');
-          setEmployeeCode(user.employeeCode || '');
-          setDepartment(user.department || '');
-          setHireDate(user.hireDate ? user.hireDate.substring(0, 10) : '');
-          setHasProfilePermission(false);
-        })
-        .finally(() => {
-          setIsLoadingDetail(false);
-        });
-    }
-  }, [user, open]);
+    // Check if profile key exists in response (Section 4.2 of specification)
+    const hasPerm = Boolean(detail) && 'profile' in data;
+    setHasProfilePermission(hasPerm);
+
+    const profile = hasPerm ? data.profile : null;
+    setPhone(profile?.phone || '');
+    setAvatarUrl(profile?.avatarUrl || '');
+    setIdCardNumber(profile?.idCardNumber || '');
+    setDateOfBirth(profile?.dateOfBirth ? profile.dateOfBirth.substring(0, 10) : '');
+    setAddress(profile?.address || '');
+    setBankAccount(profile?.bankAccount || '');
+    setBankName(profile?.bankName || '');
+  }, [open, user, detail, isDetailError, isFetchingDetail, filledForUserId]);
 
   const handleSubmit = async () => {
     if (!user) return;
@@ -257,7 +239,7 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
     // Compute profile diff if permission allowed
     if (hasProfilePermission) {
       const origProfile = detailedUser?.profile || {};
-      const dirtyProfile: Record<string, any> = {};
+      const dirtyProfile: NonNullable<UpdateUserDto['profile']> = {};
 
       const newPhone = phone.trim() || null;
       const origPhone = origProfile.phone || null;
@@ -303,20 +285,20 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
       return;
     }
 
-    setIsSubmitting(true);
-
     try {
-      await api.patch(`/users/${user.id}`, payload);
+      await updateMutation.mutateAsync({ id: user.id, dto: payload });
       toast.success('Employee updated successfully!');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
-      const details = e?.response?.data?.details;
+    } catch (e) {
+      const error = parseApiError(
+        e,
+        'An error occurred while updating the employee.',
+      );
 
-      if (serverCode === 'DUPLICATE_RESOURCE' && details?.fields) {
+      if (error.code === 'DUPLICATE_RESOURCE' && error.details?.fields) {
         const errs: Record<string, string> = {};
-        for (const f of details.fields) {
+        for (const f of error.details.fields) {
           if (f === 'email')
             errs.email = 'This email is already in use by another account';
           if (f === 'employeeCode')
@@ -325,13 +307,8 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
         setFieldErrors(errs);
         setErrorMsg('Duplicate information detected. Please check the highlighted fields.');
       } else {
-        setErrorMsg(
-          e?.response?.data?.message ||
-            'An error occurred while updating the employee.',
-        );
+        setErrorMsg(error.message);
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

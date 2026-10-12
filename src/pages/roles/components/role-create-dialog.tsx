@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertCircle, Loader2, ShieldPlus, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -23,15 +23,15 @@ import {
   MODULE_NAMES,
   PERMISSION_METADATA,
   PermissionItem,
-  RoleDetail,
 } from '../types';
 import { createRoleSchema, CreateRoleFormValues } from '../schemas';
+import { useCreateRole } from '../api';
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   allPermissions: PermissionItem[];
-  onSuccess: (newRoleId: number) => void;
+  onSuccess?: (newRoleId: number) => void;
 }
 
 export function RoleCreateDialog({
@@ -42,6 +42,7 @@ export function RoleCreateDialog({
 }: Props) {
   const [isNameManuallyEdited, setIsNameManuallyEdited] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const createRole = useCreateRole();
 
   const {
     handleSubmit,
@@ -100,22 +101,22 @@ export function RoleCreateDialog({
           : {}),
       };
 
-      const res = await api.post<RoleDetail>('/roles', payload);
+      const res = await createRole.mutateAsync(payload);
       toast.success(`Role "${res.name}" created successfully!`);
-      onSuccess(res.id);
+      onSuccess?.(res.id);
       handleClose(false);
-    } catch (e: any) {
-      const serverCode = e?.response?.data?.code;
-      if (serverCode === 'DUPLICATE_RESOURCE' || e?.response?.status === 409) {
+    } catch (e) {
+      const { code: serverCode, status, message } = parseApiError(
+        e,
+        'An error occurred while creating the role.',
+      );
+      if (serverCode === 'DUPLICATE_RESOURCE' || status === 409) {
         setError('name', { message: 'A role with this key already exists' });
         setErrorMsg(
           'Role key already in use. Please choose a different identifier.',
         );
       } else {
-        setErrorMsg(
-          e?.response?.data?.message ||
-            'An error occurred while creating the role.',
-        );
+        setErrorMsg(message);
       }
     }
   };

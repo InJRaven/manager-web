@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -14,8 +13,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { AlertCircle, Loader2, XCircle } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { rejectShiftSchema } from '../schemas';
+import { useRejectShift } from '../api';
 
 interface TargetShiftInfo {
   attendanceId: number;
@@ -34,10 +33,10 @@ interface Props {
 }
 
 export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }: Props) {
-  const queryClient = useQueryClient();
+  const rejectMutation = useRejectShift();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmitting = rejectMutation.isPending;
 
   useEffect(() => {
     if (open) {
@@ -58,18 +57,17 @@ export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }
       return;
     }
 
-    setIsSubmitting(true);
-
     try {
       // POST /attendance/:id/shifts/:shiftId/reject
-      await api.post(`/attendance/${target.attendanceId}/shifts/${target.shiftId}/reject`, {
+      await rejectMutation.mutateAsync({
+        attendanceId: target.attendanceId,
+        shiftId: target.shiftId,
         reason: reason.trim(),
       });
 
       toast.success(
         `Đã từ chối ca "${target.shiftName}" của ${target.employeeName} thành công.`,
       );
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onOpenChange(false);
       onSuccess?.();
     } catch (err: any) {
@@ -79,8 +77,6 @@ export function AttendanceRejectDialog({ target, open, onOpenChange, onSuccess }
       } else {
         toast.error(respData?.message || 'Có lỗi xảy ra khi từ chối ca làm việc.');
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

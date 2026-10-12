@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -34,8 +33,10 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useApiQuery } from '@/hooks/use-api-query';
-import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/lib/query-keys';
 import { Shift, formatShiftDuration, formatShiftTime } from '@/pages/attendance_record/shifts';
+import { useShifts } from '@/pages/attendance_record/shifts/api';
+import { useInvalidateAttendance, useRecordAttendance } from '../api';
 import { recordAttendanceSchema } from '../schemas';
 import {
   BulkExecutionProgress,
@@ -67,7 +68,8 @@ export function AttendanceRecordDialog({
   defaultDate,
   onSuccess,
 }: Props) {
-  const queryClient = useQueryClient();
+  const recordMutation = useRecordAttendance();
+  const invalidateAttendance = useInvalidateAttendance();
   // Tabs: 'single' (Một nhân viên) vs 'bulk' (Nhập hàng loạt)
   const [activeTab, setActiveTab] = useState<'single' | 'bulk'>('single');
 
@@ -77,7 +79,7 @@ export function AttendanceRecordDialog({
   const [selectedShiftIds, setSelectedShiftIds] = useState<number[]>([]);
   const [note, setNote] = useState<string>('');
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [isSubmittingSingle, setIsSubmittingSingle] = useState(false);
+  const isSubmittingSingle = recordMutation.isPending;
 
   // Bulk execution states
   const [bulkMode, setBulkMode] = useState<'form' | 'executing' | 'results'>('form');
@@ -102,7 +104,7 @@ export function AttendanceRecordDialog({
 
   // Fetch employees list adhering strictly to UserQueryDto whitelist
   const { data: usersData } = useApiQuery<any>(
-    ['users', 'attendance-select-options'],
+    queryKeys.users.list({ scope: 'attendance-select', limit: 100, employmentStatus: 'active' }),
     '/users',
     {
       params: { limit: 100, employmentStatus: 'active' },
@@ -118,14 +120,10 @@ export function AttendanceRecordDialog({
   }, [usersData]);
 
   // Fetch active shifts list
-  const { data: allShifts = [], isLoading: isLoadingShifts } = useApiQuery<Shift[]>(
-    ['shifts', 'list'],
-    '/shifts',
-    {
-      staleTime: 60 * 1000,
-      enabled: open,
-    },
-  );
+  const { data: allShifts = [] as Shift[], isLoading: isLoadingShifts } = useShifts({
+    enabled: open,
+    staleTime: 60 * 1000,
+  });
   const activeShifts = allShifts.filter((s) => s.isActive);
 
   // Reset or initialize values when dialog opens
@@ -203,10 +201,8 @@ export function AttendanceRecordDialog({
       return;
     }
 
-    setIsSubmittingSingle(true);
-
     try {
-      await api.post('/attendance', {
+      await recordMutation.mutateAsync({
         userId: Number(userId),
         workDate,
         shiftIds: selectedShiftIds,
@@ -214,7 +210,6 @@ export function AttendanceRecordDialog({
       });
 
       toast.success('Đã ghi nhận ca làm việc (đang chờ duyệt).');
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
       onOpenChange(false);
       onSuccess?.();
     } catch (error: any) {
@@ -234,8 +229,6 @@ export function AttendanceRecordDialog({
       } else {
         toast.error(respData?.message || 'Có lỗi xảy ra khi nhập công hộ.');
       }
-    } finally {
-      setIsSubmittingSingle(false);
     }
   };
 
@@ -395,7 +388,7 @@ export function AttendanceRecordDialog({
   // Close and refetch
   const handleBulkClose = async () => {
     if (bulkProgress.success > 0) {
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
+      await invalidateAttendance();
       onSuccess?.();
     }
     onOpenChange(false);

@@ -35,21 +35,23 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/auth/context/auth-context';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 
 import {
   PayrollClosedRow,
   PayrollCloseRequest,
-  PayrollCloseResponse,
   PayrollCloseRowRequest,
   PayrollPeriod,
-  PayrollPreviewResponse,
   PayrollPreviewRow,
   PayrollUiState,
-  PayrollUnlockResponse,
   PayrollViewMode,
 } from './types';
+import {
+  payrollApi,
+  useClosePayroll,
+  usePayrollPreview,
+  useUnlockPayroll,
+} from './api';
 import { calculateColumnTotals } from './utils/payroll-calc';
 import { PayrollSkeleton } from './components/payroll-skeleton';
 import { PayrollPeriodBanner } from './components/payroll-period-banner';
@@ -61,6 +63,9 @@ import { EmptyStateType, PayrollEmptyState } from './components/payroll-empty-st
 
 export function PayrollPage() {
   const { can, isAdmin, hasRole } = useAuth();
+  const { mutateAsync: runPreview } = usePayrollPreview();
+  const closeMutation = useClosePayroll();
+  const unlockMutation = useUnlockPayroll();
 
   // Permission checks
   const canView = can('payroll:view') || hasRole('admin') || isAdmin;
@@ -130,9 +135,7 @@ export function PayrollPage() {
           payYear: y,
         };
 
-        const response = await api.get<PayrollClosedRow[]>('/payroll', {
-          params: queryParams,
-        });
+        const response = await payrollApi.closed(queryParams);
 
         const rows = Array.isArray(response) ? response : [];
         setClosedRows(rows);
@@ -175,10 +178,7 @@ export function PayrollPage() {
 
       try {
         const payload = { payMonth: m, payYear: y };
-        const response = await api.post<PayrollPreviewResponse>(
-          '/payroll/preview',
-          payload,
-        );
+        const response = await runPreview(payload);
 
         const periodData = response?.period;
         const rows = response?.rows || [];
@@ -231,7 +231,7 @@ export function PayrollPage() {
         setIsActionLoading(false);
       }
     },
-    [canView, payMonth, payYear],
+    [canView, payMonth, payYear, runPreview],
   );
 
   // Initial load: Check for closed records in the current period
@@ -311,10 +311,7 @@ export function PayrollPage() {
     };
 
     try {
-      const response = await api.post<PayrollCloseResponse>(
-        '/payroll/close',
-        payload,
-      );
+      const response = await closeMutation.mutateAsync(payload);
 
       const closedCount = response?.closed?.length || 0;
       const skippedCount = response?.skipped?.length || 0;
@@ -351,14 +348,11 @@ export function PayrollPage() {
   // Unlock Payroll Handler: POST /payroll/unlock
   const handleConfirmUnlock = async (reason: string) => {
     try {
-      const response = await api.post<PayrollUnlockResponse>(
-        '/payroll/unlock',
-        {
-          payMonth,
-          payYear,
-          reason,
-        },
-      );
+      const response = await unlockMutation.mutateAsync({
+        payMonth,
+        payYear,
+        reason,
+      });
 
       toast.success(
         `Đã hủy chốt kỳ ${response.payMonth}/${response.payYear}. Đã xóa ${response.deletedCount} dòng và mở khóa ${response.unlockedDays} ngày công!`,

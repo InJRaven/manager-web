@@ -22,7 +22,7 @@ import {
   ProfileFormValues,
   sanitizeProfilePayload,
 } from '../schemas';
-import { profileService } from '../services/profile-service';
+import { useUpdateMyProfile, useUpdateUserProfile } from '../api';
 import { UserProfileResponse } from '../types';
 
 interface ProfileEditDialogProps {
@@ -30,7 +30,7 @@ interface ProfileEditDialogProps {
   onOpenChange: (open: boolean) => void;
   user: UserProfileResponse;
   isMyProfile: boolean;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function ProfileEditDialog({
@@ -43,6 +43,8 @@ export function ProfileEditDialog({
   const { can } = useAuth();
   const canEditAll = can('users:update');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { mutateAsync: updateMyProfile } = useUpdateMyProfile();
+  const { mutateAsync: updateUserProfile } = useUpdateUserProfile();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const profile = user.profile;
@@ -90,13 +92,13 @@ export function ProfileEditDialog({
 
       // Route chosen strictly by whether caller has 'users:update' permission
       if (canEditAll) {
-        await profileService.updateUserProfile(user.id, payload);
+        await updateUserProfile({ id: user.id, payload });
       } else {
-        await profileService.updateMyProfile(payload);
+        await updateMyProfile(payload);
       }
 
       toast.success('Cập nhật hồ sơ thành công!');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (err: any) {
       const status = err?.response?.status;

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { api } from '@/lib/axios.config';
+import { collaboratorsApi, useCreateCollaborator, useUpdateCollaborator } from '../api';
 import { toast } from 'sonner';
 import {
   Dialog,
@@ -31,7 +31,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   collaborator: CollaboratorItem | null;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function CollaboratorDialog({
@@ -41,6 +41,8 @@ export function CollaboratorDialog({
   onSuccess,
 }: Props) {
   const isEdit = Boolean(collaborator);
+  const { mutateAsync: createCollaborator } = useCreateCollaborator();
+  const { mutateAsync: updateCollaborator } = useUpdateCollaborator();
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
@@ -74,8 +76,8 @@ export function CollaboratorDialog({
         });
 
         // Fetch fresh details via GET /collaborators/:id
-        api
-          .get<CollaboratorItem>(`/collaborators/${collaborator.id}`)
+        collaboratorsApi
+          .detail(collaborator.id)
           .then((res) => {
             const fresh = (res as any)?.data || res;
             if (fresh && typeof fresh === 'object' && fresh.fullName) {
@@ -138,7 +140,7 @@ export function CollaboratorDialog({
           return;
         }
 
-        await api.patch(`/collaborators/${collaborator.id}`, patchDto);
+        await updateCollaborator({ id: collaborator.id, dto: patchDto });
         toast.success(`Updated collaborator "${data.fullName.trim()}"`);
       } else {
         const createDto: CreateCollaboratorDto = {
@@ -148,11 +150,11 @@ export function CollaboratorDialog({
           isActive: data.isActive,
         };
 
-        await api.post('/collaborators', createDto);
+        await createCollaborator(createDto);
         toast.success(`Created collaborator "${data.fullName.trim()}"`);
       }
 
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (err: any) {
       const status = err?.response?.status;

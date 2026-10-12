@@ -28,7 +28,8 @@ import {
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useAttendanceBonuses } from '../../api';
+import { useAttendancePeriods } from '@/pages/attendance_record/attendance_periods/api';
 import { formatSalaryDate } from '../../common/formatters';
 import {
   AttendanceBonusItem,
@@ -39,7 +40,6 @@ import {
 import { AttendanceBonusTableSkeleton } from './attendance-bonus-table-skeleton';
 import { AttendanceBonusFormDialog } from './attendance-bonus-form-dialog';
 import { AttendanceBonusDeleteDialog } from './attendance-bonus-delete-dialog';
-import { AttendancePeriod } from '@/pages/attendance_record/attendance_periods/types';
 
 export function AttendanceBonusTable() {
   const { can, isAdmin, hasRole } = useAuth();
@@ -62,14 +62,9 @@ export function AttendanceBonusTable() {
 
   // 1. Fetch current general bonus from attendance periods for context
   const currentYear = new Date().getFullYear();
-  const { data: periods = [] } = useApiQuery<AttendancePeriod[]>(
-    ['attendance-periods', currentYear],
-    '/attendance/periods',
-    {
-      params: { year: currentYear },
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  const { data: periods = [] } = useAttendancePeriods(currentYear, {
+    staleTime: 5 * 60 * 1000,
+  });
 
   const latestPeriod = useMemo(() => {
     if (!periods || periods.length === 0) return null;
@@ -86,13 +81,7 @@ export function AttendanceBonusTable() {
     error,
     refetch,
     isFetching,
-  } = useApiQuery<AttendanceBonusItem[]>(
-    ['attendance-bonuses'],
-    '/salaries/config/attendance-bonuses',
-    {
-      staleTime: 15 * 1000,
-    },
-  );
+  } = useAttendanceBonuses();
 
   const items: AttendanceBonusItem[] = useMemo(() => {
     if (Array.isArray(rawData)) return rawData;
@@ -279,7 +268,6 @@ export function AttendanceBonusTable() {
           targetUser={targetUser}
           currentGeneralBonus={currentGeneralBonus}
           suggestedPeriodStart={latestPeriod?.periodStart}
-          onSuccess={() => refetch()}
         />
       </Card>
     );
@@ -593,7 +581,6 @@ export function AttendanceBonusTable() {
         targetUser={targetUser}
         currentGeneralBonus={currentGeneralBonus}
         suggestedPeriodStart={latestPeriod?.periodStart}
-        onSuccess={() => refetch()}
       />
 
       {/* Delete Dialog */}
@@ -602,7 +589,6 @@ export function AttendanceBonusTable() {
         onOpenChange={setDeleteOpen}
         item={deletingItem}
         currentGeneralBonus={currentGeneralBonus}
-        onSuccess={() => refetch()}
       />
     </div>
   );

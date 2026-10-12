@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Loader2, Lock, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useDeleteAttendanceBonus } from '../../api';
 import { AttendanceBonusItem, formatBonusAmount } from '../types';
 import { formatSalaryDate } from '../../common/formatters';
 
@@ -20,7 +20,7 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   item: AttendanceBonusItem | null;
   currentGeneralBonus?: string;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function AttendanceBonusDeleteDialog({
@@ -30,7 +30,8 @@ export function AttendanceBonusDeleteDialog({
   currentGeneralBonus,
   onSuccess,
 }: Props) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteBonus = useDeleteAttendanceBonus();
+  const isDeleting = deleteBonus.isPending;
   const [lockedError, setLockedError] = useState<string | null>(null);
 
   if (!item) return null;
@@ -40,14 +41,13 @@ export function AttendanceBonusDeleteDialog({
     : 'mức chung';
 
   const handleDelete = async () => {
-    setIsDeleting(true);
     setLockedError(null);
     try {
-      await api.delete(`/salaries/config/attendance-bonuses/${item.id}`);
+      await deleteBonus.mutateAsync(item.id);
       toast.success(
         `Đã bỏ mức riêng của ${item.user.fullName}. Nhân viên sẽ quay lại áp dụng mức chung từ kỳ sau.`,
       );
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (err: any) {
       const status = err?.response?.status;
@@ -69,8 +69,6 @@ export function AttendanceBonusDeleteDialog({
       }
 
       toast.error(message || 'Có lỗi xảy ra khi bỏ mức riêng. Vui lòng thử lại.');
-    } finally {
-      setIsDeleting(false);
     }
   };
 

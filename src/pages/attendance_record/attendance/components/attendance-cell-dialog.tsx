@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -28,7 +27,11 @@ import {
 } from 'lucide-react';
 import { AttendanceDay, DayShift, formatCheckedInTime } from '../types';
 import { AttendanceRejectDialog } from './attendance-reject-dialog';
-import { useQueryClient } from '@tanstack/react-query';
+import {
+  useApproveShift,
+  useRemoveAttendanceShift,
+  useUpdateAttendanceDay,
+} from '../api';
 
 interface Props {
   open: boolean;
@@ -39,7 +42,7 @@ interface Props {
   userId: number;
   canManage: boolean;
   canApprove: boolean;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   onOpenAddShift?: () => void;
 }
 
@@ -55,9 +58,11 @@ export function AttendanceCellDialog({
   onSuccess,
   onOpenAddShift,
 }: Props) {
-  const queryClient = useQueryClient();
+  const updateDayMutation = useUpdateAttendanceDay();
+  const approveMutation = useApproveShift();
+  const removeShiftMutation = useRemoveAttendanceShift();
   const [rejectTarget, setRejectTarget] = useState<any | null>(null);
-  const [isUpdatingDay, setIsUpdatingDay] = useState(false);
+  const isUpdatingDay = updateDayMutation.isPending;
   const [isDayOff, setIsDayOff] = useState(dayData?.isDayOff ?? false);
   const [note, setNote] = useState(dayData?.note ?? '');
 
@@ -68,20 +73,19 @@ export function AttendanceCellDialog({
   const handleSaveDaySettings = async () => {
     if (!dayData?.attendanceId || isLocked || isUpdatingDay) return;
 
-    setIsUpdatingDay(true);
     try {
       // PATCH /attendance/:id { isDayOff, note }
-      await api.patch(`/attendance/${dayData.attendanceId}`, {
-        isDayOff,
-        note: note.trim() || undefined,
+      await updateDayMutation.mutateAsync({
+        id: dayData.attendanceId,
+        dto: {
+          isDayOff,
+          note: note.trim() || undefined,
+        },
       });
       toast.success('Đã cập nhật trạng thái ngày làm việc.');
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi lưu thông tin ngày.');
-    } finally {
-      setIsUpdatingDay(false);
     }
   };
 
@@ -90,10 +94,12 @@ export function AttendanceCellDialog({
     if (!dayData?.attendanceId || isLocked) return;
 
     try {
-      await api.post(`/attendance/${dayData.attendanceId}/shifts/${shift.shiftId}/approve`);
+      await approveMutation.mutateAsync({
+        attendanceId: dayData.attendanceId,
+        shiftId: shift.shiftId,
+      });
       toast.success(`Đã duyệt ca "${shift.shiftName}".`);
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi duyệt ca.');
     }
@@ -104,10 +110,12 @@ export function AttendanceCellDialog({
     if (!dayData?.attendanceId || isLocked) return;
 
     try {
-      await api.delete(`/attendance/${dayData.attendanceId}/shifts/${shift.shiftId}`);
+      await removeShiftMutation.mutateAsync({
+        attendanceId: dayData.attendanceId,
+        shiftId: shift.shiftId,
+      });
       toast.success(`Đã gỡ ca "${shift.shiftName}".`);
-      await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       toast.error(err?.response?.data?.message || 'Có lỗi xảy ra khi gỡ ca.');
     }
@@ -422,7 +430,7 @@ export function AttendanceCellDialog({
         onOpenChange={(op) => !op && setRejectTarget(null)}
         onSuccess={() => {
           setRejectTarget(null);
-          onSuccess();
+          onSuccess?.();
         }}
       />
     </>

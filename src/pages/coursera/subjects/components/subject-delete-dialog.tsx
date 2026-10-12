@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SubjectItem } from '../types';
-import { api } from '@/lib/axios.config';
+import { useDeleteSubject, useUpdateSubject } from '../api';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,22 +17,23 @@ interface Props {
   item: SubjectItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function SubjectDeleteDialog({ item, open, onOpenChange, onSuccess }: Props) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteMutation = useDeleteSubject();
+  const updateMutation = useUpdateSubject();
+  const isDeleting = deleteMutation.isPending || updateMutation.isPending;
   const [hasOrderError, setHasOrderError] = useState(false);
 
   const handleDelete = async () => {
     if (!item) return;
-    setIsDeleting(true);
     setHasOrderError(false);
-    
+
     try {
-      await api.delete(`/coursera/subjects/${item.id}`);
+      await deleteMutation.mutateAsync(item.id);
       toast.success('Course deleted successfully');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (e: any) {
       if (e?.response?.data?.code === 'COURSE_HAS_ORDERS') {
@@ -40,23 +41,18 @@ export function SubjectDeleteDialog({ item, open, onOpenChange, onSuccess }: Pro
       } else {
         toast.error(e?.response?.data?.message || 'Could not delete course');
       }
-    } finally {
-      setIsDeleting(false);
     }
   };
 
   const handleHideInstead = async () => {
     if (!item) return;
-    setIsDeleting(true);
     try {
-      await api.patch(`/coursera/subjects/${item.id}`, { isActive: false });
+      await updateMutation.mutateAsync({ id: item.id, dto: { isActive: false } });
       toast.success('Course hidden successfully');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (e: any) {
       toast.error('Could not hide course');
-    } finally {
-      setIsDeleting(false);
     }
   };
 

@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useSalaryHistory, type SalaryHistoryResource } from '../../api';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -51,7 +51,8 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   user: SalaryUser | null;
   title: string; // e.g. "Lịch sử lương cơ bản", "Lịch sử đơn giá ca", "Lịch sử phụ cấp"
-  endpoint: string; // e.g. "//salaries/config/", "/salaries/config/shift-rates", "/salaries/config/allowances"
+  /** Which salary config this history belongs to (drives URL + cache key) */
+  resource: SalaryHistoryResource;
   canManage: boolean;
   onAddNewRate: (user: SalaryUser) => void;
   onEditItem: (item: HistoryItem, user: SalaryUser) => void;
@@ -68,7 +69,7 @@ export function SalaryHistoryDialog({
   onOpenChange,
   user,
   title,
-  endpoint,
+  resource,
   canManage,
   onAddNewRate,
   onEditItem,
@@ -83,15 +84,14 @@ export function SalaryHistoryDialog({
     isError,
     error,
     refetch,
-  } = useApiQuery<any>([endpoint, 'user-history', user?.id], endpoint, {
-    params: { userId: user?.id },
-    staleTime: 10 * 1000,
-    enabled: open && Boolean(user?.id),
-  });
+  } = useSalaryHistory(resource, user?.id, { enabled: open });
 
   const rawList: HistoryItem[] = useMemo(() => {
-    if (Array.isArray(historyData)) return historyData;
-    return historyData?.items || historyData?.data || [];
+    // Some endpoints wrap the list ({ items } / { data })
+    const raw = historyData as unknown;
+    if (Array.isArray(raw)) return raw as HistoryItem[];
+    const wrapped = raw as { items?: HistoryItem[]; data?: HistoryItem[] };
+    return wrapped?.items || wrapped?.data || [];
   }, [historyData]);
 
   // Sort descending: newest effectiveDate first

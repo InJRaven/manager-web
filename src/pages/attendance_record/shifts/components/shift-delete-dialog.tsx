@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
+import { isNotFoundError, parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,16 +13,19 @@ import {
 } from '@/components/ui/dialog';
 import { AlertTriangle, Loader2, PowerOff, Trash2 } from 'lucide-react';
 import { Shift } from '../types';
+import { useDeleteShift, useUpdateShift } from '../api';
 
 interface Props {
   shift: Shift | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function ShiftDeleteDialog({ shift, open, onOpenChange, onSuccess }: Props) {
-  const [isProcessing, setIsProcessing] = useState(false);
+  const deleteShift = useDeleteShift();
+  const updateShift = useUpdateShift();
+  const isProcessing = deleteShift.isPending || updateShift.isPending;
   const [inUseError, setInUseError] = useState<{ attendanceCount: number } | null>(null);
 
   const handleClose = (newOpen: boolean) => {
@@ -39,54 +42,51 @@ export function ShiftDeleteDialog({ shift, open, onOpenChange, onSuccess }: Prop
 
   // Action 1: Delete (only when attendanceCount === 0)
   const handleDelete = async () => {
-    setIsProcessing(true);
     setInUseError(null);
 
     try {
       // DELETE returns 204 No Content
-      await api.delete(`/shifts/${shift.id}`);
+      await deleteShift.mutateAsync(shift.id);
       toast.success(`Đã xóa ca làm việc "${shift.name}" (${shift.code}) thành công`);
       handleClose(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const code = respData?.code;
+      onSuccess?.();
+    } catch (error) {
+      const apiError = parseApiError(error, 'Có lỗi xảy ra khi xóa ca làm việc.');
+      const { code, status, details } = apiError;
 
-      if (code === 'SHIFT_IN_USE' || error?.response?.status === 422) {
-        const count = respData?.details?.attendanceCount ?? shift.attendanceCount ?? 1;
+      if (code === 'SHIFT_IN_USE' || status === 422) {
+        const count =
+          (details?.attendanceCount as number | undefined) ??
+          shift.attendanceCount ??
+          1;
         setInUseError({ attendanceCount: count });
         toast.error(
-          respData?.message ||
+          apiError.message ||
             'Không thể xóa ca làm việc đang có dữ liệu chấm công liên kết.',
         );
-      } else if (code === 'RESOURCE_NOT_FOUND' || error?.response?.status === 404) {
+      } else if (isNotFoundError(apiError)) {
         toast.error('Ca làm việc không tồn tại hoặc đã bị xóa trước đó.');
         handleClose(false);
-        onSuccess();
-      } else if (error?.response?.status === 403) {
+        onSuccess?.();
+      } else if (status === 403) {
         toast.error('Bạn không có quyền thực hiện thao tác này.');
       } else {
-        toast.error(respData?.message || 'Có lỗi xảy ra khi xóa ca làm việc.');
+        toast.error(apiError.message);
       }
-    } finally {
-      setIsProcessing(false);
     }
   };
 
   // Action 2: Deactivate shift instead ("Tắt, đừng xoá")
   const handleDeactivate = async () => {
-    setIsProcessing(true);
     try {
-      await api.patch(`/shifts/${shift.id}`, { isActive: false });
+      await updateShift.mutateAsync({ id: shift.id, dto: { isActive: false } });
       toast.success(`Đã tắt ca làm việc "${shift.name}". Lịch sử chấm công vẫn được bảo toàn.`);
       handleClose(false);
-      onSuccess();
-    } catch (error: any) {
+      onSuccess?.();
+    } catch (error) {
       toast.error(
-        error?.response?.data?.message || 'Có lỗi xảy ra khi tắt ca làm việc.',
+        parseApiError(error, 'Có lỗi xảy ra khi tắt ca làm việc.').message,
       );
-    } finally {
-      setIsProcessing(false);
     }
   };
 

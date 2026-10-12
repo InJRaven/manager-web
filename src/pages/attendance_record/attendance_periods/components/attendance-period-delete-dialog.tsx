@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
+import { isNotFoundError, parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,12 +13,13 @@ import {
 } from '@/components/ui/dialog';
 import { AlertTriangle, Calendar, Loader2, Lock, ShieldAlert, Trash2 } from 'lucide-react';
 import { AttendancePeriod, formatPeriodDate, formatPeriodMonth } from '../types';
+import { useDeleteAttendancePeriod } from '../api';
 
 interface Props {
   period: AttendancePeriod | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function AttendancePeriodDeleteDialog({
@@ -27,7 +28,8 @@ export function AttendancePeriodDeleteDialog({
   onOpenChange,
   onSuccess,
 }: Props) {
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deletePeriod = useDeleteAttendancePeriod();
+  const isDeleting = deletePeriod.isPending;
   const [errorDetails, setErrorDetails] = useState<{
     payrollCount: number;
     message?: string;
@@ -47,49 +49,46 @@ export function AttendancePeriodDeleteDialog({
   const hasPayroll = currentPayrollCount > 0;
 
   const handleDelete = async () => {
-    setIsDeleting(true);
     setErrorDetails(null);
 
     try {
       // DELETE /attendance/periods/:id -> 204 No Content
-      await api.delete(`/attendance/periods/${period.id}`);
+      await deletePeriod.mutateAsync(period.id);
       toast.success(
         `Đã xóa kỳ tính lương ${formatPeriodMonth(period.payMonth, period.payYear)} thành công.`,
       );
       handleClose(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const code = respData?.code;
-      const status = error?.response?.status;
+      onSuccess?.();
+    } catch (error) {
+      const apiError = parseApiError(
+        error,
+        'Có lỗi xảy ra khi xóa kỳ tính lương. Vui lòng thử lại.',
+      );
+      const { code, status, details } = apiError;
 
       if (code === 'PERIOD_HAS_PAYROLL' || status === 422) {
         const count =
-          respData?.details?.payrollCount ??
+          (details?.payrollCount as number | undefined) ??
           period.payrollCount ??
           1;
         setErrorDetails({
           payrollCount: count,
           message:
-            respData?.message ||
+            apiError.message ||
             `Kỳ tính lương này đã có ${count} dòng bảng lương chốt. Không thể xoá.`,
         });
         toast.error(
           `Không thể xoá: Tháng ${period.payMonth}/${period.payYear} đã có ${count} dòng bảng lương đã chốt.`,
         );
-      } else if (code === 'RESOURCE_NOT_FOUND' || status === 404) {
+      } else if (isNotFoundError(apiError)) {
         toast.error('Kỳ tính lương không tồn tại hoặc đã bị xóa trước đó.');
         handleClose(false);
-        onSuccess();
+        onSuccess?.();
       } else if (status === 403) {
         toast.error('Bạn không có quyền quản lý cấu hình để xóa kỳ tính lương.');
       } else {
-        toast.error(
-          respData?.message || 'Có lỗi xảy ra khi xóa kỳ tính lương. Vui lòng thử lại.',
-        );
+        toast.error(apiError.message);
       }
-    } finally {
-      setIsDeleting(false);
     }
   };
 

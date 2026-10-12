@@ -1,5 +1,4 @@
 import { useMemo, useState, useEffect } from 'react';
-import { keepPreviousData } from '@tanstack/react-query';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -42,7 +41,6 @@ import {
 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
@@ -61,12 +59,11 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import {
   EmploymentStatus,
   formatRoleName,
-  PositionOption,
+  UserFilterParams,
   UserListItem,
-  UserListResponse,
-  UserRole,
   UserSortBy,
 } from '../types';
+import { usePositions, useRoleOptions, useUsers } from '../api';
 import { UserTableSkeleton } from './user-table-skeleton';
 import { UserCreateDialog } from './user-create-dialog';
 import { UserEditDialog } from './user-edit-dialog';
@@ -165,23 +162,9 @@ export function UserTable() {
   const [roleFilter, setRoleFilter] = useState<string>('all');
   const [unassignedOnly, setUnassignedOnly] = useState<boolean>(false);
 
-  // Fetch available roles for filter dropdown
-  const { data: availableRoles = [] } = useApiQuery<UserRole[]>(
-    ['users', 'roles'],
-    '/users/roles',
-    {
-      staleTime: 5 * 60 * 1000,
-    },
-  );
-
-  // Fetch available positions for name mapping
-  const { data: availablePositions = [] } = useApiQuery<PositionOption[]>(
-    ['users', 'positions'],
-    '/users/positions',
-    {
-      staleTime: 5 * 60 * 1000,
-    },
-  );
+  // Shared caches: roles for the filter dropdown, positions for name mapping
+  const { data: availableRoles = [] } = useRoleOptions();
+  const { data: availablePositions = [] } = usePositions();
 
   const positionMap = useMemo(() => {
     const map = new Map<number | string, string>();
@@ -223,7 +206,7 @@ export function UserTable() {
   };
 
   // Build query params for GET /users
-  const queryParams: Record<string, any> = {
+  const queryParams: UserFilterParams = {
     page: pagination.pageIndex + 1,
     limit: pagination.pageSize,
   };
@@ -261,16 +244,7 @@ export function UserTable() {
     queryParams.roleId = Number(roleFilter);
   }
 
-  // Query Backend API
-  const { data, isLoading, refetch, isFetching } = useApiQuery<UserListResponse>(
-    ['users', 'list', queryParams],
-    '/users',
-    {
-      params: queryParams,
-      placeholderData: keepPreviousData,
-      staleTime: 0,
-    },
-  );
+  const { data, isLoading, refetch, isFetching } = useUsers(queryParams);
 
   // Minimum duration skeleton handling (initial: 800ms, search/filter: 650ms)
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -928,28 +902,23 @@ export function UserTable() {
         )}
       </Card>
 
-      {/* Dialog Modals */}
+      {/* Dialog Modals — cache refresh is handled by the mutation hooks */}
       <UserCreateDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
-        onSuccess={() => {
-          refetch();
-          setPagination((p) => ({ ...p, pageIndex: 0 }));
-        }}
+        onSuccess={() => setPagination((p) => ({ ...p, pageIndex: 0 }))}
       />
 
       <UserEditDialog
         user={editUser}
         open={Boolean(editUser)}
         onOpenChange={(open) => !open && setEditUser(null)}
-        onSuccess={() => refetch()}
       />
 
       <UserStatusDialog
         user={statusUser}
         open={Boolean(statusUser)}
         onOpenChange={(open) => !open && setStatusUser(null)}
-        onSuccess={() => refetch()}
         isSelf={statusUser?.id === currentUserId}
       />
 
@@ -957,14 +926,12 @@ export function UserTable() {
         user={rolesUser}
         open={Boolean(rolesUser)}
         onOpenChange={(open) => !open && setRolesUser(null)}
-        onSuccess={() => refetch()}
       />
 
       <UserResetPasswordDialog
         user={resetPasswordUser}
         open={Boolean(resetPasswordUser)}
         onOpenChange={(open) => !open && setResetPasswordUser(null)}
-        onSuccess={() => refetch()}
         isSelf={resetPasswordUser?.id === currentUserId}
       />
 
@@ -972,7 +939,6 @@ export function UserTable() {
         user={deleteUser}
         open={Boolean(deleteUser)}
         onOpenChange={(open) => !open && setDeleteUser(null)}
-        onSuccess={() => refetch()}
         isSelf={deleteUser?.id === currentUserId}
       />
 

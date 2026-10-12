@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { SubjectItem } from '../types';
-import { api } from '@/lib/axios.config';
+import { useUpdateSubject } from '../api';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,25 +16,23 @@ interface Props {
   item: SubjectItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function SubjectToggleDialog({ item, open, onOpenChange, onSuccess }: Props) {
-  const [isToggling, setIsToggling] = useState(false);
+  const updateMutation = useUpdateSubject();
+  const isToggling = updateMutation.isPending;
 
   const handleToggle = async () => {
     if (!item) return;
-    setIsToggling(true);
-    
+
     try {
-      await api.patch(`/coursera/subjects/${item.id}`, { isActive: !item.isActive });
+      await updateMutation.mutateAsync({ id: item.id, dto: { isActive: !item.isActive } });
       toast.success(item.isActive ? 'Course hidden' : 'Course shown');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (e: any) {
       toast.error('Could not toggle course status');
-    } finally {
-      setIsToggling(false);
     }
   };
 

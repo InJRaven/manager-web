@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SubjectItem, UpdateSubjectDto, SubjectLink } from '../types';
-import { api } from '@/lib/axios.config';
+import { useUpdateSubject } from '../api';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,13 +20,14 @@ interface Props {
   item: SubjectItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function SubjectEditDialog({ item, open, onOpenChange, onSuccess }: Props) {
   const [links, setLinks] = useState<SubjectLink[]>([]);
   const [isActive, setIsActive] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const updateMutation = useUpdateSubject();
+  const isSubmitting = updateMutation.isPending;
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -56,7 +57,6 @@ export function SubjectEditDialog({ item, open, onOpenChange, onSuccess }: Props
       return;
     }
     setError('');
-    setIsSubmitting(true);
 
     try {
       const validLinks = links.filter((l) => l.url && l.url.trim().length > 0);
@@ -67,14 +67,12 @@ export function SubjectEditDialog({ item, open, onOpenChange, onSuccess }: Props
           url: l.url.trim(),
         })),
       };
-      await api.patch(`/coursera/subjects/${item.id}`, payload);
+      await updateMutation.mutateAsync({ id: item.id, dto: payload });
       toast.success('Course updated successfully');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (e: any) {
       setError(e?.response?.data?.message || 'An error occurred while updating course.');
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
+import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,14 +25,15 @@ import {
   Check,
 } from 'lucide-react';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
-import { ResetPasswordResponse, UserListItem } from '../types';
+import { UserListItem } from '../types';
 import { resetPasswordSchema } from '../schemas';
+import { useResetUserPassword } from '../api';
 
 interface Props {
   user: UserListItem | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   isSelf?: boolean;
 }
 
@@ -68,7 +69,8 @@ export function UserResetPasswordDialog({
 }: Props) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const resetMutation = useResetUserPassword();
+  const isSubmitting = resetMutation.isPending;
   const [errorMsg, setErrorMsg] = useState('');
   const [successData, setSuccessData] = useState<{
     revokedSessions: number;
@@ -102,14 +104,13 @@ export function UserResetPasswordDialog({
       return;
     }
 
-    setIsSubmitting(true);
     setErrorMsg('');
 
     try {
-      const response = await api.post<ResetPasswordResponse>(
-        `/users/${user.id}/reset-password`,
-        { password },
-      );
+      const response = await resetMutation.mutateAsync({
+        id: user.id,
+        password,
+      });
 
       toast.success(
         `Password reset for ${user.username}. Revoked ${response.revokedSessions} active session(s).`,
@@ -118,13 +119,11 @@ export function UserResetPasswordDialog({
         revokedSessions: response.revokedSessions,
         newPassword: password,
       });
-      onSuccess();
-    } catch (e: any) {
+      onSuccess?.();
+    } catch (e) {
       setErrorMsg(
-        e?.response?.data?.message || 'An error occurred while resetting password.',
+        parseApiError(e, 'An error occurred while resetting password.').message,
       );
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

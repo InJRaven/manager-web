@@ -15,9 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
-import { useQueryClient } from '@tanstack/react-query';
+import { useAttendanceGrid, type AttendanceGridParams } from '../api';
 import { TooltipProvider } from '@/components/ui/tooltip';
 
 import {
@@ -39,7 +38,6 @@ interface Props {
 
 export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActive }: Props) {
   const { user: _currentUser, can, isAdmin, hasRole } = useAuth();
-  const queryClient = useQueryClient();
 
   const canViewCompany = can('attendance:view') || hasRole('admin') || isAdmin;
   const canRecord = can('attendance:manage') || hasRole('admin') || isAdmin;
@@ -99,8 +97,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
   };
 
   // Build query params
-  const queryEndpoint = isMeMode ? '/attendance/me' : '/attendance';
-  const queryParams: Record<string, any> = {
+  const queryParams: AttendanceGridParams = {
     month: currentMonth,
     year: currentYear,
   };
@@ -109,14 +106,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
   }
 
   // Query Backend
-  const { data, isLoading, isFetching, refetch } = useApiQuery<any>(
-    ['attendance', isMeMode ? 'me' : 'grid', queryParams],
-    queryEndpoint,
-    {
-      params: queryParams,
-      staleTime: 5 * 1000,
-    },
-  );
+  const { data, isLoading, isFetching, refetch } = useAttendanceGrid(isMeMode, queryParams);
 
   // Auto-refresh when tab becomes active
   useEffect(() => {
@@ -238,10 +228,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                 variant="ghost"
                 size="sm"
                 className="h-8 text-xs gap-1.5 text-muted-foreground hover:text-foreground"
-                onClick={async () => {
-                  await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-                  refetch();
-                }}
+                onClick={() => void refetch()}
                 disabled={isTableLoading}
                 title="Tải lại bảng chấm công"
               >
@@ -613,11 +600,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
             userId={cellDialogData.userId}
             canManage={canRecord}
             canApprove={canApprove}
-            onSuccess={async () => {
-              await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-              refetch();
-              setCellDialogData(null);
-            }}
+            onSuccess={() => setCellDialogData(null)}
             onOpenAddShift={() => {
               setRecordDialogPreset({
                 userId: cellDialogData.userId,
@@ -634,21 +617,10 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
           onOpenChange={setRecordDialogOpen}
           defaultUserId={recordDialogPreset?.userId}
           defaultDate={recordDialogPreset?.workDate}
-          onSuccess={async () => {
-            await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-            refetch();
-          }}
         />
 
         {/* Check-In Dialog */}
-        <CheckInDialog
-          open={checkInOpen}
-          onOpenChange={setCheckInOpen}
-          onSuccess={async () => {
-            await queryClient.invalidateQueries({ queryKey: ['attendance'] });
-            refetch();
-          }}
-        />
+        <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
       </Card>
     </TooltipProvider>
   );

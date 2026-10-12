@@ -19,6 +19,9 @@ export function PersonalInfoCard({
   canEdit = true,
   className,
 }: PersonalInfoCardProps) {
+  const [showIdCard, setShowIdCard] = useState(false);
+  const [showBankAccount, setShowBankAccount] = useState(false);
+
   // CRITICAL RULE 4.1: Check if 'profile' key exists in user object
   if (!('profile' in user) || user.profile === undefined) {
     // Viewer doesn't have permission to see profile -> completely hide card
@@ -36,9 +39,6 @@ export function PersonalInfoCard({
       !profile.address &&
       !profile.bankAccount &&
       !profile.bankName);
-
-  const [showIdCard, setShowIdCard] = useState(false);
-  const [showBankAccount, setShowBankAccount] = useState(false);
 
   return (
     <Card className={cn('border border-border shadow-xs flex flex-col', className)}>

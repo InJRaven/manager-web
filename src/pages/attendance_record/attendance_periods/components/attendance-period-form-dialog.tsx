@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -44,13 +44,17 @@ import {
 } from '../schemas';
 import { AttendancePeriodWarningDialog } from './attendance-period-warning-dialog';
 import { QuickMoneyInput } from '@/pages/salaries/common/components/quick-money-input';
+import {
+  useCreateAttendancePeriod,
+  useUpdateAttendancePeriod,
+} from '../api';
 
 interface Props {
   period: AttendancePeriod | null; // null for Create, AttendancePeriod for Edit
   cloneSource?: AttendancePeriod | null; // When copying from an existing period
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
   latestPeriod?: AttendancePeriod | null; // For "Sao chép từ kỳ trước" button
 }
 
@@ -63,6 +67,8 @@ export function AttendancePeriodFormDialog({
   latestPeriod,
 }: Props) {
   const isEdit = Boolean(period);
+  const createPeriod = useCreateAttendancePeriod();
+  const updatePeriod = useUpdateAttendancePeriod();
 
   // Form states
   const [payMonth, setPayMonth] = useState<number>(new Date().getMonth() + 1);
@@ -253,7 +259,7 @@ export function AttendancePeriodFormDialog({
           note: data.note || null,
         };
 
-        await api.post('/attendance/periods', payload);
+        await createPeriod.mutateAsync(payload);
         toast.success(
           `Đã tạo kỳ tính lương Tháng ${data.payMonth}/${data.payYear} thành công.`,
         );
@@ -292,7 +298,7 @@ export function AttendancePeriodFormDialog({
           return;
         }
 
-        await api.patch(`/attendance/periods/${period.id}`, patchBody);
+        await updatePeriod.mutateAsync({ id: period.id, dto: patchBody });
         toast.success(
           `Đã cập nhật kỳ tính lương Tháng ${period.payMonth}/${period.payYear} thành công.`,
         );
@@ -300,11 +306,12 @@ export function AttendancePeriodFormDialog({
 
       setIsWarningOpen(false);
       onOpenChange(false);
-      onSuccess();
-    } catch (error: any) {
-      const respData = error?.response?.data;
-      const code = respData?.code;
-      const status = error?.response?.status;
+      onSuccess?.();
+    } catch (error) {
+      const { code, status, errors, message } = parseApiError(
+        error,
+        'Có lỗi xảy ra khi lưu kỳ tính lương. Vui lòng thử lại.',
+      );
 
       if (code === 'DUPLICATE_RESOURCE' || status === 409) {
         setFieldErrors((prev) => ({
@@ -319,12 +326,10 @@ export function AttendancePeriodFormDialog({
         }));
       } else if (code === 'PERIOD_NOTHING_TO_UPDATE') {
         toast.info('Không có thay đổi nào để cập nhật.');
-      } else if (status === 400 && respData?.errors) {
-        setFieldErrors(respData.errors);
+      } else if (status === 400 && errors) {
+        setFieldErrors(errors);
       } else {
-        toast.error(
-          respData?.message || 'Có lỗi xảy ra khi lưu kỳ tính lương. Vui lòng thử lại.',
-        );
+        toast.error(message);
       }
     } finally {
       setIsSubmitting(false);

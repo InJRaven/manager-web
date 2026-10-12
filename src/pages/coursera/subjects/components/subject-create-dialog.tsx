@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CreateSubjectDto, SubjectLink } from '../types';
-import { api } from '@/lib/axios.config';
+import { useCreateSubject } from '../api';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,13 +20,14 @@ import { BookOpen, Loader2, AlertCircle } from 'lucide-react';
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function SubjectCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const [code, setCode] = useState('');
   const [links, setLinks] = useState<SubjectLink[]>([{ label: '', url: '' }]);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createMutation = useCreateSubject();
+  const isSubmitting = createMutation.isPending;
   const [error, setError] = useState('');
 
   const validate = () => {
@@ -48,7 +49,6 @@ export function SubjectCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       return;
     }
     setError('');
-    setIsSubmitting(true);
 
     try {
       const validLinks = links.filter((l) => l.url && l.url.trim().length > 0);
@@ -59,9 +59,9 @@ export function SubjectCreateDialog({ open, onOpenChange, onSuccess }: Props) {
           url: l.url.trim(),
         })),
       };
-      await api.post('/coursera/subjects', payload);
+      await createMutation.mutateAsync(payload);
       toast.success('Course created successfully');
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
       setCode('');
       setLinks([{ label: '', url: '' }]);
@@ -72,8 +72,6 @@ export function SubjectCreateDialog({ open, onOpenChange, onSuccess }: Props) {
       } else {
         setError(e?.response?.data?.message || 'An error occurred while creating course.');
       }
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

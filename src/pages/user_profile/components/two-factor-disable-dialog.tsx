@@ -19,12 +19,12 @@ import {
   ShieldOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { profileService } from '../services/profile-service';
+import { useDisableTwoFactor } from '../api';
 
 interface TwoFactorDisableDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function TwoFactorDisableDialog({
@@ -32,6 +32,7 @@ export function TwoFactorDisableDialog({
   onOpenChange,
   onSuccess,
 }: TwoFactorDisableDialogProps) {
+  const { mutateAsync: disable2fa } = useDisableTwoFactor();
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -53,14 +54,14 @@ export function TwoFactorDisableDialog({
     setErrorMessage(null);
 
     try {
-      await profileService.disable2fa({
+      await disable2fa({
         password: password.trim(),
         code: code.trim(),
       });
 
       toast.success('Đã tắt xác thực hai lớp (2FA) thành công.');
       handleClose();
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       console.error('Disable 2FA error:', err);
       const status = err?.response?.status;

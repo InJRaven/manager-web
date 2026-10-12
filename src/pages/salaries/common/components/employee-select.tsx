@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useApiQuery } from '@/hooks/use-api-query';
+import { queryKeys } from '@/lib/query-keys';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -74,7 +75,7 @@ export function EmployeeSelect({
 
   // Fetch users from /users
   const { data: usersData, isLoading, isFetching } = useApiQuery<any>(
-    ['users', 'employee-select-list', includeInactiveUsers, debouncedSearch],
+    queryKeys.users.list({ scope: 'employee-select', ...queryParams }),
     '/users',
     {
       params: queryParams,

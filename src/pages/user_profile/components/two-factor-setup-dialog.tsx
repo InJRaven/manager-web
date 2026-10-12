@@ -27,13 +27,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { profileService } from '../services/profile-service';
+import { useEnableTwoFactor, useSetupTwoFactor } from '../api';
 import { TwoFactorSetupResponse } from '../types';
 
 interface TwoFactorSetupDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function TwoFactorSetupDialog({
@@ -41,6 +41,8 @@ export function TwoFactorSetupDialog({
   onOpenChange,
   onSuccess,
 }: TwoFactorSetupDialogProps) {
+  const { mutateAsync: setup2fa } = useSetupTwoFactor();
+  const { mutateAsync: enable2fa } = useEnableTwoFactor();
   // Step 1: setup/scan, Step 2: recovery codes display
   const [step, setStep] = useState<'setup' | 'recovery'>('setup');
   // Setup display mode: QR code (default) or Manual Secret Key
@@ -68,7 +70,7 @@ export function TwoFactorSetupDialog({
     setVerifyError(null);
     setVerificationCode('');
     try {
-      const data = await profileService.setup2fa();
+      const data = await setup2fa();
       setSetupData(data);
       setSecondsLeft(data.expiresInSeconds || 600);
     } catch (err: any) {
@@ -148,7 +150,7 @@ export function TwoFactorSetupDialog({
     setVerifyError(null);
 
     try {
-      const res = await profileService.enable2fa(verificationCode.trim());
+      const res = await enable2fa(verificationCode.trim());
       // Successfully enabled -> Transition immediately to Recovery Codes display
       setRecoveryCodes(res.recoveryCodes || []);
       setStep('recovery');
@@ -231,7 +233,7 @@ export function TwoFactorSetupDialog({
   const handleFinish = () => {
     if (!hasConfirmedSaved) return;
     onOpenChange(false);
-    onSuccess();
+    onSuccess?.();
   };
 
   return (

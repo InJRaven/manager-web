@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
-import { keepPreviousData, useQueryClient } from '@tanstack/react-query';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -26,8 +25,9 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useUserOptions } from '@/hooks/use-user-options';
+import { useSubjectOptions } from '@/pages/coursera/subjects/api';
+import { useCustomerOrders, useUpdateCustomerOrder } from '../api';
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard';
 import { useDebounce } from '@/hooks/use-debounce';
 import { useMinDelay } from '@/hooks/use-min-delay';
@@ -60,10 +60,8 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  AssigneeOption,
   CredentialStatus,
   CustomerOrderItem,
-  CustomerOrderListResponse,
   CustomerOrderSortBy,
   formatCurrencyVND,
   SubjectOption,
@@ -194,29 +192,28 @@ function NoteCell({
 }: {
   order: CustomerOrderItem;
   canUpdate: boolean;
-  onSaved: () => void;
+  onSaved?: () => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const [noteText, setNoteText] = useState(order.note || '');
-  const [isSaving, setIsSaving] = useState(false);
+  const updateMutation = useUpdateCustomerOrder();
+  const isSaving = updateMutation.isPending;
 
   useEffect(() => {
     setNoteText(order.note || '');
   }, [order.note, isOpen]);
 
   const handleSave = async () => {
-    setIsSaving(true);
     try {
-      await api.patch(`/coursera/customer-orders/${order.id}`, {
-        note: noteText.trim() || null,
+      await updateMutation.mutateAsync({
+        id: order.id,
+        dto: { note: noteText.trim() || null },
       });
       toast.success(`Note updated for order #${order.id}`);
       setIsOpen(false);
-      onSaved();
+      onSaved?.();
     } catch {
       toast.error('Failed to update note.');
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -355,7 +352,7 @@ export function CustomerOrderTable({
   onClearAccountFilter,
 }: CustomerOrderTableProps) {
   const { can, isAdmin } = useAuth();
-  const queryClient = useQueryClient();
+  const { mutateAsync: updateOrder } = useUpdateCustomerOrder();
 
   const canCreate = can('customer_orders:create') || isAdmin;
   const canUpdate = can('customer_orders:update') || isAdmin;
@@ -404,26 +401,12 @@ export function CustomerOrderTable({
     filterAccountId,
   ]);
 
-  // Fetch subjects for course filter dropdown
-  const { data: subjectsData } = useApiQuery<
-    { items?: SubjectOption[] } | SubjectOption[]
-  >(['coursera', 'subjects', 'options'], '/coursera/subjects?limit=100', {
-    staleTime: 10 * 60 * 1000,
-  });
-  const subjects: SubjectOption[] = Array.isArray(subjectsData)
-    ? subjectsData
-    : (subjectsData as any)?.items || [];
+  // Fetch subjects for course filter dropdown (shared cache)
+  const { subjects: subjectItems } = useSubjectOptions();
+  const subjects: SubjectOption[] = subjectItems;
 
   // Fetch assignees for assignee filter dropdown
-  const { data: usersData } = useApiQuery<
-    { items?: AssigneeOption[] } | AssigneeOption[]
-  >(['users', 'assignee-options'], '/users?limit=100', {
-    staleTime: 10 * 60 * 1000,
-    enabled: canViewUsers,
-  });
-  const assignees: AssigneeOption[] = Array.isArray(usersData)
-    ? usersData
-    : (usersData as any)?.items || [];
+  const { users: assignees } = useUserOptions({ enabled: canViewUsers });
 
   // Construct query parameters
   const queryParams = useMemo(() => {
@@ -497,16 +480,7 @@ export function CustomerOrderTable({
   ]);
 
   // Main Data Query - Note: NO POLLING
-  const { data, isLoading, isFetching, refetch } =
-    useApiQuery<CustomerOrderListResponse>(
-      ['coursera', 'customer-orders', queryParams],
-      '/coursera/customer-orders',
-      {
-        params: queryParams,
-        placeholderData: keepPreviousData,
-        staleTime: 0,
-      },
-    );
+  const { data, isLoading, isFetching, refetch } = useCustomerOrders(queryParams);
 
   // Minimum duration skeleton handling (initial load: 800ms, search/filter: 650ms)
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -721,18 +695,13 @@ export function CustomerOrderTable({
             checkedColor="data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
             onToggle={async (newVal) => {
               try {
-                await api.patch(
-                  `/coursera/customer-orders/${row.original.id}`,
-                  {
-                    isCompleted: newVal,
-                  },
-                );
+                await updateOrder({
+                  id: row.original.id,
+                  dto: { isCompleted: newVal },
+                });
                 toast.success(
                   `Order #${row.original.id} marked as ${newVal ? 'completed' : 'incomplete'}`,
                 );
-                queryClient.invalidateQueries({
-                  queryKey: ['coursera', 'customer-orders'],
-                });
               } catch {
                 toast.error('Failed to update completion status.');
                 throw new Error();
@@ -764,18 +733,13 @@ export function CustomerOrderTable({
             checkedColor="data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600"
             onToggle={async (newVal) => {
               try {
-                await api.patch(
-                  `/coursera/customer-orders/${row.original.id}`,
-                  {
-                    hasCertificate: newVal,
-                  },
-                );
+                await updateOrder({
+                  id: row.original.id,
+                  dto: { hasCertificate: newVal },
+                });
                 toast.success(
                   `Order #${row.original.id} certificate ${newVal ? 'marked' : 'unmarked'}`,
                 );
-                queryClient.invalidateQueries({
-                  queryKey: ['coursera', 'customer-orders'],
-                });
               } catch {
                 toast.error('Failed to update certificate status.');
                 throw new Error();
@@ -805,18 +769,13 @@ export function CustomerOrderTable({
             checkedColor="data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600"
             onToggle={async (newVal) => {
               try {
-                await api.patch(
-                  `/coursera/customer-orders/${row.original.id}`,
-                  {
-                    isPaid: newVal,
-                  },
-                );
+                await updateOrder({
+                  id: row.original.id,
+                  dto: { isPaid: newVal },
+                });
                 toast.success(
                   `Order #${row.original.id} marked as ${newVal ? 'paid' : 'unpaid'}`,
                 );
-                queryClient.invalidateQueries({
-                  queryKey: ['coursera', 'customer-orders'],
-                });
               } catch {
                 toast.error('Failed to update payment status.');
                 throw new Error();
@@ -835,15 +794,7 @@ export function CustomerOrderTable({
         minSize: 150,
         header: () => <span>Note</span>,
         cell: ({ row }) => (
-          <NoteCell
-            order={row.original}
-            canUpdate={canUpdate}
-            onSaved={() => {
-              queryClient.invalidateQueries({
-                queryKey: ['coursera', 'customer-orders'],
-              });
-            }}
-          />
+          <NoteCell order={row.original} canUpdate={canUpdate} />
         ),
       },
 
@@ -869,7 +820,7 @@ export function CustomerOrderTable({
           ),
       },
     ];
-  }, [pagination.pageIndex, pagination.pageSize, canUpdate]);
+  }, [pagination.pageIndex, pagination.pageSize, canUpdate, updateOrder]);
 
   // TanStack Table Instance
   const table = useReactTable({
@@ -1165,26 +1116,10 @@ export function CustomerOrderTable({
           }
         }}
         order={editOrder}
-        onSuccess={() => {
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-orders'],
-          });
-        }}
       />
 
       {/* 2-Step Import Dialog */}
-      <CustomerOrderImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        onSuccess={() => {
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-orders'],
-          });
-          queryClient.invalidateQueries({
-            queryKey: ['coursera', 'customer-accounts'],
-          });
-        }}
-      />
+      <CustomerOrderImportDialog open={importOpen} onOpenChange={setImportOpen} />
     </>
   );
 }

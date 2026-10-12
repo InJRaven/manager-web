@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/auth/context/auth-context';
 import {
   Toolbar,
@@ -7,11 +7,8 @@ import {
   ToolbarHeading,
   ToolbarPageTitle,
 } from '@/partials/common/toolbar';
-import { useQueryClient } from '@tanstack/react-query';
 import { Plus, RefreshCw, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Container } from '@/components/common/container';
@@ -25,13 +22,23 @@ import { findItemInTree } from './tree-utils';
 import {
   AdminMenuItem,
   CreateMenuItemDto,
-  PermissionOption,
   UpdateMenuItemDto,
 } from './types';
+import {
+  useAdminMenuTree,
+  useCreateMenuItem,
+  useDeleteMenuItem,
+  useMenuPermissionOptions,
+  useReorderMenu,
+  useUpdateMenuItem,
+} from './api';
 
 export function MenuPage() {
   const { can, hasRole, isAdmin } = useAuth();
-  const queryClient = useQueryClient();
+  const createMutation = useCreateMenuItem();
+  const updateMutation = useUpdateMenuItem();
+  const reorderMutation = useReorderMenu();
+  const deleteMutation = useDeleteMenuItem();
 
   const canManage = can('menus:manage') || hasRole('admin') || isAdmin;
 
@@ -41,21 +48,13 @@ export function MenuPage() {
   const [deleteItem, setDeleteItem] = useState<AdminMenuItem | null>(null);
 
   const {
-    data: menuTree = [],
+    data: menuTree = [] as AdminMenuItem[],
     isLoading: isTreeLoading,
     isFetching: isTreeFetching,
     refetch: refetchTree,
-  } = useApiQuery<AdminMenuItem[]>(['menus', 'admin'], '/menu/admin', {
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-  });
+  } = useAdminMenuTree();
 
-  const { data: permissions = [], isLoading: isPermsLoading } = useApiQuery<
-    PermissionOption[]
-  >(['menus', 'admin', 'permissions'], '/menu/admin/permissions', {
-    staleTime: 10 * 60 * 1000,
-    retry: false,
-  });
+  const { data: permissions = [], isLoading: isPermsLoading } = useMenuPermissionOptions();
 
   // Minimum duration skeleton handling (initial load: 800ms, refresh: 650ms)
   const { showInitialSkeleton, isTableLoading: isPageRefreshing } = useMinDelay({
@@ -76,13 +75,6 @@ export function MenuPage() {
     }
   }, [menuTree, selectedId, isCreateMode]);
 
-  const invalidateAllMenus = useCallback(async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['menus', 'admin'] }),
-      queryClient.invalidateQueries({ queryKey: ['menus', 'sidebar'] }),
-    ]);
-  }, [queryClient]);
-
   const handleSelectItem = (item: AdminMenuItem) => {
     setSelectedId(item.id);
     setIsCreateMode(false);
@@ -100,9 +92,8 @@ export function MenuPage() {
   };
 
   const handleSaveCreate = async (dto: CreateMenuItemDto) => {
-    const res = await api.post<AdminMenuItem>('/menu/admin', dto);
+    const res = await createMutation.mutateAsync(dto);
     toast.success('Menu item created successfully.');
-    await invalidateAllMenus();
     setIsCreateMode(false);
     if (res?.id) {
       setSelectedId(res.id);
@@ -110,29 +101,26 @@ export function MenuPage() {
   };
 
   const handleSaveUpdate = async (id: number, dto: UpdateMenuItemDto) => {
-    await api.patch(`/menu/admin/${id}`, dto);
+    await updateMutation.mutateAsync({ id, dto });
     toast.success('Menu item changes saved.');
-    await invalidateAllMenus();
   };
 
   const handleToggleActive = async (item: AdminMenuItem) => {
     const nextActive = !item.isActive;
-    await api.patch(`/menu/admin/${item.id}`, { isActive: nextActive });
+    await updateMutation.mutateAsync({ id: item.id, dto: { isActive: nextActive } });
     toast.success(
       nextActive
         ? `Enabled display for "${item.title || item.key}" in menu.`
         : `Hidden "${item.title || item.key}" from menu.`,
     );
-    await invalidateAllMenus();
   };
 
   const handleReorder = async (
     items: { id: number; parentId: number | null; sortOrder: number }[],
   ) => {
     try {
-      await api.patch('/menu/admin/order', { items });
+      await reorderMutation.mutateAsync(items);
       toast.success('Menu order updated successfully.');
-      await invalidateAllMenus();
     } catch (err: any) {
       const code = err?.response?.data?.code;
       if (code === 'MENU_TOO_DEEP') {
@@ -148,12 +136,11 @@ export function MenuPage() {
 
   const handleConfirmDelete = async (item: AdminMenuItem) => {
     try {
-      await api.delete(`/menu/admin/${item.id}`);
+      await deleteMutation.mutateAsync(item.id);
       toast.success(`Deleted item "${item.title || item.key}" successfully.`);
       if (selectedId === item.id) {
         setSelectedId(null);
       }
-      await invalidateAllMenus();
     } catch (err: any) {
       const code = err?.response?.data?.code;
       if (code === 'MENU_HAS_CHILDREN') {
@@ -166,9 +153,8 @@ export function MenuPage() {
   };
 
   const handleSwitchToDeactivate = async (item: AdminMenuItem) => {
-    await api.patch(`/menu/admin/${item.id}`, { isActive: false });
+    await updateMutation.mutateAsync({ id: item.id, dto: { isActive: false } });
     toast.success(`Hidden "${item.title || item.key}" from menu.`);
-    await invalidateAllMenus();
   };
 
   if (!canManage) {

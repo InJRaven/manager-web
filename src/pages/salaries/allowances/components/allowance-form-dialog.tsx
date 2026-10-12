@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Link } from 'react-router';
-import { api } from '@/lib/axios.config';
+import { useCreateAllowance, useUpdateAllowance } from '../../api';
 import { EmployeeSelect } from '../../common/components/employee-select';
 import { QuickMoneyInput } from '../../common/components/quick-money-input';
 import {
@@ -53,7 +53,7 @@ interface Props {
   editingItem?: AllowanceItem | null;
   targetUser?: SalaryUser | null;
   initialEffectiveDate?: string;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function AllowanceFormDialog({
@@ -65,6 +65,8 @@ export function AllowanceFormDialog({
   initialEffectiveDate,
   onSuccess,
 }: Props) {
+  const createAllowance = useCreateAllowance();
+  const updateAllowance = useUpdateAllowance();
   const [payrollLockDetails, setPayrollLockDetails] =
     useState<PayrollLockDetails | null>(null);
 
@@ -135,7 +137,7 @@ export function AllowanceFormDialog({
   const handleCreateSubmit = async (data: CreateAllowanceFormData) => {
     setIsSubmitting(true);
     try {
-      await api.post('/salaries/config/allowances', {
+      await createAllowance.mutateAsync({
         userId: data.userId,
         amount: data.amount,
         effectiveDate: data.effectiveDate,
@@ -148,7 +150,7 @@ export function AllowanceFormDialog({
           : 'Đã thêm mốc phụ cấp trách nhiệm mới thành công!',
       );
       onOpenChange(false);
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       if (handlePayrollLockError(err)) {
         return;
@@ -179,15 +181,18 @@ export function AllowanceFormDialog({
 
     setIsSubmitting(true);
     try {
-      await api.patch(`/salaries/config/allowances/${editingItem.id}`, {
-        amount: data.amount,
-        effectiveDate: data.effectiveDate,
-        note: data.note?.trim() || undefined,
+      await updateAllowance.mutateAsync({
+        id: editingItem.id,
+        dto: {
+          amount: data.amount,
+          effectiveDate: data.effectiveDate,
+          note: data.note?.trim() || undefined,
+        },
       });
 
       toast.success('Đã cập nhật sửa lỗi mức phụ cấp thành công!');
       onOpenChange(false);
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       if (handlePayrollLockError(err)) {
         return;

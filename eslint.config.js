@@ -25,4 +25,25 @@ export default tseslint.config(
       ...reactHooks.configs.recommended.rules,
     },
   },
+  {
+    // Architecture guard: UI components must not call HTTP directly.
+    // Use the feature's `api/` layer (queries/mutations hooks) instead.
+    files: ['src/pages/**/*.{ts,tsx}'],
+    ignores: ['src/pages/**/api/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@/lib/axios.config',
+              importNames: ['api', 'apiClient'],
+              message:
+                'Không gọi API trực tiếp trong component. Dùng hook trong thư mục api/ của feature (vd: useCreateViolation).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 );

@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useDeleteAllowance } from '../../api';
 import { PayrollLockDetails, SalaryUser } from '../../common/types';
 import {
   formatSalaryDate,
@@ -26,7 +26,7 @@ interface Props {
   item: AllowanceItem | null;
   user: SalaryUser | null;
   allHistory: AllowanceItem[];
-  onSuccess: () => void;
+  onSuccess?: () => void;
   onOpenAddModalWithDate?: (suggestedDate: string) => void;
 }
 
@@ -41,7 +41,8 @@ export function AllowanceDeleteDialog({
 }: Props) {
   const [payrollLockDetails, setPayrollLockDetails] =
     useState<PayrollLockDetails | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const deleteAllowance = useDeleteAllowance();
+  const isDeleting = deleteAllowance.isPending;
 
   if (!item) return null;
 
@@ -56,14 +57,13 @@ export function AllowanceDeleteDialog({
       : null;
 
   const handleDelete = async () => {
-    setIsDeleting(true);
     try {
-      await api.delete(`/salaries/config/allowances/${item.id}`);
+      await deleteAllowance.mutateAsync(item.id);
       toast.success(
         `Đã xóa thành công mức phụ cấp của ${user?.fullName || 'nhân viên'}!`,
       );
       onOpenChange(false);
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       const data = err?.response?.data;
       if (data?.code === 'ALLOWANCE_LOCKED_BY_PAYROLL' && data?.details) {
@@ -73,8 +73,6 @@ export function AllowanceDeleteDialog({
       toast.error(
         data?.message || 'Có lỗi xảy ra khi xóa bản ghi phụ cấp trách nhiệm.',
       );
-    } finally {
-      setIsDeleting(false);
     }
   };
 

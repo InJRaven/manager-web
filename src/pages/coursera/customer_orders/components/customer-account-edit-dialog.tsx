@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useUpdateCustomerAccount } from '../api';
 import { AlertTriangle, Eye, EyeOff, Loader2, Lock, Save, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,7 +27,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   account: CourseraAccount | null;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function CustomerAccountEditDialog({
@@ -36,6 +36,7 @@ export function CustomerAccountEditDialog({
   account,
   onSuccess,
 }: Props) {
+  const { mutateAsync: updateAccount } = useUpdateCustomerAccount();
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -108,13 +109,13 @@ export function CustomerAccountEditDialog({
         return;
       }
 
-      await api.patch(`/coursera/customer-accounts/${account.id}`, patchDto);
+      await updateAccount({ id: account.id, dto: patchDto });
       toast.success(
         values.passwordAction === 'change'
           ? `Updated account and changed password for ${orderCount} order(s).`
           : 'Account details updated successfully.',
       );
-      onSuccess();
+      onSuccess?.();
       onOpenChange(false);
     } catch (err: any) {
       const code = err?.response?.data?.code;

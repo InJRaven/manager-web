@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { keepPreviousData } from '@tanstack/react-query';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -39,12 +38,11 @@ import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useCollaborators } from '../api';
 import { useAuth } from '@/auth/context/auth-context';
 import {
   CollaboratorFilterParams,
   CollaboratorItem,
-  CollaboratorListResponse,
 } from '../types';
 import { CollaboratorDialog } from './collaborator-dialog';
 import { CollaboratorTableSkeleton } from './collaborator-table-skeleton';
@@ -152,15 +150,7 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
     isLoading: isQueryLoading,
     isFetching,
     refetch,
-  } = useApiQuery<CollaboratorListResponse>(
-    ['collaborators', queryParams],
-    '/collaborators',
-    {
-      params: queryParams,
-      placeholderData: keepPreviousData,
-      enabled: canViewCollaborators,
-    },
-  );
+  } = useCollaborators(queryParams, { enabled: canViewCollaborators });
 
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
     isLoading: isQueryLoading,
@@ -619,7 +609,6 @@ export function CollaboratorTable({ canManage: canManageProp }: Props) {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
         collaborator={selectedCollaborator}
-        onSuccess={() => refetch()}
       />
     </DataGrid>
   );

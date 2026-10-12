@@ -30,7 +30,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/auth/context/auth-context';
-import { useApiQuery } from '@/hooks/use-api-query';
 import { useMinDelay } from '@/hooks/use-min-delay';
 import {
   Tooltip,
@@ -44,6 +43,7 @@ import { ShiftTableSkeleton } from './shift-table-skeleton';
 import { ShiftFormDialog } from './shift-form-dialog';
 import { ShiftDeleteDialog } from './shift-delete-dialog';
 import { ShiftStatusDialog } from './shift-status-dialog';
+import { useShifts } from '../api';
 
 export function ShiftTable() {
   const { can, isAdmin, hasRole } = useAuth();
@@ -65,9 +65,7 @@ export function ShiftTable() {
     isLoading,
     isFetching,
     refetch,
-  } = useApiQuery<Shift[]>(['shifts', 'list'], '/shifts', {
-    staleTime: 30 * 1000,
-  });
+  } = useShifts();
 
   // Min-delay handling for polished UX
   const { showInitialSkeleton, isTableLoading } = useMinDelay({
@@ -499,7 +497,6 @@ export function ShiftTable() {
           shift={formShift}
           open={isFormOpen}
           onOpenChange={setIsFormOpen}
-          onSuccess={() => refetch()}
         />
 
         {/* Delete Dialog */}
@@ -507,7 +504,6 @@ export function ShiftTable() {
           shift={deleteShift}
           open={Boolean(deleteShift)}
           onOpenChange={(open) => !open && setDeleteShift(null)}
-          onSuccess={() => refetch()}
         />
 
         {/* Status Toggle Dialog */}
@@ -515,7 +511,6 @@ export function ShiftTable() {
           shift={statusShift}
           open={Boolean(statusShift)}
           onOpenChange={(open) => !open && setStatusShift(null)}
-          onSuccess={() => refetch()}
         />
       </Card>
     </TooltipProvider>

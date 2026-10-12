@@ -26,7 +26,7 @@ import {
   Sun,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { api } from '@/lib/axios.config';
+import { useCreateShiftRates, useUpdateShiftRate } from '../../api';
 import { EmployeeSelect } from '../../common/components/employee-select';
 import { QuickMoneyInput } from '../../common/components/quick-money-input';
 import {
@@ -38,7 +38,7 @@ import {
   getDefaultNextMonthEffectiveDate,
 } from '../../common/formatters';
 import { PayrollLockedDialog } from '../../common/components/payroll-locked-dialog';
-import { ShiftRateDayType, ShiftRateItem } from '../types';
+import { CreateShiftRateDto, ShiftRateDayType, ShiftRateItem } from '../types';
 import {
   CreateShiftRatesFormData,
   createShiftRatesSchema,
@@ -54,7 +54,7 @@ interface Props {
   targetUser?: SalaryUser | null;
   defaultDayType?: ShiftRateDayType;
   initialEffectiveDate?: string;
-  onSuccess: () => void;
+  onSuccess?: () => void;
 }
 
 export function ShiftRateFormDialog({
@@ -67,6 +67,8 @@ export function ShiftRateFormDialog({
   initialEffectiveDate,
   onSuccess,
 }: Props) {
+  const createShiftRates = useCreateShiftRates();
+  const updateShiftRate = useUpdateShiftRate();
   const [payrollLockDetails, setPayrollLockDetails] =
     useState<PayrollLockDetails | null>(null);
 
@@ -138,35 +140,31 @@ export function ShiftRateFormDialog({
     let failedDayType: string | null = null;
     setIsSubmitting(true);
 
-    try {
-      // 1. Post Weekday rate if selected
-      if (data.hasWeekday && data.weekdayRate !== undefined) {
-        await api.post('/salaries/config/shift-rates', {
-          userId: data.userId,
-          ratePerCa: data.weekdayRate,
-          dayType: 'weekday',
-          effectiveDate: data.effectiveDate,
-          note: data.note?.trim() || undefined,
-        });
-        successCount++;
-      }
+    const note = data.note?.trim() || undefined;
+    const dtos: CreateShiftRateDto[] = [];
+    // 1. Weekday rate if selected
+    if (data.hasWeekday && data.weekdayRate !== undefined) {
+      dtos.push({
+        userId: data.userId,
+        ratePerCa: data.weekdayRate,
+        dayType: 'weekday',
+        effectiveDate: data.effectiveDate,
+        note,
+      });
+    }
+    // 2. Sunday rate if selected
+    if (data.hasSunday && data.sundayRate !== undefined) {
+      dtos.push({
+        userId: data.userId,
+        ratePerCa: data.sundayRate,
+        dayType: 'sunday',
+        effectiveDate: data.effectiveDate,
+        note,
+      });
+    }
 
-      // 2. Post Sunday rate if selected
-      if (data.hasSunday && data.sundayRate !== undefined) {
-        try {
-          await api.post('/salaries/config/shift-rates', {
-            userId: data.userId,
-            ratePerCa: data.sundayRate,
-            dayType: 'sunday',
-            effectiveDate: data.effectiveDate,
-            note: data.note?.trim() || undefined,
-          });
-          successCount++;
-        } catch (err: any) {
-          failedDayType = 'Chủ nhật';
-          throw err;
-        }
-      }
+    try {
+      successCount = await createShiftRates.mutateAsync(dtos);
 
       toast.success(
         successCount > 1
@@ -174,8 +172,13 @@ export function ShiftRateFormDialog({
           : 'Đã thêm đơn giá ca mới thành công!',
       );
       onOpenChange(false);
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
+      successCount = err?.createdCount ?? 0;
+      if (err?.failedDto?.dayType === 'sunday') {
+        failedDayType = 'Chủ nhật';
+      }
+
       if (handlePayrollLockError(err)) {
         return;
       }
@@ -193,7 +196,7 @@ export function ShiftRateFormDialog({
           `Đã lưu đơn giá Ngày thường, nhưng đơn giá ${failedDayType} bị lỗi: ${resData?.message || 'Lỗi không xác định'}.`,
         );
         onOpenChange(false);
-        onSuccess();
+        onSuccess?.();
         return;
       }
 
@@ -214,15 +217,18 @@ export function ShiftRateFormDialog({
 
     setIsSubmitting(true);
     try {
-      await api.patch(`/salaries/config/shift-rates/${editingItem.id}`, {
-        ratePerCa: data.ratePerCa,
-        effectiveDate: data.effectiveDate,
-        note: data.note?.trim() || undefined,
+      await updateShiftRate.mutateAsync({
+        id: editingItem.id,
+        dto: {
+          ratePerCa: data.ratePerCa,
+          effectiveDate: data.effectiveDate,
+          note: data.note?.trim() || undefined,
+        },
       });
 
       toast.success('Đã cập nhật sửa lỗi đơn giá ca thành công!');
       onOpenChange(false);
-      onSuccess();
+      onSuccess?.();
     } catch (err: any) {
       if (handlePayrollLockError(err)) {
         return;

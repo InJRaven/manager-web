@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import { api } from '@/lib/axios.config';
 import {
   Dialog,
   DialogBody,
@@ -30,6 +28,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { formatRoleName, UserListItem } from '../types';
+import { useUserDetail } from '../api';
 
 interface Props {
   user: UserListItem | null;
@@ -100,28 +99,11 @@ export function UserDetailsDialog({
   canCreate,
   isSelf,
 }: Props) {
-  const [detailedUser, setDetailedUser] = useState<any>(null);
-  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-
-  useEffect(() => {
-    if (user && open) {
-      setIsLoadingDetail(true);
-      api
-        .get(`/users/${user.id}`)
-        .then((res) => {
-          setDetailedUser(res.data);
-        })
-        .catch((err) => {
-          console.error('Failed to fetch user details:', err);
-          setDetailedUser(null);
-        })
-        .finally(() => {
-          setIsLoadingDetail(false);
-        });
-    } else {
-      setDetailedUser(null);
-    }
-  }, [user, open]);
+  // Full record incl. `profile` when permitted; on error we fall back to the table row
+  const { data: detailedUser = null, isLoading: isLoadingDetail } = useUserDetail(
+    user?.id,
+    { enabled: open && Boolean(user) },
+  );
 
   if (!user) return null;
 
