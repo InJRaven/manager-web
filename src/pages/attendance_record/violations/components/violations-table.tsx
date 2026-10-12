@@ -60,13 +60,26 @@ interface UserOption {
   username: string;
 }
 
+const pad2 = (n: number) => n.toString().padStart(2, '0');
+
+function getCurrentMonthRange() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  const lastDay = new Date(y, m + 1, 0).getDate();
+  return {
+    from: `${y}-${pad2(m + 1)}-01`,
+    to: `${y}-${pad2(m + 1)}-${pad2(lastDay)}`,
+  };
+}
+
 export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
   const { can, isAdmin, hasRole } = useAuth();
   const canManage = can('violations:manage') || hasRole('admin') || isAdmin;
 
   // Filter States: date range & employee
-  const [from, setFrom] = useState<string>('');
-  const [to, setTo] = useState<string>('');
+  const [from, setFrom] = useState<string>(() => getCurrentMonthRange().from);
+  const [to, setTo] = useState<string>(() => getCurrentMonthRange().to);
   const [selectedUserId, setSelectedUserId] = useState<string>('all');
 
   // Dialog States
@@ -146,12 +159,9 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
 
   // Quick Filter: "Tháng này"
   const handleFilterCurrentMonth = () => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = (now.getMonth() + 1).toString().padStart(2, '0');
-    const lastDay = new Date(y, now.getMonth() + 1, 0).getDate();
-    setFrom(`${y}-${m}-01`);
-    setTo(`${y}-${m}-${lastDay.toString().padStart(2, '0')}`);
+    const r = getCurrentMonthRange();
+    setFrom(r.from);
+    setTo(r.to);
   };
 
   // Quick Filter: "Kỳ lương hiện tại" (common rule: 26th prev month to 25th this month)
@@ -325,18 +335,16 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
                   >
                     Kỳ lương hiện tại
                   </Button>
-                  {(from || to || selectedUserId !== 'all' || search) && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleClearFilters}
-                      className="h-8 text-xs px-2 text-muted-foreground hover:text-foreground"
-                      title="Xóa bộ lọc"
-                    >
-                      Xóa lọc
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleClearFilters}
+                    className="h-8 text-xs px-2 text-muted-foreground hover:text-foreground"
+                    title="Xem toàn bộ lịch sử, bỏ mọi bộ lọc"
+                  >
+                    Tất cả
+                  </Button>
                 </div>
               </div>
 

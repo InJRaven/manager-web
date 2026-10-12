@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '@/lib/axios.config';
+import { useApiMutation } from '@/hooks/use-api-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,6 +29,13 @@ export function ViolationDeleteDialog({
 }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Tự động invalidate cache ['violations'] khi xóa thành công
+  const deleteMutation = useApiMutation<unknown, number>(
+    'delete',
+    (id) => `/violations/${id}`,
+    { invalidateKeys: [['violations']] },
+  );
+
   if (!violation) return null;
 
   const handleDelete = async () => {
@@ -36,7 +43,7 @@ export function ViolationDeleteDialog({
 
     try {
       // DELETE /violations/:id -> 204 No Content
-      await api.delete(`/violations/${violation.id}`);
+      await deleteMutation.mutateAsync(violation.id);
       toast.success(
         `Đã xóa vi phạm của nhân viên "${violation.user.fullName}" thành công.`,
       );

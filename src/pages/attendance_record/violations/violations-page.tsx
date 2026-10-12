@@ -116,10 +116,8 @@ export function ViolationsPage() {
         open={isCreateOpen}
         onOpenChange={setIsCreateOpen}
         violation={null}
-        onSuccess={() => {
-          // Trigger tab refresh
-          window.dispatchEvent(new CustomEvent('violation-created'));
-        }}
+        // Cache ['violations'] được invalidate tự động bởi useApiMutation trong dialog
+        onSuccess={() => undefined}
       />
     </Container>
   );

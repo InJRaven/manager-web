@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react';
-import { api } from '@/lib/axios.config';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,7 +27,7 @@ import {
   Lock,
   Save,
 } from 'lucide-react';
-import { useApiQuery } from '@/hooks/use-api-query';
+import { useApiQuery, useApiMutation } from '@/hooks/use-api-query';
 import {
   ViolationItem,
   CreateViolationDto,
@@ -72,6 +71,18 @@ export function ViolationFormDialog({
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Tự động invalidate cache ['violations'] khi ghi/sửa thành công
+  const createMutation = useApiMutation<unknown, CreateViolationDto>(
+    'post',
+    '/violations',
+    { invalidateKeys: [['violations']] },
+  );
+  const updateMutation = useApiMutation<unknown, UpdateViolationDto>(
+    'patch',
+    `/violations/${violation?.id ?? ''}`,
+    { invalidateKeys: [['violations']] },
+  );
 
   // Fetch users for dropdown (includes both active and locked/inactive users)
   // Backend returns all users without requiring isActive=true filter
@@ -184,7 +195,7 @@ export function ViolationFormDialog({
           description: description.trim(),
         };
 
-        await api.post('/violations', payload);
+        await createMutation.mutateAsync(payload);
         toast.success('Đã ghi biên bản vi phạm kỷ luật thành công.');
       } else if (violation) {
         // PATCH /violations/:id
@@ -213,7 +224,7 @@ export function ViolationFormDialog({
           return;
         }
 
-        await api.patch(`/violations/${violation.id}`, patchBody);
+        await updateMutation.mutateAsync(patchBody);
         toast.success('Đã cập nhật bản ghi vi phạm thành công.');
       }
 
