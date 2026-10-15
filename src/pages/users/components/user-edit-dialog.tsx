@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { parseApiError } from '@/lib/api-error';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -491,11 +492,11 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                   {/* Hire Date */}
                   <div className="flex flex-col gap-1 sm:col-span-2">
                     <Label className="text-xs font-semibold">Hire Date</Label>
-                    <Input
-                      type="date"
+                    <DatePicker
                       value={hireDate}
-                      onChange={(e) => setHireDate(e.target.value)}
-                      className="h-9 text-xs font-mono max-w-xs"
+                      onChange={setHireDate}
+                      className="h-9 text-xs max-w-xs"
+                      clearable
                       disabled={isSubmitting}
                     />
                   </div>
@@ -632,11 +633,10 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                         <Label className="text-xs font-semibold">
                           Date of Birth
                         </Label>
-                        <Input
-                          type="date"
+                        <DatePicker
                           value={dateOfBirth}
-                          onChange={(e) => {
-                            setDateOfBirth(e.target.value);
+                          onChange={(v) => {
+                            setDateOfBirth(v);
                             if (fieldErrors.dateOfBirth) {
                               setFieldErrors((prev) => ({
                                 ...prev,
@@ -644,11 +644,10 @@ export function UserEditDialog({ user, open, onOpenChange, onSuccess }: Props) {
                               }));
                             }
                           }}
-                          className={`h-9 text-xs font-mono ${
-                            fieldErrors.dateOfBirth
-                              ? 'border-destructive focus-visible:ring-destructive/30'
-                              : ''
-                          }`}
+                          disableFuture
+                          clearable
+                          invalid={!!fieldErrors.dateOfBirth}
+                          className="h-9 text-xs"
                           disabled={isSubmitting}
                         />
                         {fieldErrors.dateOfBirth && (

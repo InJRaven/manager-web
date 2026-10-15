@@ -9,6 +9,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -322,19 +323,17 @@ export function AttendanceBulkForm({
           <div className="flex items-center gap-2">
             <Calendar className="size-4 text-primary shrink-0" />
             <span className="text-xs font-semibold text-foreground">Khoảng ngày:</span>
-            <Input
-              type="date"
+            <DatePicker
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="h-8 w-32 text-xs font-mono px-2"
+              onChange={(v) => v && setStartDate(v)}
+              className="h-8 w-34 text-xs"
             />
             <span className="text-xs text-muted-foreground">→</span>
-            <Input
-              type="date"
+            <DatePicker
               value={endDate}
               min={startDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="h-8 w-32 text-xs font-mono px-2"
+              onChange={(v) => v && setEndDate(v)}
+              className="h-8 w-34 text-xs"
             />
           </div>
 

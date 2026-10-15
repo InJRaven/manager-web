@@ -11,13 +11,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   AlertCircle,
   Award,
-  Calendar,
   Loader2,
   Lock,
   MinusCircle,
@@ -332,15 +331,20 @@ export function AllowanceFormDialog({
                   <Label htmlFor="effectiveDate" className="text-xs font-semibold">
                     Ngày bắt đầu có hiệu lực <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="effectiveDate"
-                      type="date"
-                      {...createForm.register('effectiveDate')}
-                      className="text-xs font-mono pr-9"
-                    />
-                    <Calendar className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={createForm.control}
+                    name="effectiveDate"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="effectiveDate"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        invalid={!!createForm.formState.errors.effectiveDate}
+                        className="text-xs"
+                      />
+                    )}
+                  />
                   {createForm.formState.errors.effectiveDate && (
                     <p className="text-[11px] text-destructive">
                       {createForm.formState.errors.effectiveDate.message}
@@ -434,15 +438,20 @@ export function AllowanceFormDialog({
                   <Label htmlFor="edit-effectiveDate" className="text-xs font-semibold">
                     Ngày bắt đầu có hiệu lực <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="edit-effectiveDate"
-                      type="date"
-                      {...editForm.register('effectiveDate')}
-                      className="text-xs font-mono pr-9"
-                    />
-                    <Calendar className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={editForm.control}
+                    name="effectiveDate"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="edit-effectiveDate"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        invalid={!!editForm.formState.errors.effectiveDate}
+                        className="text-xs"
+                      />
+                    )}
+                  />
                   {editForm.formState.errors.effectiveDate && (
                     <p className="text-[11px] text-destructive">
                       {editForm.formState.errors.effectiveDate.message}

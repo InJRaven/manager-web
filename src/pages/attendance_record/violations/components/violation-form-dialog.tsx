@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { QuickMoneyInput } from '@/components/ui/quick-money-input';
 import { Label } from '@/components/ui/label';
@@ -302,11 +303,11 @@ export function ViolationFormDialog({
               <Label htmlFor="violationDate" className="text-xs font-medium">
                 Ngày xảy ra vi phạm <span className="text-destructive">*</span>
               </Label>
-              <Input
+              <DatePicker
                 id="violationDate"
-                type="date"
                 value={violationDate}
-                onChange={(e) => setViolationDate(e.target.value)}
+                onChange={setViolationDate}
+                invalid={!!fieldErrors.violationDate}
                 className="text-xs"
               />
               {fieldErrors.violationDate && (

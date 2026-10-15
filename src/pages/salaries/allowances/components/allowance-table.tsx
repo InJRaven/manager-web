@@ -5,6 +5,7 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -340,11 +341,11 @@ export function AllowanceTable() {
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Calendar className="size-3 text-purple-500" />
               <span className="font-medium text-[11px]">Mốc:</span>
-              <Input
-                type="date"
+              <DatePicker
                 value={asOf}
-                onChange={(e) => setAsOf(e.target.value)}
-                className="h-7 w-28 text-xs bg-background font-mono px-1.5"
+                onChange={(v) => v && setAsOf(v)}
+                variant="sm"
+                className="w-32 text-xs bg-background"
               />
             </div>
 

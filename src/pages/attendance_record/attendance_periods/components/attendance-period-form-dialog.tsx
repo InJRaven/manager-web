@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -481,11 +482,12 @@ export function AttendancePeriodFormDialog({
                     <Label htmlFor="periodStart" className="text-xs font-medium">
                       Ngày bắt đầu kỳ <span className="text-destructive">*</span>
                     </Label>
-                    <Input
+                    <DatePicker
                       id="periodStart"
-                      type="date"
                       value={periodStart}
-                      onChange={(e) => setPeriodStart(e.target.value)}
+                      onChange={setPeriodStart}
+                      max={periodEnd || undefined}
+                      invalid={!!fieldErrors.periodStart}
                       className="text-xs"
                     />
                     <p className="text-[11px] text-muted-foreground">
@@ -501,11 +503,12 @@ export function AttendancePeriodFormDialog({
                     <Label htmlFor="periodEnd" className="text-xs font-medium">
                       Ngày kết thúc kỳ <span className="text-destructive">*</span>
                     </Label>
-                    <Input
+                    <DatePicker
                       id="periodEnd"
-                      type="date"
                       value={periodEnd}
-                      onChange={(e) => setPeriodEnd(e.target.value)}
+                      onChange={setPeriodEnd}
+                      min={periodStart || undefined}
+                      invalid={!!fieldErrors.periodEnd}
                       className="text-xs"
                     />
                     <p className="text-[11px] text-muted-foreground">

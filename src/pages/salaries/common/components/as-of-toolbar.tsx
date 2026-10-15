@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -110,12 +111,11 @@ export function AsOfToolbar({
                 <span>Mốc ngày:</span>
               </Label>
               <div className="flex items-center gap-1">
-                <Input
+                <DatePicker
                   id="asOfDate"
-                  type="date"
                   value={asOf}
-                  onChange={(e) => onAsOfChange(e.target.value)}
-                  className="h-8 w-32 text-xs bg-background font-mono"
+                  onChange={(v) => v && onAsOfChange(v)}
+                  className="h-8 w-36 text-xs bg-background"
                 />
                 {isViewingPast && (
                   <Button

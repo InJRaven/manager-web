@@ -5,6 +5,7 @@ import {
   CardTable,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -266,22 +267,24 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
                 {/* From Date */}
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-muted-foreground font-medium">Từ:</span>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                    className="h-8 w-34 text-xs bg-card"
+                    onChange={setFrom}
+                    max={to || undefined}
+                    clearable
+                    className="h-8 w-36 text-xs bg-card"
                   />
                 </div>
 
                 {/* To Date */}
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs text-muted-foreground font-medium">Đến:</span>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={to}
-                    onChange={(e) => setTo(e.target.value)}
-                    className="h-8 w-34 text-xs bg-card"
+                    onChange={setTo}
+                    min={from || undefined}
+                    clearable
+                    className="h-8 w-36 text-xs bg-card"
                   />
                 </div>
 

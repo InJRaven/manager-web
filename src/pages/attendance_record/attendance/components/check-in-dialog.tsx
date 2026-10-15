@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,7 +11,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
-import { Clock, Loader2, LogIn, Moon, SunMedium } from 'lucide-react';
+import { Clock, Loader2, LogIn, Moon, Sunrise, SunMedium, Sunset } from 'lucide-react';
 import { Shift, formatShiftDuration, formatShiftTime } from '@/pages/attendance_record/shifts';
 import { useShifts } from '@/pages/attendance_record/shifts/api';
 import { useCheckIn } from '../api';
@@ -20,6 +20,75 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess?: () => void;
+}
+
+function toMinutes(time?: string | null): number {
+  if (!time) return 0;
+  const [h, m] = time.split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+/** Phân loại buổi của ca dựa theo giờ bắt đầu */
+function getShiftPeriod(shift: Shift) {
+  if (shift.crossesMidnight) {
+    return {
+      label: 'Qua đêm',
+      icon: Moon,
+      iconClassName: 'text-indigo-500',
+      className: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+    };
+  }
+  const start = toMinutes(shift.startTime);
+  if (start < 12 * 60) {
+    return {
+      label: 'Sáng',
+      icon: Sunrise,
+      iconClassName: 'text-amber-500',
+      className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
+    };
+  }
+  if (start < 18 * 60) {
+    return {
+      label: 'Chiều',
+      icon: SunMedium,
+      iconClassName: 'text-orange-500',
+      className: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30',
+    };
+  }
+  return {
+    label: 'Tối',
+    icon: Sunset,
+    iconClassName: 'text-violet-500',
+    className: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/30',
+  };
+}
+
+/**
+ * Chọn ca mặc định theo giờ hiện tại:
+ * 1. Ca đang diễn ra (now nằm trong [start, end], hỗ trợ ca qua đêm)
+ * 2. Nếu không có, ca sắp bắt đầu gần nhất trong ngày
+ * 3. Nếu đã qua hết, ca cuối cùng
+ */
+function pickDefaultShift(shifts: Shift[]): Shift | undefined {
+  if (shifts.length === 0) return undefined;
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  const current = shifts.find((s) => {
+    const start = toMinutes(s.startTime);
+    const end = toMinutes(s.endTime);
+    return s.crossesMidnight || end <= start
+      ? nowMin >= start || nowMin <= end
+      : nowMin >= start && nowMin <= end;
+  });
+  if (current) return current;
+
+  const upcoming = [...shifts]
+    .filter((s) => toMinutes(s.startTime) > nowMin)
+    .sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime))[0];
+  if (upcoming) return upcoming;
+
+  return [...shifts].sort((a, b) => toMinutes(b.startTime) - toMinutes(a.startTime))[0];
 }
 
 export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
@@ -35,18 +104,21 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
   });
 
   // Only show active shifts in check-in dialog
-  const activeShifts = allShifts.filter((s) => s.isActive);
+  const activeShifts = useMemo(() => allShifts.filter((s) => s.isActive), [allShifts]);
 
-  // Auto-select the first shift when list loads
+  // Auto-select the shift matching the current time (or the nearest upcoming one)
   useEffect(() => {
-    if (open) {
-      setErrorMessage(null);
-      if (activeShifts.length > 0 && selectedShiftId === null) {
-        setSelectedShiftId(activeShifts[0].id);
-      }
-    } else {
+    if (!open) {
       setSelectedShiftId(null);
+      setErrorMessage(null);
+      return;
     }
+    if (activeShifts.length === 0) return;
+    setSelectedShiftId((prev) =>
+      prev !== null && activeShifts.some((s) => s.id === prev)
+        ? prev
+        : pickDefaultShift(activeShifts)?.id ?? null,
+    );
   }, [open, activeShifts]);
 
   const handleCheckIn = async () => {
@@ -171,25 +243,20 @@ export function CheckInDialog({ open, onOpenChange, onSuccess }: Props) {
                         </div>
                       </div>
 
-                      {shift.crossesMidnight ? (
-                        <Badge
-                          variant="secondary"
-                          size="xs"
-                          className="shrink-0 text-[10px] gap-1 bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30"
-                        >
-                          <Moon className="size-2.5 text-indigo-500" />
-                          <span>Qua đêm</span>
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          size="xs"
-                          className="shrink-0 text-[10px] gap-1 text-muted-foreground"
-                        >
-                          <SunMedium className="size-2.5 text-amber-500" />
-                          <span>Ngày</span>
-                        </Badge>
-                      )}
+                      {(() => {
+                        const period = getShiftPeriod(shift);
+                        const PeriodIcon = period.icon;
+                        return (
+                          <Badge
+                            variant="outline"
+                            size="xs"
+                            className={`shrink-0 text-[10px] gap-1 ${period.className}`}
+                          >
+                            <PeriodIcon className={`size-2.5 ${period.iconClassName}`} />
+                            <span>{period.label}</span>
+                          </Badge>
+                        );
+                      })()}
                     </div>
                   );
                 })}

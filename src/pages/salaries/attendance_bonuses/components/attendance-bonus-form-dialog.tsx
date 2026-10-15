@@ -11,13 +11,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
   AlertCircle,
   AlertTriangle,
-  Calendar,
   Info,
   Loader2,
   Lock,
@@ -423,17 +422,35 @@ export function AttendanceBonusFormDialog({
               <Label htmlFor="effective-date-input" className="text-xs font-medium text-foreground">
                 Ngày bắt đầu hiệu lực <span className="text-destructive">*</span>
               </Label>
-              <div className="relative">
-                <Calendar className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                <Input
-                  id="effective-date-input"
-                  type="date"
-                  className="pl-9 font-mono"
-                  {...(mode === 'edit'
-                    ? editForm.register('effectiveDate')
-                    : createForm.register('effectiveDate'))}
+              {mode === 'edit' ? (
+                <Controller
+                  control={editForm.control}
+                  name="effectiveDate"
+                  render={({ field }) => (
+                    <DatePicker
+                      id="effective-date-input"
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      invalid={!!editForm.formState.errors.effectiveDate}
+                    />
+                  )}
                 />
-              </div>
+              ) : (
+                <Controller
+                  control={createForm.control}
+                  name="effectiveDate"
+                  render={({ field }) => (
+                    <DatePicker
+                      id="effective-date-input"
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      invalid={!!createForm.formState.errors.effectiveDate}
+                    />
+                  )}
+                />
+              )}
 
               {/* Business Rule Warning */}
               <div className="rounded-md border border-border bg-muted/30 p-2 text-[11px] text-muted-foreground flex items-start gap-1.5">

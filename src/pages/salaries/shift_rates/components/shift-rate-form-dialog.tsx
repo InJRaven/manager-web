@@ -11,13 +11,12 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   AlertCircle,
-  Calendar,
   Coins,
   Loader2,
   Lock,
@@ -409,15 +408,20 @@ export function ShiftRateFormDialog({
                   <Label htmlFor="effectiveDate" className="text-xs font-semibold">
                     Ngày bắt đầu có hiệu lực <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="effectiveDate"
-                      type="date"
-                      {...createForm.register('effectiveDate')}
-                      className="text-xs font-mono pr-9"
-                    />
-                    <Calendar className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={createForm.control}
+                    name="effectiveDate"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="effectiveDate"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        invalid={!!createForm.formState.errors.effectiveDate}
+                        className="text-xs"
+                      />
+                    )}
+                  />
                   <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-500/10 p-2 rounded border border-amber-500/20 leading-relaxed">
                     <strong>Lưu ý quan trọng:</strong> Đơn giá dùng để tính lương là mức có hiệu lực tại <strong>ngày cuối kỳ</strong>, và nó áp cho <strong>mọi ca trong kỳ</strong> (kể cả ca làm trước ngày tăng giá). Do đó, ngày hiệu lực của một đơn giá mới nên đặt vào <strong>ngày đầu của kỳ lương</strong> (tránh đặt giữa kỳ).
                   </p>
@@ -519,15 +523,20 @@ export function ShiftRateFormDialog({
                   <Label htmlFor="edit-effectiveDate" className="text-xs font-semibold">
                     Ngày bắt đầu có hiệu lực <span className="text-destructive">*</span>
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="edit-effectiveDate"
-                      type="date"
-                      {...editForm.register('effectiveDate')}
-                      className="text-xs font-mono pr-9"
-                    />
-                    <Calendar className="size-4 text-muted-foreground absolute right-3 top-2.5 pointer-events-none" />
-                  </div>
+                  <Controller
+                    control={editForm.control}
+                    name="effectiveDate"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="edit-effectiveDate"
+                        value={field.value}
+                        onChange={field.onChange}
+                        onBlur={field.onBlur}
+                        invalid={!!editForm.formState.errors.effectiveDate}
+                        className="text-xs"
+                      />
+                    )}
+                  />
                   {editForm.formState.errors.effectiveDate && (
                     <p className="text-[11px] text-destructive">
                       {editForm.formState.errors.effectiveDate.message}

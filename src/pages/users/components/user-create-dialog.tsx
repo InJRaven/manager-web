@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -662,11 +663,11 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 {/* Hire Date */}
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs font-semibold">Hire Date</Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={hireDate}
-                    onChange={(e) => setHireDate(e.target.value)}
-                    className="h-9 text-xs font-mono"
+                    onChange={setHireDate}
+                    className="h-9 text-xs"
+                    clearable
                     disabled={isSubmitting}
                   />
                 </div>
@@ -760,15 +761,13 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         <Label className="text-xs font-semibold">
                           Ngày sinh
                         </Label>
-                        <Input
-                          type="date"
+                        <DatePicker
                           value={dateOfBirth}
-                          onChange={(e) => setDateOfBirth(e.target.value)}
-                          className={`h-9 text-xs font-mono ${
-                            fieldErrors.dateOfBirth
-                              ? 'border-destructive focus-visible:ring-destructive/30'
-                              : ''
-                          }`}
+                          onChange={setDateOfBirth}
+                          disableFuture
+                          clearable
+                          invalid={!!fieldErrors.dateOfBirth}
+                          className="h-9 text-xs"
                           disabled={isSubmitting}
                         />
                         {fieldErrors.dateOfBirth && (

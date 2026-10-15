@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -489,13 +489,11 @@ export function AttendanceRecordDialog({
                   <Label className="text-xs font-semibold">
                     Ngày làm việc <span className="text-destructive">*</span>
                   </Label>
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={workDate}
-                    onChange={(e) => setWorkDate(e.target.value)}
-                    className={`h-9 text-xs font-mono ${
-                      fieldErrors.workDate ? 'border-destructive' : ''
-                    }`}
+                    onChange={setWorkDate}
+                    invalid={!!fieldErrors.workDate}
+                    className="h-9 text-xs"
                     disabled={isSubmittingSingle}
                   />
                   {fieldErrors.workDate && (
