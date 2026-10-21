@@ -40,6 +40,13 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
     category: 'Coursera',
   },
 
+  // Kho hàng (Inventory)
+  '/inventory': { title: 'Kho hàng', category: 'Kho hàng' },
+  '/inventory/items': { title: 'Kho hàng', category: 'Kho hàng' },
+  '/inventory/expiring': { title: 'Sắp hết hạn', category: 'Kho hàng' },
+  '/inventory/identities': { title: 'Tài khoản nguồn', category: 'Kho hàng' },
+  '/inventory/products': { title: 'Danh mục mặt hàng', category: 'Kho hàng' },
+
   // Nhân sự (HR)
   '/users': { title: 'Quản lý nhân sự', category: 'Nhân sự' },
   '/users/list': { title: 'Quản lý nhân sự', category: 'Nhân sự' },

@@ -1,0 +1,250 @@
+/**
+ * Inventory (Kho hàng) — types mirror the backend contract exactly.
+ *
+ * ⚠ Three rules encoded in these types:
+ * - `costPrice` is a decimal STRING in đồng, and `null` (unknown) ≠ `"0.00"` (gifted).
+ * - `credential` is OPTIONAL (absent key = no permission), never typed as nullable-to-mean-hidden.
+ * - `purchasedAt` / `expiresAt` are date-only strings `YYYY-MM-DD` — never pass to `new Date()`.
+ */
+
+// ── Shared ──────────────────────────────────────────────────────────────
+
+export interface InventoryPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+}
+
+export interface InventoryListResponse<T> {
+  items: T[];
+  meta: InventoryPaginationMeta;
+}
+
+/** Date-only string `YYYY-MM-DD`. Do NOT feed into `new Date()`. */
+export type DateOnly = string;
+/** Decimal string in đồng, e.g. `"114000.00"`. `null` = unknown price. */
+export type MoneyString = string;
+
+// ── Enums ───────────────────────────────────────────────────────────────
+
+export type ItemStatus =
+  | 'in_stock'
+  | 'active'
+  | 'sold'
+  | 'warranty'
+  | 'expired'
+  | 'dead'
+  | 'error'
+  | 'cancelled'
+  | 'sponsored'
+  | 'consumed';
+
+export type ProductKind =
+  | 'standalone'
+  | 'shared'
+  | 'family'
+  | 'team'
+  | 'code'
+  | 'supply'
+  | 'other';
+
+export type IdentityProvider =
+  | 'gmail'
+  | 'hotmail'
+  | 'outlook'
+  | 'edu'
+  | 'temp_domain'
+  | 'other';
+
+export type IdentityStatus = 'alive' | 'locked' | 'password_changed' | 'dead';
+
+export type ItemOrigin = 'stock_sheet' | 'backfill' | 'manual';
+
+// ── Products (Mặt hàng) ─────────────────────────────────────────────────
+
+export interface ProductSetup {
+  id: number;
+  hasMembers: boolean;
+  defaultSlots: number | null;
+  requiresHotmail: boolean;
+  hasExternalUid: boolean;
+  hasStoragePlan: boolean;
+  hasProfiles: boolean;
+  defaultDurationMonths: number | null;
+  note: string | null;
+}
+
+export interface InventoryProduct {
+  id: number;
+  code: string;
+  name: string;
+  kind: ProductKind;
+  isSellable: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  itemCount: number;
+  /** May be `null` for the 16 SQL-seeded products; first PATCH creates it. */
+  setup: ProductSetup | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProductSetupInput = Partial<Omit<ProductSetup, 'id'>>;
+
+export interface CreateProductDto {
+  code: string;
+  name: string;
+  kind: ProductKind;
+  isSellable?: boolean;
+  sortOrder?: number;
+  setup?: ProductSetupInput;
+}
+
+/** Everything except `code`, plus `isActive`. */
+export interface UpdateProductDto {
+  name?: string;
+  kind?: ProductKind;
+  isSellable?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+  setup?: ProductSetupInput;
+}
+
+// ── Identities (Danh tính — tài khoản đem bán, KHÔNG phải user hệ thống) ─
+
+export interface IdentityAlias {
+  id: number;
+  code: string;
+  sourceTab: string | null;
+}
+
+export interface IdentityCredential {
+  password: string | null;
+  totpSecret: string | null;
+  recoveryCode: string | null;
+  refreshToken: string | null;
+  sessionToken: string | null;
+}
+
+export interface InventoryIdentity {
+  id: number;
+  email: string;
+  provider: IdentityProvider;
+  status: IdentityStatus;
+  clientId: string | null;
+  note: string | null;
+  aliases: IdentityAlias[];
+  itemCount: number;
+  createdAt: string;
+  updatedAt: string;
+  /**
+   * Present ONLY on `GET /inventory/identities/:id` AND only when the actor has
+   * `inventory:view_credential`. Check with `'credential' in identity`.
+   */
+  credential?: IdentityCredential;
+}
+
+export type CredentialField = keyof IdentityCredential;
+
+export interface CreateIdentityDto {
+  email: string;
+  provider: IdentityProvider;
+  status?: IdentityStatus;
+  clientId?: string | null;
+  note?: string | null;
+  password?: string | null;
+  totpSecret?: string | null;
+  recoveryCode?: string | null;
+  refreshToken?: string | null;
+  sessionToken?: string | null;
+}
+
+/** `email` cannot be changed. */
+export type UpdateIdentityDto = Partial<Omit<CreateIdentityDto, 'email'>>;
+
+// ── Items (Món hàng) ────────────────────────────────────────────────────
+
+export interface ItemProductRef {
+  id: number;
+  code: string;
+  name: string;
+  kind: ProductKind;
+  isSellable: boolean;
+}
+
+export interface ItemIdentityRef {
+  id: number;
+  email: string;
+  provider: IdentityProvider;
+  status: IdentityStatus;
+}
+
+export interface InventoryItem {
+  id: number;
+  code: string;
+  product: ItemProductRef;
+  identity: ItemIdentityRef | null;
+  purchasedAt: DateOnly | null;
+  durationLabel: string | null;
+  durationMonths: number | null;
+  costPrice: MoneyString | null;
+  status: ItemStatus;
+  note: string | null;
+  expiresAt: DateOnly | null;
+  origin: ItemOrigin;
+  sourceTab: string | null;
+  sourceRow: number | null;
+  createdBy: { id: number; username: string; fullName: string | null } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateItemDto {
+  /** Optional: if omitted, server generates code automatically */
+  code?: string;
+  productId: number;
+  identityId?: number | null;
+  purchasedAt?: DateOnly | null;
+  durationLabel?: string | null;
+  durationMonths?: number | null;
+  /** Full đồng amount (114000, not 114). `null` = unknown, `0` = gifted. */
+  costPrice?: number | null;
+  status?: ItemStatus;
+  note?: string | null;
+  expiresAt?: DateOnly | null;
+}
+
+/** `code` and `productId` cannot be changed. */
+export type UpdateItemDto = Partial<Omit<CreateItemDto, 'code' | 'productId'>>;
+
+/** Only `purchased_at` is documented by the backend — add more once confirmed. */
+export type ItemSortBy = 'purchased_at';
+
+export interface ItemListParams {
+  page?: number;
+  limit?: number;
+  order?: 'asc' | 'desc';
+  sortBy?: ItemSortBy;
+  search?: string;
+  productId?: number;
+  identityId?: number;
+  status?: ItemStatus;
+  origin?: ItemOrigin;
+  purchasedFrom?: DateOnly;
+  purchasedTo?: DateOnly;
+  expiringBefore?: DateOnly;
+  sellableOnly?: boolean;
+}
+
+export interface IdentityListParams {
+  page?: number;
+  limit?: number;
+  order?: 'asc' | 'desc';
+  sortBy?: string;
+  search?: string;
+  provider?: IdentityProvider;
+  status?: IdentityStatus;
+}

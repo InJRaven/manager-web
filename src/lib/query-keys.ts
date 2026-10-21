@@ -26,6 +26,8 @@ export const queryKeys = {
     ...createResourceKeys('users'),
     /** Current user's own profile (GET /users/me) */
     me: () => ['users', 'me'] as const,
+    /** Next employee code suggestion (GET /users/next-employee-code) */
+    nextEmployeeCode: () => ['users', 'next-employee-code'] as const,
   },
   /** Per-account security data of the logged-in user */
   auth: {
@@ -63,4 +65,12 @@ export const queryKeys = {
   collaboratorOrders: createResourceKeys('collaborator-orders'),
   customerOrders: createResourceKeys('customer-orders'),
   customerAccounts: createResourceKeys('customer-accounts'),
+
+  // Inventory (Kho hàng)
+  inventoryProducts: createResourceKeys('inventory-products'),
+  inventoryIdentities: createResourceKeys('inventory-identities'),
+  inventoryItems: {
+    ...createResourceKeys('inventory-items'),
+    nextCode: (productId: number) => ['inventory-items', 'next-code', productId] as const,
+  },
 } as const;

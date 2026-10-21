@@ -12,10 +12,15 @@ import {
   SubjectsPage,
 } from '@/pages/coursera';
 import { Dashboards } from '@/pages/dashboards';
+import {
+  InventoryIdentitiesPage,
+  InventoryItemsPage,
+  InventoryProductsPage,
+} from '@/pages/inventory';
 import { MenuPage } from '@/pages/menu';
+import { PayrollPage } from '@/pages/payroll';
 import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
-import { PayrollPage } from '@/pages/payroll';
 import { UserProfilePage } from '@/pages/user_profile';
 import { UsersPage } from '@/pages/users';
 import { Navigate, Route, Routes } from 'react-router';
@@ -63,6 +68,27 @@ export function AppRoutingSetup() {
                   replace
                 />
               }
+            />
+            {/* INVENTORY PAGES (KHO HÀNG) */}
+            <Route
+              path="/inventory"
+              element={<Navigate to="/inventory/items" replace />}
+            />
+            <Route
+              path="/inventory/items"
+              element={<InventoryItemsPage mode="all" />}
+            />
+            <Route
+              path="/inventory/expiring"
+              element={<InventoryItemsPage mode="expiring" />}
+            />
+            <Route
+              path="/inventory/identities"
+              element={<InventoryIdentitiesPage />}
+            />
+            <Route
+              path="/inventory/products"
+              element={<InventoryProductsPage />}
             />
             {/* MENU MANAGEMENT PAGE */}
             <Route path="/settings/menus" element={<MenuPage />} />

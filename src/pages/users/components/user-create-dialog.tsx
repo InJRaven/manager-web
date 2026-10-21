@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -47,7 +47,12 @@ import {
   EmploymentStatus,
   formatRoleName,
 } from '../types';
-import { useCreateUser, usePositions, useRoleOptions } from '../api';
+import {
+  useCreateUser,
+  useNextEmployeeCode,
+  usePositions,
+  useRoleOptions,
+} from '../api';
 
 interface Props {
   open: boolean;
@@ -87,6 +92,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [employeeCode, setEmployeeCode] = useState('');
+  const [hasCustomEmployeeCode, setHasCustomEmployeeCode] = useState(false);
   const [department, setDepartment] = useState('');
   const [positionId, setPositionId] = useState<string>('');
   const [hireDate, setHireDate] = useState('');
@@ -130,6 +136,18 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     enabled: open,
   });
 
+  // Fetch next employee code suggestion (GET /users/next-employee-code)
+  const { data: nextEmpCodeData, isLoading: isLoadingNextCode } = useNextEmployeeCode({
+    enabled: open,
+  });
+
+  // Auto pre-fill employee code suggestion if user hasn't typed custom code
+  useEffect(() => {
+    if (open && nextEmpCodeData?.code && !hasCustomEmployeeCode) {
+      setEmployeeCode(nextEmpCodeData.code);
+    }
+  }, [open, nextEmpCodeData?.code, hasCustomEmployeeCode]);
+
   const resetForm = () => {
     setUsername('');
     setPassword('');
@@ -137,6 +155,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     setFullName('');
     setEmail('');
     setEmployeeCode('');
+    setHasCustomEmployeeCode(false);
     setDepartment('');
     setPositionId('');
     setHireDate('');
@@ -593,10 +612,18 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
 
                 {/* Employee Code */}
                 <div className="flex flex-col gap-1.5">
-                  <Label className="text-xs font-semibold">Employee Code</Label>
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs font-semibold">Mã nhân viên (Employee Code)</Label>
+                    {isLoadingNextCode && (
+                      <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                        <Loader2 className="size-3 animate-spin" /> Đang lấy mã gợi ý...
+                      </span>
+                    )}
+                  </div>
                   <Input
                     value={employeeCode}
                     onChange={(e) => {
+                      setHasCustomEmployeeCode(true);
                       setEmployeeCode(e.target.value.toUpperCase());
                       if (fieldErrors.employeeCode) {
                         setFieldErrors((prev) => ({
@@ -605,7 +632,7 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                         }));
                       }
                     }}
-                    placeholder="EMP001"
+                    placeholder={nextEmpCodeData?.code || 'EMP001'}
                     className={`font-mono text-xs h-9 ${
                       fieldErrors.employeeCode
                         ? 'border-destructive focus-visible:ring-destructive/30'
@@ -613,9 +640,13 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                     }`}
                     disabled={isSubmitting}
                   />
-                  {fieldErrors.employeeCode && (
+                  {fieldErrors.employeeCode ? (
                     <span className="text-[11px] text-destructive">
                       {fieldErrors.employeeCode}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground">
+                      Mã được gợi ý tự động. Có thể chỉnh sửa hoặc xoá trống (ví dụ tài khoản dịch vụ/bot không cần mã nhân viên).
                     </span>
                   )}
                 </div>

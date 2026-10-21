@@ -53,3 +53,15 @@ export function usePositions(
     enabled: options.enabled ?? true,
   });
 }
+
+/** Suggested next employee code (GET /users/next-employee-code) */
+export function useNextEmployeeCode(options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: queryKeys.users.nextEmployeeCode(),
+    queryFn: ({ signal }) => usersApi.getNextEmployeeCode(signal),
+    enabled: options.enabled ?? true,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}

@@ -32,6 +32,10 @@ export const usersApi = {
   detail: (id: number, signal?: AbortSignal) =>
     api.get<UserListItem>(`/users/${id}`, { signal }),
 
+  /** Suggests the next available employee code (e.g. EMP004) */
+  getNextEmployeeCode: (signal?: AbortSignal) =>
+    api.get<{ code: string }>('/users/next-employee-code', { signal }),
+
   create: (dto: CreateUserDto) => api.post<UserListItem>('/users', dto),
 
   update: (id: number, dto: UpdateUserDto) =>
