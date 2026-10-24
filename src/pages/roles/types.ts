@@ -231,6 +231,7 @@ export const MODULE_NAMES: Record<string, string> = {
   inventory_products: 'Danh mục mặt hàng',
   customers: 'Khách hàng',
   user_profiles: 'Hồ sơ cá nhân',
+  commissions: 'Hoa hồng',
 };
 
 export const ACTION_NAMES: Record<string, string> = {
