@@ -11,7 +11,7 @@ import {
   CardToolbar,
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Shield,
@@ -438,43 +438,46 @@ export function PermissionMatrix({
         </div>
       )}
 
-      {/* 2. Category Tabs Bar (giống "Quản lý mặt hàng", phẳng, không đổ bóng) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-2 pt-2.5 px-4 border-b border-border bg-muted/10 scrollbar-thin shrink-0">
-        <Layers className="size-3.5 shrink-0 text-muted-foreground me-0.5" />
-        {categoryTabs.map((cat) => {
-          const isActive = activeCategoryTab === cat.id;
-          const IconComponent = cat.icon;
+      {/* 2. Category Tabs Bar (giống "Quản lý mặt hàng", phẳng, không đổ bóng, cuộn mượt) */}
+      <ScrollArea className="w-full shrink-0 border-b border-border bg-muted/10">
+        <div className="flex items-center gap-1.5 pb-2 pt-2.5 px-4 min-w-max">
+          <Layers className="size-3.5 shrink-0 text-muted-foreground me-0.5" />
+          {categoryTabs.map((cat) => {
+            const isActive = activeCategoryTab === cat.id;
+            const IconComponent = cat.icon;
 
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              onClick={() => setActiveCategoryTab(cat.id)}
-              className={cn(
-                'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors select-none',
-                isActive
-                  ? 'border-primary bg-primary text-primary-foreground font-semibold'
-                  : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground',
-              )}
-            >
-              <IconComponent className="size-3.5 shrink-0" />
-              <span>{cat.name}</span>
-              <span
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCategoryTab(cat.id)}
                 className={cn(
-                  'font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold',
+                  'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors select-none',
                   isActive
-                    ? 'bg-white/20 text-white'
-                    : cat.selectedCount > 0
-                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold'
-                    : 'bg-muted text-muted-foreground',
+                    ? 'border-primary bg-primary text-primary-foreground font-semibold'
+                    : 'border-border bg-card text-muted-foreground hover:border-primary/40 hover:text-foreground',
                 )}
               >
-                {cat.selectedCount > 0 ? `${cat.selectedCount}/${cat.totalCount}` : cat.totalCount}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <IconComponent className="size-3.5 shrink-0" />
+                <span>{cat.name}</span>
+                <span
+                  className={cn(
+                    'font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold',
+                    isActive
+                      ? 'bg-white/20 text-white'
+                      : cat.selectedCount > 0
+                      ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold'
+                      : 'bg-muted text-muted-foreground',
+                  )}
+                >
+                  {cat.selectedCount > 0 ? `${cat.selectedCount}/${cat.totalCount}` : cat.totalCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <ScrollBar orientation="horizontal" className="h-1.5" />
+      </ScrollArea>
 
       {/* 3. Search & Status Filter Toolbar */}
       <div className="px-4 py-2 border-b border-border bg-muted/5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 shrink-0">

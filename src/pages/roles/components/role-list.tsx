@@ -4,12 +4,12 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
-  CardContent,
   CardHeader,
   CardHeading,
   CardTitle,
   CardToolbar,
 } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Shield,
@@ -99,7 +99,8 @@ export function RoleList({
         </div>
       </div>
 
-      <CardContent className="p-2 flex-1 overflow-y-auto space-y-1.5 min-h-0">
+      <ScrollArea className="flex-1 min-h-0">
+        <div className="p-2 space-y-1.5">
         {isLoading ? (
           <div className="space-y-2 py-1">
             {[1, 2, 3, 4].map((n) => (
@@ -197,7 +198,8 @@ export function RoleList({
             );
           })
         )}
-      </CardContent>
+        </div>
+      </ScrollArea>
     </Card>
   );
 }
