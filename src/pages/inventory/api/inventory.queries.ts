@@ -63,13 +63,17 @@ export function useInventoryIdentity(id: number | null) {
 
 // ── Items ───────────────────────────────────────────────────────────────
 
-export function useInventoryItems(params: ItemListParams) {
+export function useInventoryItems(
+  params: ItemListParams,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: queryKeys.inventoryItems.list(params),
     queryFn: ({ signal }) => inventoryItemsApi.list(params, signal),
     ...DEFAULT_QUERY_OPTIONS,
     placeholderData: keepPreviousData,
     staleTime: 0,
+    enabled: options.enabled ?? true,
   });
 }
 

@@ -41,11 +41,16 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   },
 
   // Kho hàng (Inventory)
-  '/inventory': { title: 'Kho hàng', category: 'Kho hàng' },
-  '/inventory/items': { title: 'Kho hàng', category: 'Kho hàng' },
+  '/inventory': { title: 'Nhập hàng', category: 'Kho hàng' },
+  '/inventory/items': { title: 'Nhập hàng', category: 'Kho hàng' },
   '/inventory/expiring': { title: 'Sắp hết hạn', category: 'Kho hàng' },
   '/inventory/identities': { title: 'Tài khoản nguồn', category: 'Kho hàng' },
   '/inventory/products': { title: 'Danh mục mặt hàng', category: 'Kho hàng' },
+  '/product-management': {
+    title: 'Quản lý mặt hàng',
+    category: 'Quản lý mặt hàng',
+  },
+  '/customers': { title: 'Khách hàng', category: 'Khách hàng' },
 
   // Nhân sự (HR)
   '/users': { title: 'Quản lý nhân sự', category: 'Nhân sự' },

@@ -31,7 +31,7 @@ interface NavEntry {
 const NAV: NavEntry[] = [
   {
     to: INVENTORY_ROUTES.items,
-    label: 'Kho hàng',
+    label: 'Nhập hàng',
     icon: Boxes,
     permission: INVENTORY_PERMS.view,
   },

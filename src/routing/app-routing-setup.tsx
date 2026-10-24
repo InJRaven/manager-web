@@ -11,6 +11,7 @@ import {
   CustomerOrdersPage,
   SubjectsPage,
 } from '@/pages/coursera';
+import { ShopCustomersPage } from '@/pages/customers';
 import { Dashboards } from '@/pages/dashboards';
 import {
   InventoryIdentitiesPage,
@@ -19,6 +20,10 @@ import {
 } from '@/pages/inventory';
 import { MenuPage } from '@/pages/menu';
 import { PayrollPage } from '@/pages/payroll';
+import {
+  GptAccountDetailPage,
+  ProductManagementPage,
+} from '@/pages/product-management';
 import { RolesPage } from '@/pages/roles';
 import { SalaryConfigPage } from '@/pages/salaries';
 import { UserProfilePage } from '@/pages/user_profile';
@@ -90,6 +95,34 @@ export function AppRoutingSetup() {
               path="/inventory/products"
               element={<InventoryProductsPage />}
             />
+            {/* QUẢN LÝ MẶT HÀNG — standalone, NOT part of Kho hàng */}
+            <Route
+              path="/product-management"
+              element={<ProductManagementPage />}
+            />
+            <Route
+              path="/product-management/:productCode"
+              element={<ProductManagementPage />}
+            />
+            <Route
+              path="/product-management/gp/:id"
+              element={<GptAccountDetailPage />}
+            />
+            <Route
+              path="/product-management/GP/:id"
+              element={<GptAccountDetailPage />}
+            />
+            {/* Old URLs (menu rows / bookmarks) → new page */}
+            <Route
+              path="/inventory/gpt-plus"
+              element={<Navigate to="/product-management/gp" replace />}
+            />
+            <Route
+              path="/inventory/sales/*"
+              element={<Navigate to="/product-management" replace />}
+            />
+            {/* SHOP CUSTOMERS (KHÁCH HÀNG) — not the Coursera customers */}
+            <Route path="/customers" element={<ShopCustomersPage />} />
             {/* MENU MANAGEMENT PAGE */}
             <Route path="/settings/menus" element={<MenuPage />} />
             {/* USERS & COLLABORATORS MANAGEMENT (NHÂN SỰ) */}

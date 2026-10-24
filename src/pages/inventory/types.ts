@@ -70,6 +70,12 @@ export interface ProductSetup {
   hasMembers: boolean;
   defaultSlots: number | null;
   requiresHotmail: boolean;
+  /**
+   * `false` = this product is NOT tied to an email account (CDK, ĐƠN KHÁC).
+   * Then `identityId` is forbidden and `title` is required on items.
+   * Treat missing (older API / null setup) as `true`.
+   */
+  hasIdentity?: boolean;
   hasExternalUid: boolean;
   hasStoragePlan: boolean;
   hasProfiles: boolean;
@@ -86,7 +92,7 @@ export interface InventoryProduct {
   isActive: boolean;
   sortOrder: number;
   itemCount: number;
-  /** May be `null` for the 16 SQL-seeded products; first PATCH creates it. */
+  /** May be `null` for SQL-seeded products; first PATCH creates it. */
   setup: ProductSetup | null;
   createdAt: string;
   updatedAt: string;
@@ -187,6 +193,11 @@ export interface InventoryItem {
   code: string;
   product: ItemProductRef;
   identity: ItemIdentityRef | null;
+  /**
+   * "Nội dung" — the identity of the row when the product has no email
+   * (ĐƠN KHÁC: who was paid & why; CDK: which key). NOT the same as `note`.
+   */
+  title?: string | null;
   purchasedAt: DateOnly | null;
   durationLabel: string | null;
   durationMonths: number | null;
@@ -207,6 +218,8 @@ export interface CreateItemDto {
   code?: string;
   productId: number;
   identityId?: number | null;
+  /** Required when `product.setup.hasIdentity === false`. */
+  title?: string | null;
   purchasedAt?: DateOnly | null;
   durationLabel?: string | null;
   durationMonths?: number | null;
@@ -237,6 +250,8 @@ export interface ItemListParams {
   purchasedTo?: DateOnly;
   expiringBefore?: DateOnly;
   sellableOnly?: boolean;
+  /** Filter items by whether they are assigned to a product account (e.g. GPT account). */
+  unassigned?: boolean;
 }
 
 export interface IdentityListParams {

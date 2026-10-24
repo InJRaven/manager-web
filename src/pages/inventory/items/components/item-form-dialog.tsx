@@ -58,8 +58,10 @@ import { IdentityPicker } from '../../components/identity-picker';
 const schema = z.object({
   productId: z.number().int(),
   /** Part AFTER the product prefix. Optional in create mode when auto-generating. */
-  codeSuffix: z.string().optional().default(''),
+  codeSuffix: z.string(),
   identity: z.custom<ItemIdentityRef | null>(),
+  /** "Nội dung" — required when product.setup.hasIdentity === false. */
+  title: z.string().max(255, 'Tối đa 255 ký tự'),
   purchasedAt: z.string(),
   durationMonths: z.string().regex(/^\d*$/, 'Chỉ nhập số tháng (số nguyên)'),
   durationLabel: z.string().max(50, 'Tối đa 50 ký tự'),
@@ -130,10 +132,13 @@ export function ItemFormDialog({
   const prefix = isEdit ? '' : (product?.code ?? '');
 
   // Next code query for display preview only (Gợi ý ≠ giữ chỗ)
-  const { data: nextCodeData, isLoading: isLoadingNextCode } = useNextItemCode(
+  const { data: nextCodeRaw, isFetching: isLoadingNextCode } = useNextItemCode(
     !isEdit && productId ? productId : null,
     { enabled: open && !isEdit && Boolean(productId) },
   );
+  // Never show a stale suggestion (e.g. reopening right after a save, or a
+  // cached value from another product) while a fresh one is being fetched.
+  const nextCodeData = isLoadingNextCode ? undefined : nextCodeRaw;
 
   // Prefill duration from setup when the product changes (create only, and
   // only if the user hasn't typed their own value).
@@ -147,6 +152,26 @@ export function ItemFormDialog({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isEdit, product?.id]);
+
+  // Products default to having an identity; only an explicit `false`
+  // (CDK, ĐƠN KHÁC) hides the email picker. Never hardcode a list of kinds.
+  const hasIdentity = setup?.hasIdentity !== false;
+  const titlePlaceholder = hasIdentity
+    ? 'Để trống thì hiện email'
+    : product?.kind === 'code'
+      ? 'Key gì, dùng cho đâu?'
+      : 'Trả cho ai, vì sao mất tiền?';
+
+  // Re-run the identity decision whenever the product changes: switching to
+  // a no-identity product must DROP any email already picked so it is never sent.
+  useEffect(() => {
+    if (!hasIdentity) {
+      setValue('identity', null);
+      clearErrors('identity');
+    } else {
+      clearErrors('title');
+    }
+  }, [hasIdentity, setValue, clearErrors]);
 
   const onSubmit = async (v: FormValues) => {
     setApiError(null);
@@ -171,9 +196,18 @@ export function ItemFormDialog({
         }
       }
     }
-    if (setup?.requiresHotmail && !v.identity) {
+    if (hasIdentity && setup?.requiresHotmail && !v.identity) {
       setError('identity', {
         message: 'Mặt hàng này bắt buộc chọn email nguồn.',
+      });
+      hasError = true;
+    }
+    if (!hasIdentity && !v.title.trim()) {
+      setError('title', {
+        message:
+          product?.kind === 'code'
+            ? 'Nhập nội dung: key gì, dùng cho đâu.'
+            : 'Nhập nội dung: trả cho ai, vì sao mất tiền.',
       });
       hasError = true;
     }
@@ -186,7 +220,9 @@ export function ItemFormDialog({
     if (hasError) return;
 
     const common = {
-      identityId: v.identity?.id ?? null,
+      // No-identity products must never carry an identityId.
+      identityId: hasIdentity ? (v.identity?.id ?? null) : null,
+      title: v.title.trim() || null,
       purchasedAt: v.purchasedAt || null,
       durationMonths: v.durationMonths ? Number(v.durationMonths) : null,
       durationLabel: v.durationLabel.trim() || null,
@@ -212,10 +248,13 @@ export function ItemFormDialog({
         const manualCode =
           isManualCode && trimmedSuffix ? `${prefix}${trimmedSuffix}` : undefined;
 
+        const { identityId, ...rest } = common;
         const dto: CreateItemDto = {
           productId: v.productId,
           ...(manualCode ? { code: manualCode } : {}),
-          ...common,
+          ...rest,
+          // Omit identityId entirely when the product has no identity.
+          ...(hasIdentity ? { identityId } : {}),
           // Only send expiresAt when the user explicitly set it.
           ...(v.expiresAt ? { expiresAt: v.expiresAt } : {}),
         };
@@ -226,14 +265,25 @@ export function ItemFormDialog({
     } catch (err) {
       const e = parseApiError(err);
       // `code` decides BEHAVIOUR; `message` is shown verbatim.
+      // Code errors only make sense when the user typed the code themselves —
+      // in auto mode we never send `code`, the server generates it on save.
       if (
-        e.code === 'INVENTORY_ITEM_CODE_PREFIX_MISMATCH' ||
-        e.code === 'DUPLICATE_RESOURCE' ||
-        e.details?.fields?.includes('code')
+        isManualCode &&
+        (e.code === 'INVENTORY_ITEM_CODE_PREFIX_MISMATCH' ||
+          e.code === 'DUPLICATE_RESOURCE' ||
+          e.details?.fields?.includes('code'))
       ) {
-        setIsManualCode(true);
         setError('codeSuffix', { message: e.message });
         setTimeout(() => codeInputRef.current?.focus(), 50);
+        return;
+      }
+      if (e.code === 'INVENTORY_ITEM_TITLE_REQUIRED') {
+        setError('title', { message: e.message });
+        return;
+      }
+      if (e.code === 'INVENTORY_ITEM_IDENTITY_NOT_ALLOWED') {
+        setValue('identity', null);
+        setApiError(e.message);
         return;
       }
       setApiError(e.message);
@@ -475,7 +525,8 @@ export function ItemFormDialog({
               </div>
             )}
 
-            {/* ── Source email ── */}
+            {/* ── Source email (hidden for products without an identity) ── */}
+            {hasIdentity && (
             <div className="space-y-1.5">
               <Label htmlFor="item-identity" className="text-xs font-semibold">
                 Email / tài khoản nguồn{' '}
@@ -511,6 +562,39 @@ export function ItemFormDialog({
                     sẵn Hotmail.
                   </p>
                 )
+              )}
+            </div>
+            )}
+
+            {/* ── Nội dung (title) ── */}
+            <div className="space-y-1.5">
+              <Label htmlFor="item-title" className="text-xs font-semibold">
+                Nội dung{' '}
+                {hasIdentity ? (
+                  <span className="font-normal text-muted-foreground">
+                    (tuỳ chọn)
+                  </span>
+                ) : (
+                  <span className="text-destructive">*</span>
+                )}
+              </Label>
+              <Input
+                id="item-title"
+                placeholder={titlePlaceholder}
+                className="h-9 text-xs"
+                aria-invalid={!!errors.title || undefined}
+                {...register('title')}
+              />
+              {errors.title ? (
+                <p className="text-[11px] text-destructive">
+                  {errors.title.message}
+                </p>
+              ) : (
+                <p className="text-[11px] text-muted-foreground">
+                  {hasIdentity
+                    ? 'Hiển thị ở cột “Nội dung” của bảng. Để trống thì bảng lấy email nguồn.'
+                    : 'Mặt hàng này không gắn email — nội dung chính là thứ để nhận ra dòng này.'}
+                </p>
               )}
             </div>
 
@@ -722,6 +806,7 @@ function emptyValues(defaultProductId?: number): FormValues {
     productId: defaultProductId ?? 0,
     codeSuffix: '',
     identity: null,
+    title: '',
     purchasedAt: todayDateOnly(),
     durationMonths: '',
     durationLabel: '',
@@ -737,6 +822,7 @@ function valuesFromItem(item: InventoryItem): FormValues {
     productId: item.product.id,
     codeSuffix: '',
     identity: item.identity,
+    title: item.title ?? '',
     purchasedAt: item.purchasedAt ?? '',
     durationMonths:
       item.durationMonths !== null ? String(item.durationMonths) : '',
@@ -756,6 +842,7 @@ function diffItem(
   const dto: UpdateItemDto = {};
   if ((item.identity?.id ?? null) !== next.identityId)
     dto.identityId = next.identityId;
+  if ((item.title ?? null) !== next.title) dto.title = next.title;
   if ((item.purchasedAt ?? null) !== next.purchasedAt)
     dto.purchasedAt = next.purchasedAt;
   if ((item.durationMonths ?? null) !== next.durationMonths)

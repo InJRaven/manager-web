@@ -136,17 +136,38 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
     enabled: open,
   });
 
-  // Fetch next employee code suggestion (GET /users/next-employee-code)
-  const { data: nextEmpCodeData, isLoading: isLoadingNextCode } = useNextEmployeeCode({
+  // Fetch next employee code suggestion (GET /users/next-employee-code).
+  // Suggestion only — the server does NOT auto-assign employeeCode.
+  const {
+    data: nextEmpCodeData,
+    isFetching: isLoadingNextCode,
+    refetch: refetchNextEmpCode,
+  } = useNextEmployeeCode({
     enabled: open,
   });
 
-  // Auto pre-fill employee code suggestion if user hasn't typed custom code
+  // Pre-fill the suggestion (editable / clearable) unless the user has
+  // touched the field. Wait for the fresh fetch so a stale code from a
+  // previous open never lands in the input.
   useEffect(() => {
-    if (open && nextEmpCodeData?.code && !hasCustomEmployeeCode) {
+    if (
+      open &&
+      !isLoadingNextCode &&
+      nextEmpCodeData?.code &&
+      !hasCustomEmployeeCode
+    ) {
       setEmployeeCode(nextEmpCodeData.code);
     }
-  }, [open, nextEmpCodeData?.code, hasCustomEmployeeCode]);
+  }, [open, isLoadingNextCode, nextEmpCodeData?.code, hasCustomEmployeeCode]);
+
+  const handleRefreshEmployeeCode = async () => {
+    const res = await refetchNextEmpCode();
+    if (res.data?.code) {
+      setEmployeeCode(res.data.code);
+      setHasCustomEmployeeCode(false);
+      setFieldErrors((prev) => ({ ...prev, employeeCode: '' }));
+    }
+  };
 
   const resetForm = () => {
     setUsername('');
@@ -341,7 +362,8 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
           if (f === 'email')
             errors.email = 'This email is already in use by another account';
           if (f === 'employeeCode')
-            errors.employeeCode = 'This employee code is already in use';
+            errors.employeeCode =
+              'Mã nhân viên này vừa có người dùng. Bấm "Lấy mã mới" để nhận mã kế tiếp.';
         }
         setFieldErrors(errors);
         setErrorMsg(
@@ -614,10 +636,20 @@ export function UserCreateDialog({ open, onOpenChange, onSuccess }: Props) {
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-semibold">Mã nhân viên (Employee Code)</Label>
-                    {isLoadingNextCode && (
+                    {isLoadingNextCode ? (
                       <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                         <Loader2 className="size-3 animate-spin" /> Đang lấy mã gợi ý...
                       </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handleRefreshEmployeeCode}
+                        disabled={isSubmitting}
+                        className="text-[11px] text-primary hover:underline flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                        title="Lấy lại mã gợi ý mới nhất từ hệ thống"
+                      >
+                        <Wand2 className="size-3" /> Lấy mã mới
+                      </button>
                     )}
                   </div>
                   <Input

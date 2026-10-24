@@ -73,4 +73,9 @@ export const queryKeys = {
     ...createResourceKeys('inventory-items'),
     nextCode: (productId: number) => ['inventory-items', 'next-code', productId] as const,
   },
+  gptTypes: createResourceKeys('gpt-types'),
+  gptAccounts: createResourceKeys('gpt-accounts'),
+
+  // Shop customers (/customers) — NOT the Coursera customers.
+  shopCustomers: createResourceKeys('shop-customers'),
 } as const;

@@ -14,6 +14,7 @@ export function InventoryItemsPage({ mode = 'all' }: { mode?: ItemTableMode }) {
   const productId = Number(searchParams.get('productId')) || undefined;
   const identityId = Number(searchParams.get('identityId')) || null;
   const identityEmail = searchParams.get('email') ?? `#${identityId}`;
+  const initialSearch = searchParams.get('search') ?? undefined;
 
   const clearIdentity = () =>
     setSearchParams((prev) => {
@@ -27,7 +28,7 @@ export function InventoryItemsPage({ mode = 'all' }: { mode?: ItemTableMode }) {
 
   return (
     <InventoryShell
-      title={isExpiring ? 'Sắp hết hạn' : 'Kho hàng'}
+      title={isExpiring ? 'Sắp hết hạn' : 'Nhập hàng'}
       description={
         isExpiring
           ? 'Các gói đang chạy sẽ hết hạn trong 30 ngày tới — cần gia hạn hoặc báo khách.'
@@ -40,6 +41,7 @@ export function InventoryItemsPage({ mode = 'all' }: { mode?: ItemTableMode }) {
         key={mode}
         mode={mode}
         initialProductId={productId}
+        initialSearch={initialSearch}
         identityFilter={
           identityId ? { id: identityId, email: identityEmail } : null
         }

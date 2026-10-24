@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Search,
   Settings2,
-  Tag,
   Trash2,
   X,
 } from 'lucide-react';

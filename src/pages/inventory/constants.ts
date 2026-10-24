@@ -86,6 +86,7 @@ export const INVENTORY_PERMS = {
   viewCredential: 'inventory:view_credential',
   productsView: 'inventory_products:view',
   productsManage: 'inventory_products:manage',
+  slotsManage: 'inventory_slots:manage',
 } as const;
 
 /** Frontend routes — send these to backend when adding `menus` rows. */

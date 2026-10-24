@@ -70,9 +70,9 @@ export function ItemDeleteDialog({
               <span className="font-mono font-bold">{item.code}</span>
               <span className="text-muted-foreground">Mặt hàng</span>
               <span>{item.product.name}</span>
-              <span className="text-muted-foreground">Email</span>
-              <span className="truncate font-mono">
-                {item.identity?.email ?? '—'}
+              <span className="text-muted-foreground">Nội dung</span>
+              <span className={`truncate ${item.title ? '' : 'font-mono'}`}>
+                {item.title ?? item.identity?.email ?? '—'}
               </span>
               <span className="text-muted-foreground">Ngày nhập</span>
               <span>{formatDateOnly(item.purchasedAt) || '—'}</span>

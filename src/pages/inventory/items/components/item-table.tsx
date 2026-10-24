@@ -85,6 +85,7 @@ export type ItemTableMode = 'all' | 'expiring';
 interface Props {
   mode: ItemTableMode;
   initialProductId?: number;
+  initialSearch?: string;
   identityFilter?: { id: number; email: string } | null;
   onClearIdentityFilter?: () => void;
 }
@@ -94,6 +95,7 @@ const ALL = 'all';
 export function ItemTable({
   mode,
   initialProductId,
+  initialSearch,
   identityFilter,
   onClearIdentityFilter,
 }: Props) {
@@ -111,7 +113,7 @@ export function ItemTable({
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'purchased_at', desc: !isExpiring },
   ]);
-  const [searchInput, setSearchInput] = useState('');
+  const [searchInput, setSearchInput] = useState(initialSearch ?? '');
   const search = useDebounce(searchInput.trim(), 350);
   const [productId, setProductId] = useState<string>(
     initialProductId ? String(initialProductId) : ALL,
@@ -248,32 +250,40 @@ export function ItemTable({
         ),
       },
       {
-        id: 'identity',
-        header: 'Email',
-        size: 240,
+        id: 'content',
+        header: 'Nội dung',
+        size: 260,
         enableSorting: false,
         cell: ({ row }) => {
-          const idt = row.original.identity;
-          if (!idt)
+          const { title, identity: idt } = row.original;
+          // title ?? identity.email ?? '—' — no product-kind special-casing.
+          if (title) {
             return (
-              <span className="text-xs italic text-muted-foreground/60">
-                Chưa gắn email
+              <span
+                className="block truncate text-xs text-foreground"
+                title={title}
+              >
+                {title}
               </span>
             );
-          return (
-            <div className="flex min-w-0 items-center gap-2">
-              <Mail className="size-3.5 shrink-0 text-muted-foreground" />
-              <span
-                className="truncate font-mono text-xs text-foreground"
-                title={idt.email}
-              >
-                {idt.email}
-              </span>
-              {idt.status !== 'alive' && (
-                <IdentityStatusBadge status={idt.status} />
-              )}
-            </div>
-          );
+          }
+          if (idt) {
+            return (
+              <div className="flex min-w-0 items-center gap-2">
+                <Mail className="size-3.5 shrink-0 text-muted-foreground" />
+                <span
+                  className="truncate font-mono text-xs text-foreground"
+                  title={idt.email}
+                >
+                  {idt.email}
+                </span>
+                {idt.status !== 'alive' && (
+                  <IdentityStatusBadge status={idt.status} />
+                )}
+              </div>
+            );
+          }
+          return <span className="text-xs text-muted-foreground/50">—</span>;
         },
       },
       {
