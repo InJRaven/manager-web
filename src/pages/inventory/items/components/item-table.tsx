@@ -430,10 +430,10 @@ export function ItemTable({
         tableLayout={{ headerBackground: true, rowBorder: true, headerBorder: true }}
       >
         <Card className="border border-border shadow-xs">
-          <CardHeader className="flex flex-col gap-3 border-b border-border px-5 py-4">
-            {/* Row 1: search + actions */}
-            <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:w-80">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
+            {/* Left: search + all filters */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-56 lg:w-64">
                 {isFetching || searchInput.trim() !== search ? (
                   <Loader2 className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />
                 ) : (
@@ -443,7 +443,7 @@ export function ItemTable({
                   id="inventory-item-search"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Tìm theo mã, email, ghi chú…"
+                  placeholder="Tìm theo mã, nội dung, ghi chú…"
                   className="h-9 bg-background pl-9 pr-8 text-xs"
                 />
                 {searchInput && (
@@ -457,39 +457,9 @@ export function ItemTable({
                   </button>
                 )}
               </div>
-              <div className="flex items-center gap-2 self-end sm:self-auto">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 px-2.5"
-                  onClick={async () => {
-                    await refetch();
-                    toast.success('Đã làm mới danh sách');
-                  }}
-                  disabled={isFetching}
-                  aria-label="Làm mới"
-                >
-                  <RefreshCw
-                    className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`}
-                  />
-                </Button>
-                {canCreate && (
-                  <Button
-                    id="inventory-item-create"
-                    size="sm"
-                    className="h-9 gap-1.5 text-xs"
-                    onClick={openCreate}
-                  >
-                    <Plus className="size-4" /> Nhập hàng
-                  </Button>
-                )}
-              </div>
-            </div>
 
-            {/* Row 2: filters */}
-            <div className="flex flex-wrap items-center gap-2">
               <Select value={productId} onValueChange={setProductId}>
-                <SelectTrigger className="h-8 w-[180px] bg-background text-xs">
+                <SelectTrigger className="h-9 w-[160px] bg-background text-xs">
                   <SelectValue placeholder="Mặt hàng" />
                 </SelectTrigger>
                 <SelectContent>
@@ -507,10 +477,10 @@ export function ItemTable({
 
               {isExpiring ? (
                 <>
-                  <Badge variant="success" appearance="light" size="md" className="gap-1.5">
+                  <Badge variant="success" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
                     Trạng thái: Đang chạy
                   </Badge>
-                  <Badge variant="warning" appearance="light" size="md" className="gap-1.5">
+                  <Badge variant="warning" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
                     <AlarmClock className="size-3.5" />
                     Hết hạn trước {formatDateOnly(expiringBefore)}
                   </Badge>
@@ -518,7 +488,7 @@ export function ItemTable({
               ) : (
                 <>
                   <Select value={status} onValueChange={setStatus}>
-                    <SelectTrigger className="h-8 w-[170px] bg-background text-xs">
+                    <SelectTrigger className="h-9 w-[145px] bg-background text-xs">
                       <SelectValue placeholder="Trạng thái" />
                     </SelectTrigger>
                     <SelectContent>
@@ -531,8 +501,8 @@ export function ItemTable({
                     </SelectContent>
                   </Select>
 
-                  <div className="flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5">
-                    <CalendarRange className="size-3.5 text-muted-foreground" />
+                  <div className="flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs">
+                    <CalendarRange className="size-3.5 shrink-0 text-muted-foreground" />
                     <DatePicker
                       value={purchasedFrom}
                       onChange={setPurchasedFrom}
@@ -540,7 +510,7 @@ export function ItemTable({
                       placeholder="Nhập từ"
                       clearable
                       variant="sm"
-                      className="h-7 w-[118px] border-0 text-xs shadow-none"
+                      className="h-7 w-[105px] border-0 p-0 text-xs shadow-none"
                     />
                     <span className="text-muted-foreground">→</span>
                     <DatePicker
@@ -550,14 +520,14 @@ export function ItemTable({
                       placeholder="đến"
                       clearable
                       variant="sm"
-                      className="h-7 w-[118px] border-0 text-xs shadow-none"
+                      className="h-7 w-[105px] border-0 p-0 text-xs shadow-none"
                     />
                   </div>
                 </>
               )}
 
               <Select value={origin} onValueChange={setOrigin}>
-                <SelectTrigger className="h-8 w-[170px] bg-background text-xs">
+                <SelectTrigger className="h-9 w-[145px] bg-background text-xs">
                   <SelectValue placeholder="Nguồn gốc" />
                 </SelectTrigger>
                 <SelectContent>
@@ -570,7 +540,7 @@ export function ItemTable({
                 </SelectContent>
               </Select>
 
-              <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 text-xs">
+              <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-xs">
                 <Switch
                   size="sm"
                   checked={sellableOnly}
@@ -580,9 +550,9 @@ export function ItemTable({
               </label>
 
               {identityFilter && (
-                <Badge variant="primary" appearance="light" size="md" className="gap-1.5">
+                <Badge variant="primary" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
                   <Mail className="size-3.5" />
-                  <span className="max-w-48 truncate font-mono">
+                  <span className="max-w-44 truncate font-mono">
                     {identityFilter.email}
                   </span>
                   <button
@@ -601,19 +571,47 @@ export function ItemTable({
                   variant="ghost"
                   size="sm"
                   onClick={resetFilters}
-                  className="h-8 px-2 text-xs text-muted-foreground"
+                  className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  <X className="mr-1 size-3" /> Xoá lọc
+                  <X className="mr-1 size-3.5" /> Xoá lọc
                 </Button>
               )}
             </div>
 
-            {/* Row 3: summary */}
+            {/* Right: Actions */}
+            <div className="flex items-center gap-2.5 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 px-2.5"
+                onClick={async () => {
+                  await refetch();
+                  toast.success('Đã làm mới danh sách');
+                }}
+                disabled={isFetching}
+                aria-label="Làm mới"
+              >
+                <RefreshCw
+                  className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`}
+                />
+              </Button>
+              {canCreate && (
+                <Button
+                  id="inventory-item-create"
+                  size="sm"
+                  className="h-9 gap-1.5 text-xs"
+                  onClick={openCreate}
+                >
+                  <Plus className="size-4" /> Nhập hàng
+                </Button>
+              )}
+            </div>
+
+            {/* Row 2: summary */}
             {meta && meta.total > 0 && (
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
+              <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
                 <span>
-                  Tổng:{' '}
-                  <strong className="text-foreground">{meta.total}</strong> món
+                  Tổng: <strong className="text-foreground">{meta.total}</strong> món
                 </span>
                 <span className="hidden h-3 w-px bg-border sm:block" />
                 <span title="Chỉ cộng các dòng trên trang đang xem, bằng số thập phân chính xác">
@@ -625,8 +623,7 @@ export function ItemTable({
                 </span>
                 {money.unknownCount > 0 && (
                   <span className="text-amber-700 dark:text-amber-300">
-                    + {money.unknownCount} dòng <em>chưa rõ giá</em> (không
-                    cộng)
+                    + {money.unknownCount} dòng <em>chưa rõ giá</em> (không cộng)
                   </span>
                 )}
                 {money.giftedCount > 0 && (
