@@ -32,12 +32,11 @@ export function ViolationsPage() {
   const canManage = can('violations:manage') || hasRole('admin') || isAdmin;
 
   const availableTabs = useMemo(() => {
-    const tabs: { id: ViolationTab; label: string; icon: typeof User }[] = [
-      { id: 'me', label: 'Vi phạm của tôi', icon: User },
-    ];
+    const tabs: { id: ViolationTab; label: string; icon: typeof Building2 }[] = [];
     if (canViewAll) {
       tabs.push({ id: 'company', label: 'Toàn công ty', icon: Building2 });
     }
+    tabs.push({ id: 'me', label: 'Vi phạm của tôi', icon: User });
     return tabs;
   }, [canViewAll]);
 

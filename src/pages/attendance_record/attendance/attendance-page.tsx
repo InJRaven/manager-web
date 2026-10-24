@@ -35,14 +35,13 @@ export function AttendancePage() {
   const canApprove =
     hasRole('manager') || hasRole('admin') || isAdmin || can('attendance:approve');
 
-  // List of tabs this user is permitted to see
+  // List of tabs this user is permitted to see (Toàn công ty ở đầu nếu có quyền)
   const availableTabs = useMemo(() => {
-    const tabs: { id: AttendanceTab; label: string; icon: typeof User }[] = [
-      { id: 'me', label: 'Công của tôi', icon: User },
-    ];
+    const tabs: { id: AttendanceTab; label: string; icon: typeof Building2 }[] = [];
     if (canViewCompany) {
       tabs.push({ id: 'company', label: 'Toàn công ty', icon: Building2 });
     }
+    tabs.push({ id: 'me', label: 'Công của tôi', icon: User });
     if (canApprove) {
       tabs.push({ id: 'approvals', label: 'Duyệt ca', icon: ShieldCheck });
     }
