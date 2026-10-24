@@ -266,8 +266,8 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
                 <span>Vào ca</span>
               </Button>
 
-              {/* Record Shift Button (attendance:manage) */}
-              {canRecord && (
+              {/* Record Shift Button (attendance:manage) - Only on company grid */}
+              {!isMeMode && canRecord && (
                 <Button
                   variant="outline"
                   size="sm"

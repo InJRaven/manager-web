@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { Container } from '@/components/common/container';
 import {
@@ -10,17 +10,21 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Building2, LogIn, ShieldCheck } from 'lucide-react';
+import { Building2, LogIn, ShieldCheck, User } from 'lucide-react';
 import { AttendanceGrid } from './components/attendance-grid';
 import { AttendanceApprovalsTable } from './components/attendance-approvals-table';
 import { CheckInDialog } from './components/check-in-dialog';
 
-type CompanyAttendanceTab = 'company' | 'approvals';
+export type AttendanceTab = 'me' | 'company' | 'approvals';
 
 /**
- * "Chấm công toàn công ty" — mounted at `/attendance`.
- * Requires `attendance:view` permission (or admin).
- * If user lacks permission (or gets 403), redirects immediately to `/attendance/me`.
+ * "Bảng chấm công" — mounted at `/attendance`.
+ * Unified page providing:
+ * 1. "Công của tôi" (`me`): accessible to ALL employees without special permissions.
+ * 2. "Toàn công ty" (`company`): requires `attendance:view` permission (or admin).
+ * 3. "Duyệt ca" (`approvals`): requires `attendance:approve` permission (or admin/manager).
+ *
+ * If a user lacks company/approval permissions, those tabs are hidden and they only see their own attendance.
  */
 export function AttendancePage() {
   const { can, isAdmin, hasRole } = useAuth();
@@ -31,43 +35,51 @@ export function AttendancePage() {
   const canApprove =
     hasRole('manager') || hasRole('admin') || isAdmin || can('attendance:approve');
 
-  // Guard: if user does not have attendance:view, redirect to /attendance/me immediately
-  useEffect(() => {
-    if (!canViewCompany) {
-      navigate('/attendance/me', { replace: true });
+  // List of tabs this user is permitted to see
+  const availableTabs = useMemo(() => {
+    const tabs: { id: AttendanceTab; label: string; icon: typeof User }[] = [
+      { id: 'me', label: 'Công của tôi', icon: User },
+    ];
+    if (canViewCompany) {
+      tabs.push({ id: 'company', label: 'Toàn công ty', icon: Building2 });
     }
-  }, [canViewCompany, navigate]);
+    if (canApprove) {
+      tabs.push({ id: 'approvals', label: 'Duyệt ca', icon: ShieldCheck });
+    }
+    return tabs;
+  }, [canViewCompany, canApprove]);
 
   const paramTab = searchParams.get('tab');
 
-  // If user visits ?tab=periods, redirect to the new location in Salary Config (/salaries/config/periods)
+  // Handle redirects for deprecated tabs
   useEffect(() => {
     if (paramTab === 'periods') {
       navigate('/salaries/config/periods', { replace: true });
-    } else if (paramTab === 'me') {
-      navigate('/attendance/me', { replace: true });
     }
   }, [paramTab, navigate]);
 
-  const getInitialTab = (): CompanyAttendanceTab => {
-    if (paramTab === 'approvals' && canApprove) return 'approvals';
-    return 'company';
+  // Determine initial valid tab based on permissions
+  const getValidTab = (requested: string | null): AttendanceTab => {
+    if (requested && availableTabs.some((t) => t.id === requested)) {
+      return requested as AttendanceTab;
+    }
+    // Default preference: if user has company view access, open 'company', otherwise 'me'
+    if (canViewCompany && availableTabs.some((t) => t.id === 'company')) {
+      return 'company';
+    }
+    return 'me';
   };
 
-  const [activeTab, setActiveTab] = useState<CompanyAttendanceTab>(getInitialTab());
-  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<AttendanceTab>(() => getValidTab(paramTab));
 
-  // Sync state if URL searchParam changes
+  // Sync state if URL searchParam changes or permissions change
   useEffect(() => {
-    if (paramTab === 'approvals' && canApprove) {
-      setActiveTab('approvals');
-    } else if (paramTab === 'company') {
-      setActiveTab('company');
-    }
-  }, [paramTab, canApprove]);
+    const valid = getValidTab(paramTab);
+    setActiveTab(valid);
+  }, [paramTab, availableTabs]);
 
   const handleTabChange = (val: string) => {
-    const nextTab = val as CompanyAttendanceTab;
+    const nextTab = val as AttendanceTab;
     setActiveTab(nextTab);
     setSearchParams((prev) => {
       const p = new URLSearchParams(prev);
@@ -76,20 +88,22 @@ export function AttendancePage() {
     });
   };
 
-  if (!canViewCompany) {
-    return null;
-  }
+  const [checkInOpen, setCheckInOpen] = useState(false);
 
   // Dynamic Toolbar heading & description
   const pageTitle =
     activeTab === 'approvals'
       ? 'Duyệt ca làm việc'
-      : 'Chấm công toàn công ty';
+      : activeTab === 'company'
+      ? 'Chấm công toàn công ty'
+      : 'Bảng chấm công';
 
   const pageDescription =
     activeTab === 'approvals'
       ? 'Kiểm tra và phê duyệt các ca chấm công của nhân viên đang chờ duyệt trong toàn hệ thống.'
-      : 'Theo dõi ma trận chấm công toàn công ty, lịch sử vào ca và tổng hợp công tháng.';
+      : activeTab === 'company'
+      ? 'Theo dõi ma trận chấm công toàn công ty, lịch sử vào ca và tổng hợp công tháng.'
+      : 'Theo dõi lịch sử vào ca và bảng tổng hợp ngày công cá nhân của bạn.';
 
   return (
     <Container width="fluid" className="flex flex-col gap-5 py-5">
@@ -126,45 +140,56 @@ export function AttendancePage() {
         </div>
       </Toolbar>
 
-      {canApprove ? (
+      {/* If user has access to more than 1 tab, render Tabs wrapper */}
+      {availableTabs.length > 1 ? (
         <Tabs
           value={activeTab}
           onValueChange={handleTabChange}
           className="w-full flex flex-col gap-4"
         >
           <TabsList variant="line" size="md" className="border-b border-border">
-            <TabsTrigger
-              value="company"
-              className="gap-2 text-xs font-semibold py-2.5"
-            >
-              <Building2 className="size-4" />
-              <span>Lưới toàn công ty</span>
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="approvals"
-              className="gap-2 text-xs font-semibold py-2.5"
-            >
-              <ShieldCheck className="size-4" />
-              <span>Duyệt ca</span>
-            </TabsTrigger>
+            {availableTabs.map((tab) => {
+              const IconComp = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className="gap-2 text-xs font-semibold py-2.5"
+                >
+                  <IconComp className="size-4" />
+                  <span>{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
           </TabsList>
 
-          <TabsContent value="company" className="m-0 focus-visible:outline-none">
+          <TabsContent value="me" className="m-0 focus-visible:outline-none">
             <AttendanceGrid
-              mode="company"
-              isActive={activeTab === 'company'}
-              onNavigateToApprovals={() => handleTabChange('approvals')}
+              mode="me"
+              isActive={activeTab === 'me'}
             />
           </TabsContent>
 
-          <TabsContent value="approvals" className="m-0 focus-visible:outline-none">
-            <AttendanceApprovalsTable isActive={activeTab === 'approvals'} />
-          </TabsContent>
+          {canViewCompany && (
+            <TabsContent value="company" className="m-0 focus-visible:outline-none">
+              <AttendanceGrid
+                mode="company"
+                isActive={activeTab === 'company'}
+                onNavigateToApprovals={() => handleTabChange('approvals')}
+              />
+            </TabsContent>
+          )}
+
+          {canApprove && (
+            <TabsContent value="approvals" className="m-0 focus-visible:outline-none">
+              <AttendanceApprovalsTable isActive={activeTab === 'approvals'} />
+            </TabsContent>
+          )}
         </Tabs>
       ) : (
+        /* Only 1 tab available (personal mode) - render directly without tab header */
         <AttendanceGrid
-          mode="company"
+          mode="me"
           isActive={true}
         />
       )}
