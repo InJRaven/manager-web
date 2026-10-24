@@ -122,6 +122,11 @@ export const MENU_SIDEBAR: MenuConfig = [
       {
         key: 'att_board',
         title: 'Bảng chấm công',
+        path: '/attendance/me',
+      },
+      {
+        key: 'attendance_all',
+        title: 'Chấm công toàn công ty',
         path: '/attendance',
       },
       {
@@ -132,6 +137,11 @@ export const MENU_SIDEBAR: MenuConfig = [
       {
         key: 'att_violations',
         title: 'Vi phạm',
+        path: '/violations/me',
+      },
+      {
+        key: 'violations_all',
+        title: 'Vi phạm toàn công ty',
         path: '/violations',
       },
     ],

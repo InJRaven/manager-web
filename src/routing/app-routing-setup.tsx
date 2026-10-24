@@ -3,9 +3,9 @@ import { OnboardingGuard } from '@/auth/components/onboarding-guard';
 import { RequireAuth } from '@/auth/require-auth';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
-import { AttendancePage } from '@/pages/attendance_record/attendance';
+import { AttendancePage, MyAttendancePage } from '@/pages/attendance_record/attendance';
 import { ShiftsPage } from '@/pages/attendance_record/shifts';
-import { ViolationsPage } from '@/pages/attendance_record/violations';
+import { ViolationsPage, MyViolationsPage } from '@/pages/attendance_record/violations';
 import {
   CollaboratorOrdersPage,
   CustomerOrdersPage,
@@ -136,6 +136,7 @@ export function AppRoutingSetup() {
               element={<Navigate to="/users" replace />}
             />
             {/* ATTENDANCE (CHẤM CÔNG & DUYỆT CA) */}
+            <Route path="/attendance/me" element={<MyAttendancePage />} />
             <Route path="/attendance" element={<AttendancePage />} />
             <Route
               path="/attendance/approvals"
@@ -151,10 +152,11 @@ export function AppRoutingSetup() {
               element={<Navigate to="/salaries/config/periods" replace />}
             />
             {/* VIOLATIONS (VI PHẠM & TIỀN PHẠT) */}
+            <Route path="/violations/me" element={<MyViolationsPage />} />
             <Route path="/violations" element={<ViolationsPage />} />
             <Route
               path="/attendance/violations"
-              element={<Navigate to="/violations" replace />}
+              element={<Navigate to="/violations/me" replace />}
             />
             {/* SHIFTS (CA LÀM VIỆC) */}
             <Route path="/shifts" element={<ShiftsPage />} />

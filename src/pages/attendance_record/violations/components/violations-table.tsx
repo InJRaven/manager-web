@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router';
 import {
   Card,
   CardFooter,
@@ -70,6 +71,7 @@ function getCurrentMonthRange() {
 }
 
 export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
+  const navigate = useNavigate();
   const { can, isAdmin, hasRole } = useAuth();
   const canManage = can('violations:manage') || hasRole('admin') || isAdmin;
 
@@ -110,8 +112,19 @@ export function ViolationsTable({ mode = 'all', onAddViolation }: Props) {
     data: responseData,
     isLoading,
     isFetching,
+    error,
     refetch,
   } = useViolations(mode, queryParams, { enabled: !dateRangeError });
+
+  // If 403 error occurs on mode='all', redirect to /violations/me immediately
+  useEffect(() => {
+    if (mode === 'all' && error) {
+      const err = error as any;
+      if (err?.status === 403 || err?.response?.status === 403) {
+        navigate('/violations/me', { replace: true });
+      }
+    }
+  }, [mode, error, navigate]);
 
   const rawItems = useMemo(() => responseData?.items ?? [], [responseData]);
   const summary = responseData?.summary || { count: 0, totalFine: '0.00' };

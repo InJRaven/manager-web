@@ -52,11 +52,11 @@ export function RoleList({
 
   return (
     <Card className="border border-border h-full flex flex-col">
-      <CardHeader className="py-3 px-4 border-b border-border flex items-center justify-between shrink-0">
+      <CardHeader className="py-2.5 px-3.5 border-b border-border flex items-center justify-between shrink-0">
         <CardHeading className="flex items-center gap-2">
-          <Shield className="size-4.5 text-primary" />
+          <Shield className="size-4 text-primary" />
           <CardTitle className="text-sm font-bold text-foreground">
-            Roles
+            Vai trò
           </CardTitle>
           <Badge variant="secondary" size="xs" className="font-mono">
             {roles.length}
@@ -68,24 +68,24 @@ export function RoleList({
             <Button
               size="sm"
               onClick={onAddRole}
-              className="h-8 text-xs gap-1.5 px-2.5"
+              className="h-7 text-xs gap-1 px-2"
             >
-              <Plus className="size-3.5" />
-              Add Role
+              <Plus className="size-3" />
+              Thêm vai trò
             </Button>
           </CardToolbar>
         )}
       </CardHeader>
 
       {/* Search Filter Input Bar */}
-      <div className="p-3 border-b border-border bg-muted/10">
+      <div className="p-2.5 border-b border-border bg-muted/10">
         <div className="relative">
           <Search className="size-3.5 text-muted-foreground absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <Input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search roles..."
-            className="h-8 text-xs ps-8 pe-7 bg-background"
+            placeholder="Tìm vai trò..."
+            className="h-7 text-xs ps-8 pe-7 bg-background"
           />
           {searchTerm && (
             <button
@@ -99,32 +99,32 @@ export function RoleList({
         </div>
       </div>
 
-      <CardContent className="p-3 flex-1 overflow-y-auto space-y-2">
+      <CardContent className="p-2 flex-1 overflow-y-auto space-y-1.5">
         {isLoading ? (
-          <div className="space-y-2.5 py-1">
+          <div className="space-y-2 py-1">
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
-                className="p-3 rounded-xl border border-border/60 space-y-2"
+                className="p-2.5 rounded-lg border border-border/60 space-y-1.5"
               >
                 <div className="flex justify-between items-center">
-                  <Skeleton className="h-4 w-28 rounded" />
-                  <Skeleton className="h-4 w-12 rounded" />
+                  <Skeleton className="h-3.5 w-24 rounded" />
+                  <Skeleton className="h-3.5 w-10 rounded" />
                 </div>
-                <Skeleton className="h-3 w-40 rounded" />
-                <div className="flex gap-2 pt-1">
-                  <Skeleton className="h-4 w-14 rounded" />
-                  <Skeleton className="h-4 w-16 rounded" />
+                <Skeleton className="h-2.5 w-36 rounded" />
+                <div className="flex gap-2 pt-0.5">
+                  <Skeleton className="h-3 w-12 rounded" />
+                  <Skeleton className="h-3 w-14 rounded" />
                 </div>
               </div>
             ))}
           </div>
         ) : filteredRoles.length === 0 ? (
-          <div className="py-8 text-center text-xs text-muted-foreground">
+          <div className="py-6 text-center text-xs text-muted-foreground">
             {searchTerm ? (
-              <p>No roles match &quot;{searchTerm}&quot;</p>
+              <p>Không có vai trò khớp &quot;{searchTerm}&quot;</p>
             ) : (
-              <p>No roles found.</p>
+              <p>Chưa có vai trò nào.</p>
             )}
           </div>
         ) : (
@@ -135,18 +135,18 @@ export function RoleList({
               <div
                 key={role.id}
                 onClick={() => onSelectRole(role.id)}
-                className={`p-3 rounded-xl border transition-all cursor-pointer select-none text-xs flex flex-col gap-2 ${
+                className={`p-2.5 rounded-lg border transition-all cursor-pointer select-none text-xs flex flex-col gap-1.5 ${
                   isSelected
-                    ? 'bg-primary/5 border-primary/60 shadow-xs ring-1 ring-primary/30'
+                    ? 'bg-primary/5 border-primary/60 shadow-2xs ring-1 ring-primary/25'
                     : 'bg-card hover:bg-muted/40 border-border/70 text-foreground'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex flex-col">
-                    <span className="font-semibold text-foreground text-xs leading-snug">
+                <div className="flex items-start justify-between gap-1.5">
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-semibold text-foreground text-xs leading-snug truncate">
                       {formatRoleName(role.name)}
                     </span>
-                    <span className="font-mono text-[11px] text-muted-foreground">
+                    <span className="font-mono text-[10px] text-muted-foreground truncate">
                       @{role.name}
                     </span>
                   </div>
@@ -156,41 +156,41 @@ export function RoleList({
                       variant="primary"
                       appearance="light"
                       size="xs"
-                      className="gap-1 shrink-0 font-medium"
+                      className="gap-0.5 shrink-0 text-[10px] py-0 px-1 font-medium"
                     >
-                      <ShieldCheck className="size-3" />
-                      System
+                      <ShieldCheck className="size-2.5" />
+                      Hệ thống
                     </Badge>
                   )}
                 </div>
 
                 {role.description && (
-                  <p className="text-[11px] text-muted-foreground line-clamp-1 leading-relaxed">
+                  <p className="text-[11px] text-muted-foreground line-clamp-1 leading-normal">
                     {role.description}
                   </p>
                 )}
 
-                <div className="flex items-center gap-2 pt-0.5 text-[11px]">
+                <div className="flex items-center gap-2 pt-0.5 text-[10px]">
                   <span
                     className="inline-flex items-center gap-1 text-muted-foreground"
-                    title={`${role.userCount} users currently assigned`}
+                    title={`${role.userCount} người dùng đang gắn vai trò này`}
                   >
-                    <Users className="size-3" />
+                    <Users className="size-2.5" />
                     <strong className="text-foreground font-medium font-mono">
                       {role.userCount}
                     </strong>{' '}
-                    users
+                    người
                   </span>
                   <span className="text-muted-foreground/40">•</span>
                   <span
                     className="inline-flex items-center gap-1 text-muted-foreground"
-                    title={`${role.permissionCount} permissions configured`}
+                    title={`${role.permissionCount} quyền được phân bổ`}
                   >
-                    <Key className="size-3" />
+                    <Key className="size-2.5" />
                     <strong className="text-foreground font-medium font-mono">
                       {role.permissionCount}
                     </strong>{' '}
-                    perms
+                    quyền
                   </span>
                 </div>
               </div>

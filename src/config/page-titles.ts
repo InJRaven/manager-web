@@ -59,14 +59,16 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
   '/roles': { title: 'Vai trò & quyền', category: 'Nhân sự' },
 
   // Chấm công
-  '/attendance': { title: 'Bảng chấm công', category: 'Chấm công' },
+  '/attendance/me': { title: 'Bảng chấm công', category: 'Chấm công' },
+  '/attendance': { title: 'Chấm công toàn công ty', category: 'Chấm công' },
   '/attendance/approvals': {
     title: 'Duyệt ca làm việc',
     category: 'Chấm công',
   },
   '/shifts': { title: 'Ca làm việc', category: 'Chấm công' },
   '/attendance/periods': { title: 'Kỳ tính lương', category: 'Cấu hình lương' },
-  '/violations': { title: 'Vi phạm', category: 'Chấm công' },
+  '/violations/me': { title: 'Vi phạm', category: 'Chấm công' },
+  '/violations': { title: 'Vi phạm toàn công ty', category: 'Chấm công' },
 
   // Lương (Payroll & Salaries)
   '/payroll': { title: 'Bảng lương', category: 'Lương' },

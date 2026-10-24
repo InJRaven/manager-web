@@ -176,9 +176,9 @@ export function RolesPage() {
       {/* Top Toolbar */}
       <Toolbar>
         <ToolbarHeading>
-          <ToolbarPageTitle text="Roles & Permissions" />
+          <ToolbarPageTitle text="Vai trò & phân quyền" />
           <ToolbarDescription>
-            Manage company access roles, user authorization matrices, and module security.
+            Quản lý các vai trò truy cập, cấu hình ma trận phân quyền và bảo mật hệ thống.
           </ToolbarDescription>
         </ToolbarHeading>
       </Toolbar>

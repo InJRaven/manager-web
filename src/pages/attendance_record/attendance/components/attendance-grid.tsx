@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router';
 import { Card, CardFooter, CardTable } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,14 +38,14 @@ interface Props {
 }
 
 export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActive }: Props) {
+  const navigate = useNavigate();
   const { user: _currentUser, can, isAdmin, hasRole } = useAuth();
 
-  const canViewCompany = can('attendance:view') || hasRole('admin') || isAdmin;
   const canRecord = can('attendance:manage') || hasRole('admin') || isAdmin;
   const canApprove = can('attendance:approve') || hasRole('admin') || isAdmin;
 
-  // Effective mode: if user doesn't have attendance:view, fallback to 'me'
-  const isMeMode = mode === 'me' || !canViewCompany;
+  // Effective mode: personal attendance (/attendance/me) vs company-wide (/attendance)
+  const isMeMode = mode === 'me';
 
   // Date selectors (month & year)
   const now = new Date();
@@ -106,7 +107,7 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
   }
 
   // Query Backend
-  const { data, isLoading, isFetching, refetch } = useAttendanceGrid(isMeMode, queryParams);
+  const { data, isLoading, isFetching, error, refetch } = useAttendanceGrid(isMeMode, queryParams);
 
   // Auto-refresh when tab becomes active
   useEffect(() => {
@@ -115,11 +116,26 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
     }
   }, [isActive, refetch]);
 
+  // If 403 error occurs when querying company grid, redirect to /attendance/me
+  useEffect(() => {
+    if (!isMeMode && error) {
+      const err = error as any;
+      if (err?.status === 403 || err?.response?.status === 403) {
+        navigate('/attendance/me', { replace: true });
+      }
+    }
+  }, [isMeMode, error, navigate]);
+
   // Normalize data response:
   // /attendance returns AttendanceGridResponse { month, year, periodStart, periodEnd, rows }
   // /attendance/me returns AttendanceRow | null
   const gridData: AttendanceGridResponse = useMemo(() => {
-    if (!data) {
+    const rawData =
+      data && typeof data === 'object' && 'data' in data && (data as any).data !== undefined
+        ? (data as any).data
+        : data;
+
+    if (!rawData) {
       const pStart = `${currentYear}-${String(currentMonth).padStart(2, '0')}-01`;
       const lastDay = new Date(currentYear, currentMonth, 0).getDate();
       const pEnd = `${currentYear}-${String(currentMonth).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
@@ -141,11 +157,11 @@ export function AttendanceGrid({ mode = 'company', onNavigateToApprovals, isActi
         year: currentYear,
         periodStart: pStart,
         periodEnd: pEnd,
-        rows: data ? [data as AttendanceRow] : [],
+        rows: [rawData as AttendanceRow],
       };
     }
 
-    return data as AttendanceGridResponse;
+    return rawData as AttendanceGridResponse;
   }, [data, isMeMode, currentMonth, currentYear]);
 
   // Min-delay UX

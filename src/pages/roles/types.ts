@@ -211,12 +211,47 @@ export const PERMISSION_METADATA: Record<string, PermissionMeta> = {
  * Human-friendly labels for permission modules.
  */
 export const MODULE_NAMES: Record<string, string> = {
-  users: 'Employees & Users',
-  roles: 'Roles & Access Control',
-  menus: 'Navigation Menus',
-  positions: 'Job Positions',
-  courses: 'Courses & Education',
-  customer_orders: 'Customer Orders',
-  collaborator_orders: 'Collaborator Orders',
-  attendance: 'Attendance & Timekeeping',
+  users: 'Nhân sự & Người dùng',
+  roles: 'Vai trò & Phân quyền',
+  menus: 'Menu điều hướng',
+  positions: 'Chức vụ',
+  courses: 'Môn học Coursera',
+  customer_orders: 'Đơn hàng Coursera',
+  collaborator_orders: 'Đơn hàng CTV',
+  collaborators: 'Cộng tác viên',
+  attendance: 'Chấm công',
+  attendance_config: 'Cấu hình chấm công',
+  violations: 'Vi phạm & Kỷ luật',
+  shifts: 'Ca làm việc',
+  shift_rates: 'Đơn giá ca',
+  allowances: 'Phụ cấp trách nhiệm',
+  salaries: 'Cấu hình lương',
+  payroll: 'Bảng lương',
+  inventory: 'Kho hàng',
+  inventory_products: 'Danh mục mặt hàng',
+  customers: 'Khách hàng',
+  user_profiles: 'Hồ sơ cá nhân',
 };
+
+export const ACTION_NAMES: Record<string, string> = {
+  view: 'Xem',
+  manage: 'Quản lý',
+  create: 'Thêm mới',
+  update: 'Cập nhật',
+  delete: 'Xóa',
+  approve: 'Duyệt',
+  reject: 'Từ chối',
+  assign: 'Gán vai trò',
+  view_credential: 'Xem mật khẩu',
+  view_private: 'Xem riêng tư',
+};
+
+export function formatActionTitle(action: string, code?: string): string {
+  if (code && PERMISSION_METADATA[code]?.title) {
+    return PERMISSION_METADATA[code].title;
+  }
+  if (ACTION_NAMES[action]) {
+    return `${ACTION_NAMES[action]} (${action})`;
+  }
+  return action.charAt(0).toUpperCase() + action.slice(1).replace(/_/g, ' ');
+}

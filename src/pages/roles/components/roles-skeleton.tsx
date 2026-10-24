@@ -54,69 +54,49 @@ export function RolesSkeleton() {
       <div className="col-span-12 lg:col-span-8 xl:col-span-9 h-full">
         <Card className="border border-border h-full flex flex-col shadow-xs">
           {/* Matrix Header */}
-          <CardHeader className="py-3.5 px-5 border-b border-border flex items-center justify-between gap-4 shrink-0">
-            <div className="space-y-1.5">
+          <CardHeader className="py-2.5 px-4 border-b border-border flex items-center justify-between gap-3 shrink-0">
+            <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <Skeleton className="size-5 rounded" />
-                <Skeleton className="h-5.5 w-40 rounded" />
-                <Skeleton className="h-4 w-20 rounded" />
-                <Skeleton className="h-4.5 w-16 rounded-full" />
-                <Skeleton className="h-4.5 w-16 rounded-full" />
+                <Skeleton className="size-4 rounded" />
+                <Skeleton className="h-5 w-36 rounded" />
+                <Skeleton className="h-3.5 w-16 rounded" />
+                <Skeleton className="h-4 w-14 rounded-full" />
               </div>
-              <Skeleton className="h-3.5 w-64 sm:w-80 rounded" />
+              <Skeleton className="h-3 w-56 rounded" />
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <Skeleton className="h-8 w-20 rounded-md" />
-              <Skeleton className="h-8 w-24 rounded-md" />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Skeleton className="h-7 w-16 rounded-md" />
+              <Skeleton className="h-7 w-20 rounded-md" />
             </div>
           </CardHeader>
 
           {/* Matrix Filter Bar */}
-          <div className="px-5 py-2.5 border-b border-border bg-muted/10 flex items-center justify-between gap-3 shrink-0">
-            <Skeleton className="h-8 w-64 max-w-sm rounded-md" />
-            <Skeleton className="h-4 w-36 rounded hidden sm:block" />
+          <div className="px-4 py-2 border-b border-border bg-muted/10 flex items-center justify-between gap-3 shrink-0">
+            <Skeleton className="h-7 w-56 max-w-sm rounded-md" />
+            <Skeleton className="h-4 w-32 rounded hidden sm:block" />
           </div>
 
           {/* Matrix Modules List */}
-          <CardContent className="p-4 flex-1 overflow-y-auto space-y-4">
+          <CardContent className="p-3 flex-1 overflow-y-auto space-y-2.5">
             {[1, 2, 3].map((moduleIdx) => (
               <div
                 key={moduleIdx}
-                className="border border-border rounded-xl bg-card overflow-hidden shadow-2xs"
+                className="border border-border rounded-lg bg-card overflow-hidden shadow-2xs"
               >
                 {/* Module Header Bar */}
-                <div className="p-3 bg-muted/30 border-b border-border flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <Skeleton className="size-4 rounded" />
-                    <Skeleton className="h-4 w-32 rounded" />
-                    <Skeleton className="h-3 w-16 rounded hidden sm:inline" />
-                  </div>
+                <div className="py-1.5 px-3 bg-muted/30 border-b border-border flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Skeleton className="h-5 w-12 rounded-md" />
-                    <Skeleton className="h-5 w-16 rounded hidden sm:inline" />
+                    <Skeleton className="size-3.5 rounded" />
+                    <Skeleton className="h-3.5 w-28 rounded" />
                   </div>
+                  <Skeleton className="h-4 w-12 rounded" />
                 </div>
 
                 {/* Module Permissions Grid */}
-                <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <div className="p-2 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-1.5">
                   {[1, 2, 3, 4].map((permIdx) => (
-                    <div
-                      key={permIdx}
-                      className="p-3 rounded-lg border border-border/70 flex items-start gap-2.5 bg-background"
-                    >
-                      <Skeleton className="size-4 rounded shrink-0 mt-0.5" />
-                      <div className="flex flex-col gap-1.5 flex-1">
-                        <div className="flex items-center justify-between">
-                          <Skeleton className="h-4 w-28 rounded" />
-                          {permIdx === 1 && (
-                            <Skeleton className="h-4 w-14 rounded-full" />
-                          )}
-                        </div>
-                        <Skeleton className="h-3 w-20 rounded" />
-                        <Skeleton className="h-3 w-40 rounded" />
-                      </div>
-                    </div>
+                    <Skeleton key={permIdx} className="h-9 rounded-md" />
                   ))}
                 </div>
               </div>
@@ -124,11 +104,11 @@ export function RolesSkeleton() {
           </CardContent>
 
           {/* Sticky Bottom Action Bar Skeleton */}
-          <div className="p-3.5 border-t border-border bg-card/95 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <Skeleton className="h-4 w-48 rounded" />
+          <div className="py-2.5 px-4 border-t border-border bg-card/95 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <Skeleton className="h-4 w-40 rounded" />
             <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-16 rounded-md" />
-              <Skeleton className="h-8 w-32 rounded-md" />
+              <Skeleton className="h-7 w-16 rounded-md" />
+              <Skeleton className="h-7 w-24 rounded-md" />
             </div>
           </div>
         </Card>
