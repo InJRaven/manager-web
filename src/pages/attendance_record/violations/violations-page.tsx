@@ -47,10 +47,8 @@ export function ViolationsPage() {
     if (requested && availableTabs.some((t) => t.id === requested)) {
       return requested as ViolationTab;
     }
-    if (canViewAll && availableTabs.some((t) => t.id === 'company')) {
-      return 'company';
-    }
-    return 'me';
+    // Always default to the first tab (e.g. 'me' - Vi phạm của tôi)
+    return availableTabs[0]?.id || 'me';
   };
 
   const [activeTab, setActiveTab] = useState<ViolationTab>(() => getValidTab(paramTab));

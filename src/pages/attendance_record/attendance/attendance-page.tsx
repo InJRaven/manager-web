@@ -63,11 +63,8 @@ export function AttendancePage() {
     if (requested && availableTabs.some((t) => t.id === requested)) {
       return requested as AttendanceTab;
     }
-    // Default preference: if user has company view access, open 'company', otherwise 'me'
-    if (canViewCompany && availableTabs.some((t) => t.id === 'company')) {
-      return 'company';
-    }
-    return 'me';
+    // Always default to the first tab (e.g. 'me' - Công của tôi)
+    return availableTabs[0]?.id || 'me';
   };
 
   const [activeTab, setActiveTab] = useState<AttendanceTab>(() => getValidTab(paramTab));
