@@ -99,7 +99,7 @@ export function RoleList({
         </div>
       </div>
 
-      <CardContent className="p-2 flex-1 overflow-y-auto space-y-1.5">
+      <CardContent className="p-2 flex-1 overflow-y-auto space-y-1.5 min-h-0">
         {isLoading ? (
           <div className="space-y-2 py-1">
             {[1, 2, 3, 4].map((n) => (
@@ -137,8 +137,8 @@ export function RoleList({
                 onClick={() => onSelectRole(role.id)}
                 className={`p-2.5 rounded-lg border transition-all cursor-pointer select-none text-xs flex flex-col gap-1.5 ${
                   isSelected
-                    ? 'bg-primary/5 border-primary/60 shadow-2xs ring-1 ring-primary/25'
-                    : 'bg-card hover:bg-muted/40 border-border/70 text-foreground'
+                    ? 'bg-primary/10 border-primary text-foreground font-medium'
+                    : 'bg-card hover:bg-muted/40 border-border text-foreground'
                 }`}
               >
                 <div className="flex items-start justify-between gap-1.5">

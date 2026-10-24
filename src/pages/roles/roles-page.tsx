@@ -172,7 +172,7 @@ export function RolesPage() {
   }
 
   return (
-    <Container width="fluid" className="flex flex-col gap-5 py-5">
+    <Container width="fluid" className="flex flex-col gap-4 py-4 h-[calc(100vh-70px)]">
       {/* Top Toolbar */}
       <Toolbar>
         <ToolbarHeading>
@@ -187,9 +187,9 @@ export function RolesPage() {
       {showInitialSkeleton ? (
         <RolesSkeleton />
       ) : (
-        <div className="grid grid-cols-12 gap-5 items-start min-h-[calc(100vh-210px)]">
+        <div className="grid grid-cols-12 gap-4 flex-1 min-h-0">
           {/* Left Column: Role List (4 cols on lg, 3 cols on xl) */}
-          <div className="col-span-12 lg:col-span-4 xl:col-span-3 h-full">
+          <div className="col-span-12 lg:col-span-4 xl:col-span-3 h-full min-h-0">
             <RoleList
               roles={roles}
               selectedRoleId={selectedRoleId}
@@ -201,7 +201,7 @@ export function RolesPage() {
           </div>
 
           {/* Right Column: Permission Matrix (8 cols on lg, 9 cols on xl) */}
-          <div className="col-span-12 lg:col-span-8 xl:col-span-9 h-full">
+          <div className="col-span-12 lg:col-span-8 xl:col-span-9 h-full min-h-0">
             <PermissionMatrix
               roleDetail={roleDetail}
               allPermissions={allPermissions}
