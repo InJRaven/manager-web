@@ -14,6 +14,7 @@ import {
   RefreshCw,
   ShieldCheck,
   ShoppingCart,
+  Tag,
   Trash2,
   Undo2,
   UserRound,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { parseApiError } from '@/lib/api-error';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -124,10 +126,12 @@ function AccountDetail({
   const canManageSlots = can(INVENTORY_PERMS.slotsManage);
   const navigate = useNavigate();
   const { data: types = [] } = useGptTypes();
-  const typeName =
-    account.type.name ??
-    types.find((t) => t.id === account.type.id)?.name ??
-    account.type.code;
+  const hasType = Boolean(account.type);
+  const typeName = account.type
+    ? (account.type.name ??
+       types.find((t) => t.id === account.type?.id)?.name ??
+       account.type.code)
+    : 'Chưa phân loại';
 
   const [editOpen, setEditOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<GptAccount | null>(null);
@@ -203,7 +207,8 @@ function AccountDetail({
                   <DropdownMenuContent align="end" className="w-44">
                     {canUpdateAccount && (
                       <DropdownMenuItem onClick={() => setEditOpen(true)}>
-                        <Pencil className="size-4" /> Sửa tài khoản
+                        <Pencil className="size-4" />{' '}
+                        {hasType ? 'Sửa tài khoản' : 'Gán loại tài khoản'}
                       </DropdownMenuItem>
                     )}
                     {canDeleteAccount && (
@@ -219,10 +224,27 @@ function AccountDetail({
               )}
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <span className="rounded-md bg-background/80 px-2 py-0.5 text-xs font-semibold text-foreground ring-1 ring-border">
+              <span
+                className={cn(
+                  'rounded-md px-2 py-0.5 text-xs font-semibold ring-1',
+                  hasType
+                    ? 'bg-background/80 text-foreground ring-border'
+                    : 'border border-dashed border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 ring-transparent',
+                )}
+              >
                 {typeName}
               </span>
-              {account.type.hasCodex && <CodexBadge />}
+              {account.type?.hasCodex && <CodexBadge />}
+              {!hasType && canUpdateAccount && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-6 gap-1 px-2 text-[11px] font-medium"
+                  onClick={() => setEditOpen(true)}
+                >
+                  <Tag className="size-3 text-primary" /> Gán loại ngay
+                </Button>
+              )}
             </div>
           </div>
           <CardContent className="space-y-2.5 px-5 py-4 text-xs">
@@ -297,8 +319,16 @@ function AccountDetail({
               <Users className="size-4 text-primary" />
               <h2 className="text-sm font-semibold text-foreground">Các chỗ đã bán</h2>
               <span className="text-[11px] text-muted-foreground">
-                còn <strong className="text-foreground">{account.freeSlots}</strong> chỗ
-                trống
+                {!hasType ? (
+                  <span className="text-amber-600 dark:text-amber-400">
+                    Chưa chọn loại GPT — hãy gán loại để bắt đầu bán chỗ
+                  </span>
+                ) : (
+                  <>
+                    còn <strong className="text-foreground">{account.freeSlots}</strong> chỗ
+                    trống
+                  </>
+                )}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -316,8 +346,14 @@ function AccountDetail({
                 <Button
                   size="sm"
                   className="h-8 gap-1.5 text-xs"
-                  disabled={account.freeSlots === 0}
-                  title={account.freeSlots === 0 ? 'Tài khoản đã hết chỗ' : undefined}
+                  disabled={!hasType || account.freeSlots === 0}
+                  title={
+                    !hasType
+                      ? 'Chọn loại GPT trước'
+                      : account.freeSlots === 0
+                        ? 'Tài khoản đã hết chỗ'
+                        : undefined
+                  }
                   onClick={() => setSlotForm({ slot: null })}
                 >
                   <ShoppingCart className="size-3.5" /> Bán một chỗ
@@ -327,51 +363,87 @@ function AccountDetail({
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex-1">
-              <SlotUsageBar used={account.usedSlots} max={account.maxSlots} />
+              {!hasType ? (
+                <span className="text-xs text-muted-foreground/70">
+                  Chưa có số chỗ tối đa (loại GPT chưa gán)
+                </span>
+              ) : (
+                <SlotUsageBar used={account.usedSlots} max={account.maxSlots} />
+              )}
             </div>
             {canManageSlots && (
-              <BulkAdd account={account} disabled={account.freeSlots === 0} />
+              <div title={!hasType ? 'Chọn loại GPT trước' : undefined}>
+                <BulkAdd account={account} disabled={!hasType || account.freeSlots === 0} />
+              </div>
             )}
           </div>
         </div>
 
         <div className="divide-y divide-border">
-          {slots.length === 0 && account.freeSlots === 0 && (
-            <p className="px-5 py-10 text-center text-xs text-muted-foreground">
-              Tài khoản không có chỗ nào.
-            </p>
-          )}
-          {slots.map((s) => (
-            <SlotRow
-              key={s.id}
-              slot={s}
-              accountExpires={exp}
-              origin={originLabel(s)}
-              canManage={canManageSlots}
-              onEdit={() => setSlotForm({ slot: s })}
-              onRevoke={() => setRevoking(s)}
-            />
-          ))}
-          {Array.from({ length: Math.max(0, account.freeSlots) }).map((_, i) => (
-            <div
-              key={`free-${i}`}
-              className="flex items-center gap-3 px-5 py-3 text-xs text-muted-foreground"
-            >
-              <span className="flex size-8 items-center justify-center rounded-lg border border-dashed border-border font-mono text-[11px]">
-                —
-              </span>
-              <span className="italic">Chỗ trống</span>
-              {canManageSlots && i === 0 && (
-                <button
-                  type="button"
-                  onClick={() => setSlotForm({ slot: null })}
-                  className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+          {!hasType ? (
+            <div className="flex flex-col items-center justify-center gap-3 px-5 py-12 text-center">
+              <div className="flex size-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <Tag className="size-6" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  Tài khoản chưa được phân loại
+                </p>
+                <p className="max-w-md text-xs text-muted-foreground">
+                  Lúc nhập kho chưa biết bán riêng hay share nhiều chỗ. Vui lòng gán loại GPT
+                  để thiết lập số chỗ tối đa và bắt đầu bán chỗ cho khách.
+                </p>
+              </div>
+              {canUpdateAccount && (
+                <Button
+                  size="sm"
+                  className="gap-1.5 text-xs"
+                  onClick={() => setEditOpen(true)}
                 >
-                  <Plus className="size-3" /> Bán chỗ này
-                </button>
+                  <Tag className="size-3.5" /> Gán loại GPT ngay
+                </Button>
               )}
             </div>
-          ))}
+          ) : (
+            <>
+              {slots.length === 0 && account.freeSlots === 0 && (
+                <p className="px-5 py-10 text-center text-xs text-muted-foreground">
+                  Tài khoản không có chỗ nào.
+                </p>
+              )}
+              {slots.map((s) => (
+                <SlotRow
+                  key={s.id}
+                  slot={s}
+                  accountExpires={exp}
+                  origin={originLabel(s)}
+                  canManage={canManageSlots}
+                  onEdit={() => setSlotForm({ slot: s })}
+                  onRevoke={() => setRevoking(s)}
+                />
+              ))}
+              {Array.from({ length: Math.max(0, account.freeSlots) }).map((_, i) => (
+                <div
+                  key={`free-${i}`}
+                  className="flex items-center gap-3 px-5 py-3 text-xs text-muted-foreground"
+                >
+                  <span className="flex size-8 items-center justify-center rounded-lg border border-dashed border-border font-mono text-[11px]">
+                    —
+                  </span>
+                  <span className="italic">Chỗ trống</span>
+                  {canManageSlots && i === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSlotForm({ slot: null })}
+                      className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                    >
+                      <Plus className="size-3" /> Bán chỗ này
+                    </button>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
         </div>
       </Card>
 

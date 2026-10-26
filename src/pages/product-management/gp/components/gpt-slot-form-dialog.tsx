@@ -87,8 +87,10 @@ export function GptSlotFormDialog({ open, onOpenChange, account, slot }: Props) 
   const refresh = useRefreshGptAccount();
   const { data: types = [] } = useGptTypes({ enabled: open });
   const defaultPrice = salePriceFromApi(
-    types.find((t) => t.id === account.type.id)?.defaultSalePrice ??
-      account.type.defaultSalePrice,
+    account.type
+      ? (types.find((t) => t.id === account.type?.id)?.defaultSalePrice ??
+         account.type.defaultSalePrice)
+      : null,
   );
 
   const [kind, setKind] = useState<GptSlotKind>('sold');

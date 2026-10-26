@@ -9,6 +9,8 @@ import type {
   InventoryListResponse,
   InventoryProduct,
   ItemListParams,
+  ProductLinkBulkResponse,
+  ProductLinkResponse,
   UpdateIdentityDto,
   UpdateItemDto,
   UpdateProductDto,
@@ -83,4 +85,32 @@ export const inventoryItemsApi = {
     api.patch<InventoryItem>(`/inventory/items/${id}`, dto),
 
   remove: (id: number) => api.delete<void>(`/inventory/items/${id}`),
+};
+
+export const inventoryProductLinkApi = {
+  /**
+   * POST /inventory/product-link/:itemId
+   * Links an inventory item to its sales module (e.g. GPT account).
+   * Safe to call multiple times (idempotent 201).
+   */
+  link: (itemId: number) =>
+    api.post<ProductLinkResponse>(`/inventory/product-link/${itemId}`),
+
+  /**
+   * POST /inventory/product-link/bulk
+   * Links up to 200 items in bulk.
+   */
+  linkBulk: (itemIds: number[]) =>
+    api.post<ProductLinkBulkResponse>('/inventory/product-link/bulk', {
+      itemIds,
+    }),
+
+  /**
+   * POST /inventory/product-link/all
+   * Links up to 200 unassigned items of a specific product.
+   */
+  linkAll: (productId: number) =>
+    api.post<ProductLinkBulkResponse>('/inventory/product-link/all', {
+      productId,
+    }),
 };

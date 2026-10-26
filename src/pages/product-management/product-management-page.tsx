@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Boxes, Construction, ExternalLink, Loader2, Store } from 'lucide-react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { cn } from '@/lib/utils';
 import { Card, CardContent } from '@/components/ui/card';
 import { useInventoryProducts } from '@/pages/inventory/api';
@@ -8,7 +8,7 @@ import { INVENTORY_PERMS, INVENTORY_ROUTES } from '@/pages/inventory/constants';
 import { KindBadge } from '@/pages/inventory/components/badges';
 import type { InventoryProduct } from '@/pages/inventory/types';
 import { ProductManagementShell } from './components/product-management-shell';
-import { GPT_PRODUCT_CODE, productMgmtRoute } from './constants';
+import { GPT_PRODUCT_CODE, gptAccountRoute, productMgmtRoute } from './constants';
 import { useGptAccounts } from './gp/api';
 import { getSalesModule } from './registry';
 
@@ -22,6 +22,10 @@ import { getSalesModule } from './registry';
  */
 export function ProductManagementPage() {
   const { productCode } = useParams();
+  const [searchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const targetIdParam = searchParams.get('id');
+
   const navigate = useNavigate();
   const { data: products = [], isLoading } = useInventoryProducts();
 
@@ -47,13 +51,33 @@ export function ProductManagementPage() {
       (p) => p.code.toLowerCase() === productCode?.toLowerCase(),
     ) ?? null;
 
-  // No / unknown code in the URL → jump to the first product (prefer one with a module).
+  // Handle redirect from ?tab=<target>&id=<targetId> or default to first product.
   useEffect(() => {
     if (isLoading || sellable.length === 0) return;
+
+    if (tabParam) {
+      const isGpt =
+        tabParam === 'gpt-plus' ||
+        tabParam.toLowerCase() === GPT_PRODUCT_CODE.toLowerCase();
+      if (isGpt && targetIdParam) {
+        navigate(gptAccountRoute(targetIdParam), { replace: true });
+        return;
+      }
+      const matched = sellable.find(
+        (p) =>
+          p.code.toLowerCase() === tabParam.toLowerCase() ||
+          (p.code.toUpperCase() === GPT_PRODUCT_CODE && tabParam === 'gpt-plus'),
+      );
+      if (matched) {
+        navigate(productMgmtRoute(matched.code), { replace: true });
+        return;
+      }
+    }
+
     if (!current) {
       navigate(productMgmtRoute(sellable[0].code), { replace: true });
     }
-  }, [isLoading, sellable, current, navigate]);
+  }, [isLoading, sellable, current, tabParam, targetIdParam, navigate]);
 
   const module = getSalesModule(current?.code);
 

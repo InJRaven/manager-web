@@ -113,7 +113,7 @@ export interface GptSlot {
 export interface GptAccount {
   id: number;
   item: GptAccountItemRef;
-  type: GptAccountTypeRef;
+  type: GptAccountTypeRef | null;
   externalOrderCode: string | null;
   note: string | null;
   maxSlots: number;
@@ -137,7 +137,7 @@ export type GptAccountListResponse = InventoryListResponse<GptAccount>;
 
 export interface CreateGptAccountDto {
   itemId: number;
-  gptTypeId: number;
+  gptTypeId?: number;
   externalOrderCode?: string | null;
   note?: string | null;
 }

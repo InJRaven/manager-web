@@ -254,6 +254,31 @@ export interface ItemListParams {
   unassigned?: boolean;
 }
 
+export interface ProductLinkResponse {
+  itemId: number;
+  itemCode: string;
+  productCode: string;
+  target: string;
+  targetId: number;
+  created: boolean;
+}
+
+export interface ProductLinkBulkFailedItem {
+  itemId: number;
+  itemCode: string | null;
+  code: string;
+  message: string;
+}
+
+export interface ProductLinkBulkResponse {
+  requested: number;
+  created: number;
+  alreadyLinked: number;
+  failed: ProductLinkBulkFailedItem[];
+  items: ProductLinkResponse[];
+  remaining: number;
+}
+
 export interface IdentityListParams {
   page?: number;
   limit?: number;

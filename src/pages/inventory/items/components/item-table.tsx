@@ -4,13 +4,16 @@ import {
   ColumnDef,
   getCoreRowModel,
   PaginationState,
+  RowSelectionState,
   SortingState,
   useReactTable,
 } from '@tanstack/react-table';
 import {
   AlarmClock,
   CalendarRange,
+  ChevronDown,
   Copy,
+  Link2,
   Loader2,
   Mail,
   MoreHorizontal,
@@ -21,10 +24,13 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
+import { parseApiError } from '@/lib/api-error';
 import { useDebounce } from '@/hooks/use-debounce';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Card,
   CardFooter,
@@ -53,7 +59,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { useInventoryItems, useInventoryProducts } from '../../api';
+import {
+  useInventoryItems,
+  useInventoryProducts,
+  useProductLink,
+  useProductLinkAll,
+  useProductLinkBulk,
+} from '../../api';
 import {
   EXPIRING_WINDOW_DAYS,
   INVENTORY_PERMS,
@@ -63,9 +75,11 @@ import {
 } from '../../constants';
 import type {
   InventoryItem,
+  InventoryProduct,
   ItemListParams,
   ItemOrigin,
   ItemStatus,
+  ProductLinkBulkResponse,
 } from '../../types';
 import {
   dateOnlyFromToday,
@@ -79,6 +93,8 @@ import { InventoryEmptyState } from '../../components/common';
 import { CostPriceDisplay } from '../../components/cost-price';
 import { ItemDeleteDialog } from './item-delete-dialog';
 import { ItemFormDialog } from './item-form-dialog';
+import { ProductLinkAllDialog } from './product-link-all-dialog';
+import { ProductLinkResultDialog } from './product-link-result-dialog';
 
 export type ItemTableMode = 'all' | 'expiring';
 
@@ -104,6 +120,10 @@ export function ItemTable({
   const canUpdate = can(INVENTORY_PERMS.update);
   const canDelete = can(INVENTORY_PERMS.delete);
   const isExpiring = mode === 'expiring';
+  const navigate = useNavigate();
+  const productLink = useProductLink();
+  const productLinkBulk = useProductLinkBulk();
+  const productLinkAll = useProductLinkAll();
 
   // ── state ──
   const [pagination, setPagination] = useState<PaginationState>({
@@ -113,6 +133,7 @@ export function ItemTable({
   const [sorting, setSorting] = useState<SortingState>([
     { id: 'purchased_at', desc: !isExpiring },
   ]);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [searchInput, setSearchInput] = useState(initialSearch ?? '');
   const search = useDebounce(searchInput.trim(), 350);
   const [productId, setProductId] = useState<string>(
@@ -123,6 +144,16 @@ export function ItemTable({
   const [purchasedFrom, setPurchasedFrom] = useState('');
   const [purchasedTo, setPurchasedTo] = useState('');
   const [sellableOnly, setSellableOnly] = useState(false);
+  const [unassignedOnly, setUnassignedOnly] = useState(false);
+  const [linkingId, setLinkingId] = useState<number | null>(null);
+
+  // Bulk and link-all states
+  const [isBulkLinking, setIsBulkLinking] = useState(false);
+  const [bulkResult, setBulkResult] = useState<ProductLinkBulkResponse | null>(null);
+  const [resultDialogOpen, setResultDialogOpen] = useState(false);
+  const [linkAllProduct, setLinkAllProduct] = useState<InventoryProduct | null>(null);
+  const [isLinkAllPending, setIsLinkAllPending] = useState(false);
+  const [lastLinkedProductId, setLastLinkedProductId] = useState<number | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<InventoryItem | null>(null);
@@ -130,9 +161,10 @@ export function ItemTable({
 
   const { data: products = [] } = useInventoryProducts();
 
-  // Reset to first page whenever filters change
+  // Reset to first page and clear selection whenever filters change
   useEffect(() => {
     setPagination((p) => ({ ...p, pageIndex: 0 }));
+    setRowSelection({});
   }, [
     search,
     productId,
@@ -141,6 +173,7 @@ export function ItemTable({
     purchasedFrom,
     purchasedTo,
     sellableOnly,
+    unassignedOnly,
     identityFilter?.id,
   ]);
 
@@ -169,6 +202,7 @@ export function ItemTable({
     }
     if (origin !== ALL) p.origin = origin as ItemOrigin;
     if (sellableOnly) p.sellableOnly = true;
+    if (unassignedOnly) p.unassigned = true;
     return p;
   }, [
     pagination,
@@ -183,6 +217,7 @@ export function ItemTable({
     purchasedTo,
     origin,
     sellableOnly,
+    unassignedOnly,
   ]);
 
   const { data, isLoading, isFetching, refetch } = useInventoryItems(params);
@@ -197,6 +232,7 @@ export function ItemTable({
     Boolean(purchasedFrom) ||
     Boolean(purchasedTo) ||
     sellableOnly ||
+    unassignedOnly ||
     Boolean(identityFilter);
 
   const resetFilters = () => {
@@ -207,17 +243,128 @@ export function ItemTable({
     setPurchasedFrom('');
     setPurchasedTo('');
     setSellableOnly(false);
+    setUnassignedOnly(false);
     onClearIdentityFilter?.();
   };
 
-  // Page-level cost summary — Decimal-based, unknown prices counted apart.
+  // Decimal-based, unknown prices counted apart.
   const money = useMemo(
     () => summarizeMoney(items.map((i) => i.costPrice)),
     [items],
   );
 
+  // Selected item IDs for bulk linking
+  const selectedItemIds = useMemo(() => {
+    return Object.keys(rowSelection)
+      .filter((k) => rowSelection[k])
+      .map(Number);
+  }, [rowSelection]);
+
+  const currentFilteredProduct = useMemo(
+    () => (productId !== ALL ? products.find((p) => p.id === Number(productId)) ?? null : null),
+    [products, productId],
+  );
+
+  const gpProduct = useMemo(
+    () => products.find((p) => p.code === 'GP') ?? null,
+    [products],
+  );
+
+  const defaultLinkAllProduct = useMemo(
+    () => currentFilteredProduct ?? gpProduct ?? products.find((p) => p.isSellable) ?? null,
+    [currentFilteredProduct, gpProduct, products],
+  );
+
+  const handleLink = async (item: InventoryItem) => {
+    setLinkingId(item.id);
+    try {
+      const res = await productLink.mutateAsync(item.id);
+      if (res.created) {
+        toast.success(`Đã liên kết ${res.itemCode} sang Quản lý mặt hàng`);
+      } else {
+        toast.info(`${res.itemCode} đã liên kết từ trước`);
+      }
+      navigate(`/product-management?tab=${res.target}&id=${res.targetId}`);
+    } catch (err) {
+      const e = parseApiError(err);
+      toast.error(e.message || 'Không thể liên kết món hàng');
+    } finally {
+      setLinkingId(null);
+    }
+  };
+
+  const handleBulkLink = async () => {
+    if (selectedItemIds.length === 0) return;
+    if (selectedItemIds.length > 200) {
+      toast.error('Chỉ được liên kết tối đa 200 món mỗi lần.');
+      return;
+    }
+
+    setIsBulkLinking(true);
+    try {
+      const res = await productLinkBulk.mutateAsync(selectedItemIds);
+      setBulkResult(res);
+      setResultDialogOpen(true);
+      setRowSelection({});
+      await refetch();
+    } catch (err) {
+      const e = parseApiError(err);
+      toast.error(e.message || 'Lỗi khi liên kết hàng loạt');
+    } finally {
+      setIsBulkLinking(false);
+    }
+  };
+
+  const handleConfirmLinkAll = async (targetProductId: number) => {
+    setIsLinkAllPending(true);
+    setLastLinkedProductId(targetProductId);
+    try {
+      const res = await productLinkAll.mutateAsync(targetProductId);
+      setLinkAllProduct(null);
+      setBulkResult(res);
+      setResultDialogOpen(true);
+      await refetch();
+    } catch (err) {
+      const e = parseApiError(err);
+      toast.error(e.message || 'Lỗi khi nối hết mặt hàng');
+    } finally {
+      setIsLinkAllPending(false);
+    }
+  };
+
+  const handleContinueRemaining = async () => {
+    if (!lastLinkedProductId) return;
+    await handleConfirmLinkAll(lastLinkedProductId);
+  };
+
   const columns = useMemo<ColumnDef<InventoryItem>[]>(
     () => [
+      {
+        id: 'select',
+        size: 38,
+        enableSorting: false,
+        header: ({ table }) => (
+          <Checkbox
+            checked={
+              table.getIsAllPageRowsSelected() ||
+              (table.getIsSomePageRowsSelected() && 'indeterminate')
+            }
+            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            aria-label="Chọn tất cả trên trang"
+            disabled={isBulkLinking}
+            className="translate-y-[2px]"
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(value) => row.toggleSelected(!!value)}
+            aria-label={`Chọn ${row.original.code}`}
+            disabled={isBulkLinking}
+            className="translate-y-[2px]"
+          />
+        ),
+      },
       {
         id: 'code',
         header: 'Mã',
@@ -329,47 +476,71 @@ export function ItemTable({
       {
         id: 'actions',
         header: '',
-        size: 50,
+        size: 130,
         enableSorting: false,
         cell: ({ row }) =>
           canUpdate || canDelete ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
+            <div className="flex items-center justify-end gap-1">
+              {canUpdate && (
                 <Button
-                  variant="ghost"
-                  mode="icon"
+                  variant="outline"
                   size="sm"
-                  aria-label={`Thao tác cho ${row.original.code}`}
+                  className="h-7 gap-1 px-2 text-xs font-medium hover:border-primary hover:text-primary"
+                  onClick={() => handleLink(row.original)}
+                  disabled={linkingId === row.original.id}
+                  title="Liên kết sang Quản lý mặt hàng"
                 >
-                  <MoreHorizontal className="size-4" />
+                  {linkingId === row.original.id ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    <Link2 className="size-3" />
+                  )}
+                  <span>Liên kết</span>
                 </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-40">
-                {canUpdate && (
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setEditing(row.original);
-                      setFormOpen(true);
-                    }}
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    mode="icon"
+                    size="sm"
+                    aria-label={`Thao tác cho ${row.original.code}`}
                   >
-                    <Pencil className="size-4" /> Sửa
-                  </DropdownMenuItem>
-                )}
-                {canUpdate && canDelete && <DropdownMenuSeparator />}
-                {canDelete && (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => setDeleting(row.original)}
-                  >
-                    <Trash2 className="size-4" /> Xoá
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    <MoreHorizontal className="size-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  {canUpdate && (
+                    <>
+                      <DropdownMenuItem onClick={() => handleLink(row.original)}>
+                        <Link2 className="size-4" /> Liên kết quản lý
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setEditing(row.original);
+                          setFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="size-4" /> Sửa
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                  {canUpdate && canDelete && <DropdownMenuSeparator />}
+                  {canDelete && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setDeleting(row.original)}
+                    >
+                      <Trash2 className="size-4" /> Xoá
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           ) : null,
       },
     ],
-    [canUpdate, canDelete],
+    [canUpdate, canDelete, linkingId, isBulkLinking],
   );
 
   const table = useReactTable({
@@ -377,7 +548,9 @@ export function ItemTable({
     columns,
     pageCount: meta?.totalPages ?? -1,
     getRowId: (r) => String(r.id),
-    state: { pagination, sorting },
+    state: { pagination, sorting, rowSelection },
+    enableRowSelection: true,
+    onRowSelectionChange: setRowSelection,
     manualPagination: true,
     manualSorting: true,
     enableSortingRemoval: false,
@@ -549,6 +722,15 @@ export function ItemTable({
                 Chỉ hàng bán được
               </label>
 
+              <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-xs">
+                <Switch
+                  size="sm"
+                  checked={unassignedOnly}
+                  onCheckedChange={setUnassignedOnly}
+                />
+                Chưa liên kết
+              </label>
+
               {identityFilter && (
                 <Badge variant="primary" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
                   <Mail className="size-3.5" />
@@ -579,7 +761,55 @@ export function ItemTable({
             </div>
 
             {/* Right: Actions */}
-            <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              {/* Nối hết mặt hàng */}
+              {canUpdate && defaultLinkAllProduct && (
+                <div className="flex items-center">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 gap-1.5 text-xs text-primary border-primary/30 hover:bg-primary/5 hover:border-primary rounded-r-none"
+                    onClick={() => setLinkAllProduct(defaultLinkAllProduct)}
+                    disabled={isBulkLinking || isLinkAllPending}
+                    title={`Nối hết các món ${defaultLinkAllProduct.name} chưa liên kết sang Quản lý mặt hàng`}
+                  >
+                    <Link2 className="size-3.5" />
+                    <span>
+                      {defaultLinkAllProduct.code === 'GP'
+                        ? 'Nối hết GPT PLUS chưa liên kết'
+                        : `Nối hết ${defaultLinkAllProduct.name} chưa liên kết`}
+                    </span>
+                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-9 px-2 text-xs border-l-0 rounded-l-none border-primary/30 text-primary hover:bg-primary/5 hover:border-primary"
+                        disabled={isBulkLinking || isLinkAllPending}
+                        title="Chọn mặt hàng khác để nối hết"
+                      >
+                        <ChevronDown className="size-3.5" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                      <div className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground">
+                        Nối hết chưa liên kết theo mặt hàng:
+                      </div>
+                      <DropdownMenuSeparator />
+                      {products
+                        .filter((p) => p.isSellable && p.isActive)
+                        .map((p) => (
+                          <DropdownMenuItem key={p.id} onClick={() => setLinkAllProduct(p)}>
+                            <span className="font-mono font-bold text-primary mr-1.5">{p.code}</span>
+                            <span className="truncate">{p.name}</span>
+                          </DropdownMenuItem>
+                        ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              )}
+
               <Button
                 variant="outline"
                 size="sm"
@@ -606,6 +836,48 @@ export function ItemTable({
                 </Button>
               )}
             </div>
+
+            {/* Row: selection action bar */}
+            {selectedItemIds.length > 0 && (
+              <div className="flex w-full items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-primary">
+                    Đã chọn {selectedItemIds.length} món
+                  </span>
+                  {selectedItemIds.length > 200 && (
+                    <span className="text-[11px] text-destructive font-medium">
+                      (Vượt quá 200 món tối đa — vui lòng bỏ bớt)
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs"
+                    disabled={isBulkLinking}
+                    onClick={() => setRowSelection({})}
+                  >
+                    Bỏ chọn
+                  </Button>
+                  {canUpdate && (
+                    <Button
+                      size="sm"
+                      className="h-7 gap-1.5 text-xs font-semibold"
+                      disabled={isBulkLinking || selectedItemIds.length > 200}
+                      onClick={handleBulkLink}
+                    >
+                      {isBulkLinking ? (
+                        <Loader2 className="size-3 animate-spin" />
+                      ) : (
+                        <Link2 className="size-3" />
+                      )}
+                      Liên kết {selectedItemIds.length} món
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Row 2: summary */}
             {meta && meta.total > 0 && (
@@ -666,6 +938,22 @@ export function ItemTable({
       <ItemDeleteDialog
         item={deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
+      />
+
+      <ProductLinkResultDialog
+        open={resultDialogOpen}
+        onOpenChange={setResultDialogOpen}
+        result={bulkResult}
+        onContinueRemaining={lastLinkedProductId ? handleContinueRemaining : undefined}
+        isContinuing={isLinkAllPending}
+      />
+
+      <ProductLinkAllDialog
+        open={Boolean(linkAllProduct)}
+        onOpenChange={(open) => !open && setLinkAllProduct(null)}
+        product={linkAllProduct}
+        onConfirm={handleConfirmLinkAll}
+        isPending={isLinkAllPending}
       />
     </>
   );

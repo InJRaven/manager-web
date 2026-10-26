@@ -7,17 +7,18 @@ import {
   useReactTable,
 } from '@tanstack/react-table';
 import {
+  Boxes,
   ChevronRight,
   Layers,
   Loader2,
   Mail,
-  Plus,
   RefreshCw,
   Search,
   X,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { useDebounce } from '@/hooks/use-debounce';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -43,12 +44,12 @@ import { InventoryEmptyState } from '@/pages/inventory/components/common';
 import { daysUntil, formatDateOnly } from '@/pages/inventory/utils';
 import { gptAccountRoute } from '../constants';
 import { useGptAccounts, useGptTypes } from './api';
-import { GptAccountFormDialog } from './components/gpt-account-form-dialog';
 import { GptTypesDialog } from './components/gpt-types-dialog';
 import { CodexBadge, SlotUsageBar } from './shared';
 import type { GptAccount, GptAccountListParams } from './types';
 
 const ALL = 'all';
+const UNCLASSIFIED = 'unclassified';
 
 /**
  * GPT Plus — SALES panel: who an account's slots were sold to.
@@ -57,7 +58,6 @@ const ALL = 'all';
  */
 export function GptPlusPanel() {
   const { can } = useAuth();
-  const canCreate = can(INVENTORY_PERMS.create);
   const canManageTypes = can(INVENTORY_PERMS.productsManage);
   const navigate = useNavigate();
 
@@ -69,7 +69,6 @@ export function GptPlusPanel() {
   const search = useDebounce(searchInput.trim(), 350);
   const [typeId, setTypeId] = useState(ALL);
   const [freeOnly, setFreeOnly] = useState(false);
-  const [createOpen, setCreateOpen] = useState(false);
   const [typesOpen, setTypesOpen] = useState(false);
 
   const { data: types = [] } = useGptTypes();
@@ -84,13 +83,19 @@ export function GptPlusPanel() {
       limit: pagination.pageSize,
     };
     if (search) p.search = search;
-    if (typeId !== ALL) p.gptTypeId = Number(typeId);
+    if (typeId !== ALL && typeId !== UNCLASSIFIED) p.gptTypeId = Number(typeId);
     if (freeOnly) p.hasFreeSlot = true;
     return p;
   }, [pagination, search, typeId, freeOnly]);
 
   const { data, isLoading, isFetching, refetch } = useGptAccounts(params);
-  const items = data?.items ?? [];
+  const rawItems = data?.items ?? [];
+  const items = useMemo(() => {
+    if (typeId === UNCLASSIFIED) {
+      return rawItems.filter((a) => a.type === null);
+    }
+    return rawItems;
+  }, [rawItems, typeId]);
   const meta = data?.meta;
   const hasFilters = Boolean(search) || typeId !== ALL || freeOnly;
 
@@ -139,6 +144,18 @@ export function GptPlusPanel() {
         size: 220,
         cell: ({ row }) => {
           const t = row.original.type;
+          if (!t) {
+            return (
+              <Badge
+                variant="secondary"
+                appearance="light"
+                size="sm"
+                className="font-normal text-muted-foreground"
+              >
+                Chưa phân loại
+              </Badge>
+            );
+          }
           const name =
             t.name ?? types.find((x) => x.id === t.id)?.name ?? t.code;
           return (
@@ -153,13 +170,18 @@ export function GptPlusPanel() {
         id: 'slots',
         header: 'Chỗ',
         size: 150,
-        cell: ({ row }) => (
-          <SlotUsageBar
-            used={row.original.usedSlots}
-            max={row.original.maxSlots}
-            compact
-          />
-        ),
+        cell: ({ row }) => {
+          if (!row.original.type || row.original.maxSlots === 0) {
+            return <span className="text-xs text-muted-foreground/50">—</span>;
+          }
+          return (
+            <SlotUsageBar
+              used={row.original.usedSlots}
+              max={row.original.maxSlots}
+              compact
+            />
+          );
+        },
       },
       {
         id: 'order',
@@ -235,8 +257,8 @@ export function GptPlusPanel() {
             title="Chưa có tài khoản GPT nào"
             description={
               <span>
-                Nhập món GPT PLUS ở màn Nhập hàng trước, rồi gắn nó với một loại GPT ở
-                đây để bắt đầu bán chỗ.{' '}
+                Món hàng được liên kết từ màn <strong>Nhập hàng</strong>. Vào màn Nhập hàng
+                bấm <strong>Liên kết</strong> trên món hàng GPT để bắt đầu quản lý và bán chỗ.{' '}
                 <Link
                   to="/inventory/items"
                   className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
@@ -246,11 +268,11 @@ export function GptPlusPanel() {
               </span>
             }
             action={
-              canCreate ? (
-                <Button size="sm" className="gap-1.5 text-xs" onClick={() => setCreateOpen(true)}>
-                  <Plus className="size-4" /> Thêm tài khoản đầu tiên
-                </Button>
-              ) : undefined
+              <Button size="sm" variant="outline" asChild className="gap-1.5 text-xs">
+                <Link to="/inventory/items">
+                  <Boxes className="size-3.5" /> Sang màn Nhập hàng
+                </Link>
+              </Button>
             }
           />
         }
@@ -295,6 +317,7 @@ export function GptPlusPanel() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={ALL}>Tất cả loại</SelectItem>
+                  <SelectItem value={UNCLASSIFIED}>Chưa phân loại</SelectItem>
                   {types.map((t) => (
                     <SelectItem key={t.id} value={String(t.id)}>
                       {t.name}
@@ -363,16 +386,6 @@ export function GptPlusPanel() {
                   <Layers className="size-3.5" /> Loại GPT
                 </Button>
               )}
-              {canCreate && (
-                <Button
-                  id="gpt-account-create"
-                  size="sm"
-                  className="h-9 gap-1.5 text-xs"
-                  onClick={() => setCreateOpen(true)}
-                >
-                  <Plus className="size-4" /> Thêm tài khoản
-                </Button>
-              )}
             </div>
           </CardHeader>
 
@@ -399,12 +412,6 @@ export function GptPlusPanel() {
         </Card>
       </DataGrid>
 
-      <GptAccountFormDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        account={null}
-        onCreated={goDetail}
-      />
       <GptTypesDialog open={typesOpen} onOpenChange={setTypesOpen} />
     </>
   );

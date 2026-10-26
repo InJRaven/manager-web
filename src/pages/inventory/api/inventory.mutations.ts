@@ -12,6 +12,7 @@ import type {
 import {
   inventoryIdentitiesApi,
   inventoryItemsApi,
+  inventoryProductLinkApi,
   inventoryProductsApi,
 } from './inventory.api';
 
@@ -126,6 +127,36 @@ export function useDeleteInventoryItem() {
   return useMutation({
     mutationFn: (id: number) => inventoryItemsApi.remove(id),
     onSuccess: () => invalidate(...itemChange()),
+    meta: LOCAL_ERROR_META,
+  });
+}
+
+export function useProductLink() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (itemId: number) => inventoryProductLinkApi.link(itemId),
+    onSuccess: () =>
+      invalidate(queryKeys.inventoryItems.all, queryKeys.gptAccounts.all),
+    meta: LOCAL_ERROR_META,
+  });
+}
+
+export function useProductLinkBulk() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (itemIds: number[]) => inventoryProductLinkApi.linkBulk(itemIds),
+    onSuccess: () =>
+      invalidate(queryKeys.inventoryItems.all, queryKeys.gptAccounts.all),
+    meta: LOCAL_ERROR_META,
+  });
+}
+
+export function useProductLinkAll() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (productId: number) => inventoryProductLinkApi.linkAll(productId),
+    onSuccess: () =>
+      invalidate(queryKeys.inventoryItems.all, queryKeys.gptAccounts.all),
     meta: LOCAL_ERROR_META,
   });
 }
