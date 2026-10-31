@@ -4,8 +4,9 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Cache dependencies
-COPY package*.json ./
+# Cache dependencies (.npmrc carries legacy-peer-deps=true, required for
+# react-helmet-async on React 19)
+COPY package*.json .npmrc ./
 RUN npm ci
 
 # Copy source code and build
