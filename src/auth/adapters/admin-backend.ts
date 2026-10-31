@@ -7,11 +7,15 @@ export interface LoginParams {
   totp_code?: string;
 }
 
+// Mirrors BE `LoginResponse` (POST /api/auth/login). The session itself is an
+// HttpOnly cookie; fetch the full user with getMe() after a successful login.
 export interface LoginResult {
-  success: boolean;
-  user?: User;
-  totp_required?: boolean;
-  message?: string;
+  user_id: number;
+  username: string;
+  role: string;
+  requires_2fa: boolean;
+  csrf_token?: string | null;
+  message?: string | null;
 }
 
 export const adminAuthApi = {
@@ -56,3 +60,4 @@ export const adminAuthApi = {
     return res.data;
   },
 };
+

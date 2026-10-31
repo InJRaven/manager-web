@@ -91,6 +91,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [verify]);
 
+  // Session cookie is set by /auth/login; load user + permissions from /auth/me.
+  const completeLogin = async (): Promise<LoginResponse> => {
+    queryClient.clear();
+    const userModel = mapUserToModel(await adminAuthApi.getMe());
+    setUser(userModel);
+    setRoles(userModel.roles as string[]);
+    setPermissions(userModel.permissions || []);
+    setIsAuthenticated(true);
+
+    return {
+      accessToken: 'session_cookie',
+      expiresIn: 86400,
+      user: {
+        id: userModel.id || 0,
+        username: userModel.username,
+        fullName: userModel.username,
+        email: userModel.email || '',
+      },
+      roles: userModel.roles as string[],
+      permissions: userModel.permissions || [],
+    };
+  };
+
   const login = async (
     identifier: string,
     password: string,
@@ -103,7 +126,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         password,
       });
 
-      if (res.totp_required) {
+      if (res.requires_2fa) {
         pendingCredentials.current = { identifier: identifier.trim(), password };
         return {
           twoFactorRequired: true,
@@ -112,30 +135,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         };
       }
 
-      if (res.user) {
-        pendingCredentials.current = null;
-        queryClient.clear();
-        const userModel = mapUserToModel(res.user);
-        setUser(userModel);
-        setRoles(userModel.roles as string[]);
-        setPermissions(userModel.permissions || []);
-        setIsAuthenticated(true);
-
-        return {
-          accessToken: 'session_cookie',
-          expiresIn: 86400,
-          user: {
-            id: userModel.id || 0,
-            username: userModel.username,
-            fullName: userModel.username,
-            email: userModel.email || '',
-          },
-          roles: userModel.roles as string[],
-          permissions: userModel.permissions || [],
-        };
-      }
-
-      throw new Error(res.message || 'Đăng nhập không thành công');
+      pendingCredentials.current = null;
+      return await completeLogin();
     } finally {
       setLoading(false);
     }
@@ -158,30 +159,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
         totp_code: code,
       });
 
-      if (!res.user) {
+      if (res.requires_2fa) {
         throw new Error(res.message || 'Mã xác thực không hợp lệ');
       }
 
       pendingCredentials.current = null;
-      queryClient.clear();
-      const userModel = mapUserToModel(res.user);
-      setUser(userModel);
-      setRoles(userModel.roles as string[]);
-      setPermissions(userModel.permissions || []);
-      setIsAuthenticated(true);
-
-      return {
-        accessToken: 'session_cookie',
-        expiresIn: 86400,
-        user: {
-          id: userModel.id || 0,
-          username: userModel.username,
-          fullName: userModel.username,
-          email: userModel.email || '',
-        },
-        roles: userModel.roles as string[],
-        permissions: userModel.permissions || [],
-      };
+      return await completeLogin();
     } finally {
       setLoading(false);
     }
