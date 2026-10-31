@@ -32,7 +32,7 @@ import {
   ChangePasswordFormValues,
   verifyEmailSchema,
   VerifyEmailFormValues,
-} from '@/pages/user_profile/schemas';
+} from '@/auth/forms/onboarding-schema';
 import { toAbsoluteUrl } from '@/lib/helpers';
 
 interface OnboardingPageProps {
