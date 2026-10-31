@@ -112,6 +112,16 @@ export function useCreateInventoryItem() {
   });
 }
 
+export function useCreateInventoryItemsBulk() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (dto: import('../types').BulkCreateItemsDto) =>
+      inventoryItemsApi.createBulk(dto),
+    onSuccess: () => invalidate(...itemChange()),
+    meta: LOCAL_ERROR_META,
+  });
+}
+
 export function useUpdateInventoryItem() {
   const invalidate = useInvalidate();
   return useMutation({

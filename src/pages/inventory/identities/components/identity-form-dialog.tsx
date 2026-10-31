@@ -52,6 +52,7 @@ import {
   LockedField,
   LockedFieldsNote,
 } from '../../components/common';
+import { QuickPasteInput } from '../../components/quick-paste-input';
 
 const SECRET_FIELDS: { key: CredentialField; label: string; multiline?: boolean }[] = [
   { key: 'password', label: 'Mật khẩu' },
@@ -215,32 +216,45 @@ export function IdentityFormDialog({ open, onOpenChange, identity }: Props) {
                 <LockedFieldsNote />
               </div>
             ) : (
-              <div className="space-y-1.5">
-                <Label htmlFor="idt-email" className="text-xs font-semibold">
-                  Email <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="idt-email"
-                  type="email"
-                  autoFocus
-                  value={email}
-                  aria-invalid={!!emailError || undefined}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    const g = guessProvider(e.target.value);
+              <>
+                <QuickPasteInput
+                  id="idt-quick-paste"
+                  onParsed={(res) => {
+                    setEmail(res.email);
+                    const g = guessProvider(res.email);
                     if (g && !providerTouched) setProvider(g);
+                    setSecret('password', { value: res.password ?? '', clear: false });
+                    setSecret('totpSecret', { value: res.totpSecret ?? '', clear: false });
+                    if (res.totpSecret) setShowAdvanced(true);
                   }}
-                  placeholder="abc@gmail.com"
-                  className="h-9 font-mono text-xs"
                 />
-                {emailError ? (
-                  <p className="text-[11px] text-destructive">{emailError}</p>
-                ) : (
-                  <p className="text-[11px] text-muted-foreground">
-                    Email không sửa được sau khi tạo.
-                  </p>
-                )}
-              </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="idt-email" className="text-xs font-semibold">
+                    Email <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="idt-email"
+                    type="email"
+                    autoFocus
+                    value={email}
+                    aria-invalid={!!emailError || undefined}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      const g = guessProvider(e.target.value);
+                      if (g && !providerTouched) setProvider(g);
+                    }}
+                    placeholder="abc@gmail.com"
+                    className="h-9 font-mono text-xs"
+                  />
+                  {emailError ? (
+                    <p className="text-[11px] text-destructive">{emailError}</p>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      Email không sửa được sau khi tạo.
+                    </p>
+                  )}
+                </div>
+              </>
             )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

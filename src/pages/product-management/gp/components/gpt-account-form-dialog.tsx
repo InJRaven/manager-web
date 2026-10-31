@@ -43,7 +43,7 @@ export function GptAccountFormDialog({
   account,
 }: Props) {
   const update = useUpdateGptAccount();
-  const { data: types = [] } = useGptTypes({ enabled: open });
+  const { data: types = [] } = useGptTypes({ activeOnly: true, enabled: open });
 
   const [gptTypeId, setGptTypeId] = useState('');
   const [orderCode, setOrderCode] = useState('');

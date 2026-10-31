@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js';
-import { addDays, format } from 'date-fns';
+import { addDays, addMonths, format } from 'date-fns';
 import type { DateOnly, MoneyString } from './types';
 
 // ── Money ───────────────────────────────────────────────────────────────
@@ -92,6 +92,26 @@ export function dateOnlyFromToday(days: number): DateOnly {
 }
 
 /**
+ * Automatically compute expiration date string (YYYY-MM-DD) from purchasedAt + durationMonths.
+ * Uses local date parts to prevent timezone offsets.
+ */
+export function computeExpiresAt(
+  purchasedAt: DateOnly | null | undefined,
+  months: number | string | null | undefined,
+): DateOnly | null {
+  if (!purchasedAt) return null;
+  const m = Number(months);
+  if (!m || m <= 0 || !Number.isFinite(m)) return null;
+
+  const match = DATE_ONLY_RE.exec(purchasedAt);
+  if (!match) return null;
+
+  const baseDate = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const targetDate = addMonths(baseDate, m);
+  return format(targetDate, 'yyyy-MM-dd');
+}
+
+/**
  * Whole days from today (local) until a date-only value. Negative = past.
  * Builds both dates with the LOCAL constructor so no timezone shift occurs.
  */
@@ -137,4 +157,182 @@ export function stripProductPrefix(input: string, productCode: string): string {
     if (!/^[A-Z]/.test(rest)) return rest;
   }
   return trimmed;
+}
+
+// ── Quick paste parser (tk|mk|secret) ──────────────────────────────────
+//
+// Rules from spec:
+// 1. trim() input
+// 2. split by | or : or tab — split(/[\t|:]/)
+// 3. trim() each part, remove trailing empty parts
+// 4. mapping:
+//    - 1 part:  email
+//    - 2 parts: email, password
+//    - 3 parts: email, password, totpSecret
+//    - >3 parts: email, password, totpSecret + warning "Dòng này có N phần, kiểm lại"
+
+export interface QuickPasteResult {
+  email: string;
+  password?: string;
+  totpSecret?: string;
+  totalParts: number;
+  warning?: string;
+}
+
+export function parseQuickPaste(input: string): QuickPasteResult | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const rawParts = trimmed.split(/[\t|:]/);
+  const parts = rawParts.map((p) => p.trim());
+
+  // Drop empty elements from the end
+  while (parts.length > 0 && parts[parts.length - 1] === '') {
+    parts.pop();
+  }
+
+  if (parts.length === 0) return null;
+
+  const email = parts[0] || '';
+  const password = parts.length >= 2 ? parts[1] : undefined;
+  const totpSecret = parts.length >= 3 ? parts[2] : undefined;
+  const warning =
+    parts.length > 3
+      ? `Dòng này có ${parts.length} phần, kiểm lại`
+      : undefined;
+
+  return {
+    email,
+    password,
+    totpSecret,
+    totalParts: parts.length,
+    warning,
+  };
+}
+
+export function guessProvider(email: string): 'gmail' | 'hotmail' | 'outlook' | 'edu' | 'other' {
+  const domain = email.split('@')[1]?.toLowerCase() ?? '';
+  if (!domain) return 'other';
+  if (domain === 'gmail.com' || domain === 'googlemail.com') return 'gmail';
+  if (domain.startsWith('hotmail.')) return 'hotmail';
+  if (domain.startsWith('outlook.') || domain.startsWith('live.')) return 'outlook';
+  if (domain.endsWith('.edu') || domain.includes('.edu.')) return 'edu';
+  return 'other';
+}
+
+// ── Multi-line Bulk Item Parser (Section 2c) ─────────────────────────
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export interface ParsedItemLine {
+  id: string;
+  lineIndex: number; // 0-indexed in valid lines sent to server
+  rawLineNumber: number; // 1-indexed in raw textarea
+  rawText: string;
+  mode: 'identity' | 'title';
+  email?: string;
+  password?: string;
+  totpSecret?: string;
+  title?: string;
+  looksLikeEmail?: boolean;
+  tooManyParts?: boolean;
+  customCostPrice?: string;
+  isDuplicateEmail?: boolean;
+  emailTooLong?: boolean;
+  error?: string;
+}
+
+export function parseItemLine(
+  line: string,
+  rawLineNumber: number,
+  lineIndex: number,
+  hasIdentity = true,
+): ParsedItemLine | null {
+  // 1. Dọn ký tự vô hình từ web/sheet
+  const raw = line
+    .replace(/\u00a0/g, ' ') // nbsp -> space thường
+    .replace(/[\u200B-\u200D\uFEFF]/g, ''); // zero-width
+
+  const s = raw.trim();
+  if (s === '') return null; // dòng trống -> BỎ QUA, không tính
+
+  // Nếu mặt hàng không gắn email (hasIdentity === false), luôn luôn là NỘI DUNG
+  if (!hasIdentity) {
+    return {
+      id: `${rawLineNumber}-${lineIndex}`,
+      lineIndex,
+      rawLineNumber,
+      rawText: line,
+      mode: 'title',
+      title: s,
+    };
+  }
+
+  // 2. Tách - KHÔNG filter phần rỗng ở giữa
+  const parts = s.split(/[\t|:]/);
+  while (parts.length && parts[parts.length - 1].trim() === '') parts.pop();
+
+  const first = (parts[0] ?? '').trim();
+
+  // 3. Không phải email -> NỘI DUNG, dùng CHUỖI GỐC chưa tách
+  if (!EMAIL_RE.test(first)) {
+    return {
+      id: `${rawLineNumber}-${lineIndex}`,
+      lineIndex,
+      rawLineNumber,
+      rawText: line,
+      mode: 'title',
+      title: s,
+      looksLikeEmail: first.includes('@'),
+    };
+  }
+
+  const emailTooLong = first.length > 190;
+
+  return {
+    id: `${rawLineNumber}-${lineIndex}`,
+    lineIndex,
+    rawLineNumber,
+    rawText: line,
+    mode: 'identity',
+    email: first,
+    password: parts[1]?.trim() || undefined,
+    totpSecret: parts[2]?.trim() || undefined,
+    tooManyParts: parts.length > 3,
+    emailTooLong,
+  };
+}
+
+export function parseAllItemLines(text: string, hasIdentity = true): ParsedItemLine[] {
+  const lines = text.split(/\r?\n/);
+  const parsed: ParsedItemLine[] = [];
+  let validCount = 0;
+
+  const seenEmails = new Set<string>();
+  const duplicateEmails = new Set<string>();
+
+  for (let i = 0; i < lines.length; i++) {
+    const res = parseItemLine(lines[i], i + 1, validCount, hasIdentity);
+    if (res) {
+      if (res.mode === 'identity' && res.email) {
+        const lower = res.email.toLowerCase();
+        if (seenEmails.has(lower)) {
+          duplicateEmails.add(lower);
+        } else {
+          seenEmails.add(lower);
+        }
+      }
+      parsed.push(res);
+      validCount++;
+    }
+  }
+
+  if (duplicateEmails.size > 0) {
+    for (const item of parsed) {
+      if (item.mode === 'identity' && item.email && duplicateEmails.has(item.email.toLowerCase())) {
+        item.isDuplicateEmail = true;
+      }
+    }
+  }
+
+  return parsed;
 }

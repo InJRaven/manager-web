@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CalendarClock,
   ExternalLink,
+  KeyRound,
   Link2Off,
   Loader2,
   Mail,
@@ -57,6 +58,7 @@ import {
 } from './api';
 import { GptAccountDeleteDialog } from './components/gpt-account-delete-dialog';
 import { GptAccountFormDialog } from './components/gpt-account-form-dialog';
+import { GptCredentialDialog } from './components/gpt-credential-dialog';
 import { GptSlotFormDialog } from './components/gpt-slot-form-dialog';
 import {
   CodexBadge,
@@ -124,6 +126,7 @@ function AccountDetail({
   const canUpdateAccount = can(INVENTORY_PERMS.update);
   const canDeleteAccount = can(INVENTORY_PERMS.delete);
   const canManageSlots = can(INVENTORY_PERMS.slotsManage);
+  const canViewCredential = can(INVENTORY_PERMS.viewCredential);
   const navigate = useNavigate();
   const { data: types = [] } = useGptTypes();
   const hasType = Boolean(account.type);
@@ -137,6 +140,7 @@ function AccountDetail({
   const [deleteTarget, setDeleteTarget] = useState<GptAccount | null>(null);
   const [slotForm, setSlotForm] = useState<{ slot: GptSlot | null } | null>(null);
   const [revoking, setRevoking] = useState<GptSlot | null>(null);
+  const [credOpen, setCredOpen] = useState(false);
 
   const slots = useMemo(
     () => [...account.slots].sort((a, b) => a.slotNo - b.slotNo),
@@ -181,12 +185,26 @@ function AccountDetail({
                 <div className="font-mono text-2xl font-bold tracking-tight text-foreground">
                   {account.item.code}
                 </div>
-                <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   <Mail className="size-3.5 shrink-0" />
                   {account.item.identity?.email ? (
-                    <span className="truncate font-mono">
-                      {account.item.identity.email}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-mono">
+                        {account.item.identity.email}
+                      </span>
+                      {canViewCredential && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="h-6 gap-1 px-2 text-[11px] font-medium text-amber-700 hover:border-amber-500 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200"
+                          onClick={() => setCredOpen(true)}
+                          title="Xem mật khẩu tài khoản"
+                        >
+                          <KeyRound className="size-3 text-amber-500" />
+                          <span>Xem mật khẩu</span>
+                        </Button>
+                      )}
+                    </div>
                   ) : (
                     <Link
                       to={`/inventory/items?search=${encodeURIComponent(account.item.code)}`}
@@ -197,7 +215,7 @@ function AccountDetail({
                   )}
                 </div>
               </div>
-              {(canUpdateAccount || canDeleteAccount) && (
+              {(canUpdateAccount || canDeleteAccount || (canViewCredential && account.item.identity)) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" mode="icon" size="sm" aria-label="Thao tác">
@@ -205,6 +223,11 @@ function AccountDetail({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-44">
+                    {account.item.identity && canViewCredential && (
+                      <DropdownMenuItem onClick={() => setCredOpen(true)}>
+                        <KeyRound className="size-4 text-amber-500" /> Xem mật khẩu
+                      </DropdownMenuItem>
+                    )}
                     {canUpdateAccount && (
                       <DropdownMenuItem onClick={() => setEditOpen(true)}>
                         <Pencil className="size-4" />{' '}
@@ -467,6 +490,13 @@ function AccountDetail({
         account={account}
         slot={revoking}
         onOpenChange={(v) => !v && setRevoking(null)}
+      />
+      <GptCredentialDialog
+        open={credOpen}
+        onOpenChange={setCredOpen}
+        identityId={account.item.identity?.id ?? null}
+        accountCode={account.item.code}
+        email={account.item.identity?.email}
       />
     </div>
   );

@@ -1,5 +1,7 @@
 import { api } from '@/lib/axios.config';
 import type {
+  BulkCreateItemsDto,
+  BulkCreateItemsResponse,
   CreateIdentityDto,
   CreateItemDto,
   CreateProductDto,
@@ -11,6 +13,7 @@ import type {
   ItemListParams,
   ProductLinkBulkResponse,
   ProductLinkResponse,
+  ProductLinkTarget,
   UpdateIdentityDto,
   UpdateItemDto,
   UpdateProductDto,
@@ -81,6 +84,10 @@ export const inventoryItemsApi = {
   /** 422 INVENTORY_ITEM_CODE_PREFIX_MISMATCH. code is optional (auto-generated if omitted) */
   create: (dto: CreateItemDto) => api.post<InventoryItem>('/inventory/items', dto),
 
+  /** POST /inventory/items/bulk - Up to 200 lines per call */
+  createBulk: (dto: BulkCreateItemsDto) =>
+    api.post<BulkCreateItemsResponse>('/inventory/items/bulk', dto),
+
   update: (id: number, dto: UpdateItemDto) =>
     api.patch<InventoryItem>(`/inventory/items/${id}`, dto),
 
@@ -88,6 +95,13 @@ export const inventoryItemsApi = {
 };
 
 export const inventoryProductLinkApi = {
+  /**
+   * GET /inventory/product-link/targets
+   * List of products that have dedicated sales management pages.
+   */
+  targets: (signal?: AbortSignal) =>
+    api.get<ProductLinkTarget[]>('/inventory/product-link/targets', { signal }),
+
   /**
    * POST /inventory/product-link/:itemId
    * Links an inventory item to its sales module (e.g. GPT account).

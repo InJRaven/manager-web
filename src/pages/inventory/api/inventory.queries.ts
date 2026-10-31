@@ -5,6 +5,7 @@ import type { IdentityListParams, ItemListParams } from '../types';
 import {
   inventoryIdentitiesApi,
   inventoryItemsApi,
+  inventoryProductLinkApi,
   inventoryProductsApi,
 } from './inventory.api';
 
@@ -93,5 +94,20 @@ export function useNextItemCode(
     staleTime: 0,
     gcTime: 0,
     refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * List of products that have dedicated sales management pages.
+ * Called once when opening the page, retained throughout the session.
+ */
+export function useProductLinkTargets(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ['inventory', 'product-link', 'targets'],
+    queryFn: ({ signal }) => inventoryProductLinkApi.targets(signal),
+    staleTime: Infinity,
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    ...options,
   });
 }

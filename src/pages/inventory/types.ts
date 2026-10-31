@@ -230,6 +230,44 @@ export interface CreateItemDto {
   expiresAt?: DateOnly | null;
 }
 
+export interface BulkCreateItemLineIdentity {
+  email: string;
+  password?: string;
+  totpSecret?: string;
+}
+
+export interface BulkCreateItemLineDto {
+  identity?: BulkCreateItemLineIdentity;
+  title?: string;
+  costPrice?: number | null;
+}
+
+export interface BulkCreateItemsDto {
+  productId: number;
+  purchasedAt?: DateOnly | null;
+  durationMonths?: number | null;
+  durationLabel?: string | null;
+  expiresAt?: DateOnly | null;
+  costPrice?: number | null;
+  status?: ItemStatus;
+  note?: string | null;
+  lines: BulkCreateItemLineDto[];
+}
+
+export interface BulkCreateItemFailed {
+  index: number;
+  code: string;
+  message: string;
+}
+
+export interface BulkCreateItemsResponse {
+  requested: number;
+  created: number;
+  failed: BulkCreateItemFailed[];
+  items: InventoryItem[];
+  warnings?: string[];
+}
+
 /** `code` and `productId` cannot be changed. */
 export type UpdateItemDto = Partial<Omit<CreateItemDto, 'code' | 'productId'>>;
 
@@ -252,6 +290,11 @@ export interface ItemListParams {
   sellableOnly?: boolean;
   /** Filter items by whether they are assigned to a product account (e.g. GPT account). */
   unassigned?: boolean;
+}
+
+export interface ProductLinkTarget {
+  productCode: string;
+  target: string;
 }
 
 export interface ProductLinkResponse {

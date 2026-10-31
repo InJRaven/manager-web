@@ -317,6 +317,20 @@ export function GptSlotFormDialog({ open, onOpenChange, account, slot }: Props) 
           <DialogBody className="flex-1 space-y-4 overflow-y-auto py-4">
             <ApiErrorBanner message={apiError} />
 
+            {!isEdit && account.freeSlots === 0 && (
+              <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+                <AlertTriangle className="size-4 shrink-0 text-amber-500 mt-0.5" />
+                <div className="space-y-1">
+                  <p className="font-medium">
+                    Tài khoản đã dùng hết {account.usedSlots}/{account.maxSlots} chỗ
+                  </p>
+                  <p className="text-muted-foreground text-[11px]">
+                    Để bán thêm chỗ cho khách mới, hãy đóng popup này và đổi <strong>Loại GPT</strong> ở cột Loại trên bảng sang gói nhiều chỗ hơn (ví dụ: Plus share 5 chỗ hoặc Business).
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* ── Kind ── */}
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">Loại chỗ</Label>
@@ -608,7 +622,13 @@ export function GptSlotFormDialog({ open, onOpenChange, account, slot }: Props) 
             >
               Huỷ
             </Button>
-            <Button type="submit" size="sm" className="gap-1.5 text-xs" disabled={busy}>
+            <Button
+              type="submit"
+              size="sm"
+              className="gap-1.5 text-xs"
+              disabled={busy || (!isEdit && account.freeSlots === 0)}
+              title={!isEdit && account.freeSlots === 0 ? 'Tài khoản đã hết chỗ trống' : undefined}
+            >
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
               {isEdit ? 'Lưu thay đổi' : 'Bán chỗ này'}
             </Button>

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Layers,
@@ -243,6 +243,7 @@ function GptTypeForm({
     if (!name.trim()) errs.name = 'Nhập tên loại';
     const max = Number(maxSlots);
     if (!Number.isInteger(max) || max < 1) errs.maxSlots = 'Số nguyên ≥ 1';
+    else if (max > 100) errs.maxSlots = 'Tối đa 100 chỗ (chặn gõ nhầm)';
     setErrors(errs);
     if (Object.keys(errs).length) return;
 

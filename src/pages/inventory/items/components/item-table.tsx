@@ -13,10 +13,12 @@ import {
   CalendarRange,
   ChevronDown,
   Copy,
+  FileSpreadsheet,
   Link2,
   Loader2,
   Mail,
   MoreHorizontal,
+  MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
@@ -38,7 +40,6 @@ import {
   CardTable,
 } from '@/components/ui/card';
 import { DataGrid } from '@/components/ui/data-grid';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -58,13 +59,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import {
+  useDeleteInventoryItem,
   useInventoryItems,
   useInventoryProducts,
   useProductLink,
   useProductLinkAll,
   useProductLinkBulk,
+  useProductLinkTargets,
 } from '../../api';
 import {
   EXPIRING_WINDOW_DAYS,
@@ -102,6 +104,7 @@ interface Props {
   mode: ItemTableMode;
   initialProductId?: number;
   initialSearch?: string;
+  initialUnassigned?: boolean;
   identityFilter?: { id: number; email: string } | null;
   onClearIdentityFilter?: () => void;
 }
@@ -112,6 +115,7 @@ export function ItemTable({
   mode,
   initialProductId,
   initialSearch,
+  initialUnassigned,
   identityFilter,
   onClearIdentityFilter,
 }: Props) {
@@ -143,8 +147,9 @@ export function ItemTable({
   const [origin, setOrigin] = useState<string>(ALL);
   const [purchasedFrom, setPurchasedFrom] = useState('');
   const [purchasedTo, setPurchasedTo] = useState('');
-  const [sellableOnly, setSellableOnly] = useState(false);
-  const [unassignedOnly, setUnassignedOnly] = useState(false);
+  const [linkFilter, setLinkFilter] = useState<string>(
+    initialUnassigned ? 'unassigned' : ALL,
+  );
   const [linkingId, setLinkingId] = useState<number | null>(null);
 
   // Bulk and link-all states
@@ -172,8 +177,7 @@ export function ItemTable({
     origin,
     purchasedFrom,
     purchasedTo,
-    sellableOnly,
-    unassignedOnly,
+    linkFilter,
     identityFilter?.id,
   ]);
 
@@ -201,8 +205,14 @@ export function ItemTable({
       if (purchasedTo) p.purchasedTo = purchasedTo;
     }
     if (origin !== ALL) p.origin = origin as ItemOrigin;
-    if (sellableOnly) p.sellableOnly = true;
-    if (unassignedOnly) p.unassigned = true;
+    if (linkFilter === 'unassigned') {
+      p.unassigned = true;
+      p.sellableOnly = true;
+    } else if (linkFilter === 'sellable') {
+      p.sellableOnly = true;
+    } else if (linkFilter === 'assigned') {
+      p.unassigned = false;
+    }
     return p;
   }, [
     pagination,
@@ -216,8 +226,7 @@ export function ItemTable({
     purchasedFrom,
     purchasedTo,
     origin,
-    sellableOnly,
-    unassignedOnly,
+    linkFilter,
   ]);
 
   const { data, isLoading, isFetching, refetch } = useInventoryItems(params);
@@ -231,8 +240,7 @@ export function ItemTable({
     origin !== ALL ||
     Boolean(purchasedFrom) ||
     Boolean(purchasedTo) ||
-    sellableOnly ||
-    unassignedOnly ||
+    linkFilter !== ALL ||
     Boolean(identityFilter);
 
   const resetFilters = () => {
@@ -242,8 +250,7 @@ export function ItemTable({
     setOrigin(ALL);
     setPurchasedFrom('');
     setPurchasedTo('');
-    setSellableOnly(false);
-    setUnassignedOnly(false);
+    setLinkFilter(ALL);
     onClearIdentityFilter?.();
   };
 
@@ -253,27 +260,52 @@ export function ItemTable({
     [items],
   );
 
-  // Selected item IDs for bulk linking
+  // Fetch link targets once per session (GET /inventory/product-link/targets)
+  const { data: linkTargets = [] } = useProductLinkTargets();
+  const linkableProductCodes = useMemo(
+    () => new Set(linkTargets.map((t) => t.productCode.toUpperCase())),
+    [linkTargets],
+  );
+
+  const deleteItemMutation = useDeleteInventoryItem();
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  // Selected item IDs for bulk operations
   const selectedItemIds = useMemo(() => {
     return Object.keys(rowSelection)
       .filter((k) => rowSelection[k])
       .map(Number);
   }, [rowSelection]);
 
+  const selectedItems = useMemo(() => {
+    const idSet = new Set(selectedItemIds);
+    return items.filter((i) => idSet.has(i.id));
+  }, [items, selectedItemIds]);
+
+  const linkableSelectedItems = useMemo(
+    () => selectedItems.filter((i) => linkableProductCodes.has(i.product.code.toUpperCase())),
+    [selectedItems, linkableProductCodes],
+  );
+
+  const unlinkableSelectedCount = selectedItems.length - linkableSelectedItems.length;
+
   const currentFilteredProduct = useMemo(
     () => (productId !== ALL ? products.find((p) => p.id === Number(productId)) ?? null : null),
     [products, productId],
   );
 
-  const gpProduct = useMemo(
-    () => products.find((p) => p.code === 'GP') ?? null,
-    [products],
-  );
+  const isLinkAllEnabled = useMemo(() => {
+    if (productId === ALL || !currentFilteredProduct) return false;
+    return linkableProductCodes.has(currentFilteredProduct.code.toUpperCase());
+  }, [productId, currentFilteredProduct, linkableProductCodes]);
 
-  const defaultLinkAllProduct = useMemo(
-    () => currentFilteredProduct ?? gpProduct ?? products.find((p) => p.isSellable) ?? null,
-    [currentFilteredProduct, gpProduct, products],
-  );
+  const linkAllTooltip = useMemo(() => {
+    if (productId === ALL) return 'Chọn một mặt hàng trước';
+    if (!currentFilteredProduct || !linkableProductCodes.has(currentFilteredProduct.code.toUpperCase())) {
+      return 'Mặt hàng này chưa có trang quản lý';
+    }
+    return `Nối hết các món ${currentFilteredProduct.name} chưa liên kết`;
+  }, [productId, currentFilteredProduct, linkableProductCodes]);
 
   const handleLink = async (item: InventoryItem) => {
     setLinkingId(item.id);
@@ -294,15 +326,16 @@ export function ItemTable({
   };
 
   const handleBulkLink = async () => {
-    if (selectedItemIds.length === 0) return;
-    if (selectedItemIds.length > 200) {
+    if (linkableSelectedItems.length === 0) return;
+    if (linkableSelectedItems.length > 200) {
       toast.error('Chỉ được liên kết tối đa 200 món mỗi lần.');
       return;
     }
 
     setIsBulkLinking(true);
     try {
-      const res = await productLinkBulk.mutateAsync(selectedItemIds);
+      const ids = linkableSelectedItems.map((i) => i.id);
+      const res = await productLinkBulk.mutateAsync(ids);
       setBulkResult(res);
       setResultDialogOpen(true);
       setRowSelection({});
@@ -313,6 +346,68 @@ export function ItemTable({
     } finally {
       setIsBulkLinking(false);
     }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedItems.length === 0) return;
+    const ok = window.confirm(`Bạn có chắc chắn muốn xoá ${selectedItems.length} món hàng đã chọn?`);
+    if (!ok) return;
+
+    setIsBulkDeleting(true);
+    let successCount = 0;
+    let failCount = 0;
+    for (const item of selectedItems) {
+      try {
+        await deleteItemMutation.mutateAsync(item.id);
+        successCount++;
+      } catch {
+        failCount++;
+      }
+    }
+    setRowSelection({});
+    setIsBulkDeleting(false);
+    if (successCount > 0) {
+      toast.success(`Đã xoá ${successCount} món hàng`);
+    }
+    if (failCount > 0) {
+      toast.error(`Không thể xoá ${failCount} món hàng`);
+    }
+    await refetch();
+  };
+
+  const handleExportExcel = () => {
+    if (items.length === 0) {
+      toast.info('Không có dữ liệu để xuất');
+      return;
+    }
+    const headers = ['Mã', 'Mặt hàng', 'Nội dung / Email', 'Ngày nhập', 'Hạn sử dụng', 'Giá vốn', 'Trạng thái', 'Nguồn gốc'];
+    const rows = items.map((item) => [
+      item.code,
+      item.product.name,
+      item.title || item.identity?.email || '',
+      formatDateOnly(item.purchasedAt) || '',
+      formatDateOnly(item.expiresAt) || '',
+      item.costPrice != null ? String(item.costPrice) : '',
+      ITEM_STATUS[item.status]?.label || item.status,
+      ITEM_ORIGIN[item.origin]?.label || item.origin,
+    ]);
+    const csvContent =
+      '\uFEFF' +
+      [headers, ...rows]
+        .map((row) =>
+          row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','),
+        )
+        .join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `inventory-items-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast.success('Đã xuất file Excel (CSV)');
   };
 
   const handleConfirmLinkAll = async (targetProductId: number) => {
@@ -403,7 +498,6 @@ export function ItemTable({
         enableSorting: false,
         cell: ({ row }) => {
           const { title, identity: idt } = row.original;
-          // title ?? identity.email ?? '—' — no product-kind special-casing.
           if (title) {
             return (
               <span
@@ -417,7 +511,6 @@ export function ItemTable({
           if (idt) {
             return (
               <div className="flex min-w-0 items-center gap-2">
-                <Mail className="size-3.5 shrink-0 text-muted-foreground" />
                 <span
                   className="truncate font-mono text-xs text-foreground"
                   title={idt.email}
@@ -435,69 +528,83 @@ export function ItemTable({
       },
       {
         id: 'purchased_at',
-        accessorKey: 'purchasedAt',
+        header: () => <div className="text-center font-medium">Ngày nhập</div>,
         size: 110,
-        header: ({ column }) => (
-          <DataGridColumnHeader column={column} title="Ngày nhập" />
-        ),
+        enableSorting: false,
+        meta: {
+          headerClassName: 'text-center',
+          cellClassName: 'text-center',
+        },
         cell: ({ row }) => (
-          <span className="whitespace-nowrap font-mono text-xs tabular-nums">
-            {formatDateOnly(row.original.purchasedAt) || (
-              <span className="text-muted-foreground/50">—</span>
-            )}
-          </span>
+          <div className="flex justify-center text-center">
+            <span className="whitespace-nowrap font-mono text-xs tabular-nums">
+              {formatDateOnly(row.original.purchasedAt) || (
+                <span className="text-muted-foreground/50">—</span>
+              )}
+            </span>
+          </div>
         ),
       },
       {
         id: 'expires_at',
-        header: 'Hạn',
+        header: () => <div className="text-center font-medium">Hạn</div>,
         size: 140,
         enableSorting: false,
-        cell: ({ row }) => <ExpiryCell item={row.original} />,
+        meta: {
+          headerClassName: 'text-center',
+          cellClassName: 'text-center',
+        },
+        cell: ({ row }) => (
+          <div className="flex justify-center text-center">
+            <ExpiryCell item={row.original} />
+          </div>
+        ),
       },
       {
         id: 'cost_price',
-        header: () => <span className="block text-right">Giá vốn</span>,
+        header: () => <div className="text-center font-medium">Giá vốn</div>,
         size: 130,
         enableSorting: false,
+        meta: {
+          headerClassName: 'text-center',
+          cellClassName: 'text-center',
+        },
         cell: ({ row }) => (
-          <div className="flex justify-end">
+          <div className="flex justify-center text-center">
             <CostPriceDisplay value={row.original.costPrice} />
           </div>
         ),
       },
       {
         id: 'status',
-        header: 'Trạng thái',
+        header: () => <div className="text-center font-medium">Trạng thái</div>,
         size: 150,
         enableSorting: false,
-        cell: ({ row }) => <ItemStatusBadge status={row.original.status} />,
+        meta: {
+          headerClassName: 'text-center',
+          cellClassName: 'text-center',
+        },
+        cell: ({ row }) => (
+          <div className="flex justify-center text-center">
+            <ItemStatusBadge status={row.original.status} />
+          </div>
+        ),
       },
       {
         id: 'actions',
         header: '',
-        size: 130,
+        size: 60,
         enableSorting: false,
-        cell: ({ row }) =>
-          canUpdate || canDelete ? (
-            <div className="flex items-center justify-end gap-1">
-              {canUpdate && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1 px-2 text-xs font-medium hover:border-primary hover:text-primary"
-                  onClick={() => handleLink(row.original)}
-                  disabled={linkingId === row.original.id}
-                  title="Liên kết sang Quản lý mặt hàng"
-                >
-                  {linkingId === row.original.id ? (
-                    <Loader2 className="size-3 animate-spin" />
-                  ) : (
-                    <Link2 className="size-3" />
-                  )}
-                  <span>Liên kết</span>
-                </Button>
-              )}
+        meta: {
+          headerClassName: 'text-center',
+          cellClassName: 'text-center',
+        },
+        cell: ({ row }) => {
+          const isRowLinkable = linkableProductCodes.has(
+            row.original.product.code.toUpperCase(),
+          );
+          return canUpdate || canDelete ? (
+            <div className="flex items-center justify-center">
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -512,9 +619,11 @@ export function ItemTable({
                 <DropdownMenuContent align="end" className="w-44">
                   {canUpdate && (
                     <>
-                      <DropdownMenuItem onClick={() => handleLink(row.original)}>
-                        <Link2 className="size-4" /> Liên kết quản lý
-                      </DropdownMenuItem>
+                      {isRowLinkable && (
+                        <DropdownMenuItem onClick={() => handleLink(row.original)}>
+                          <Link2 className="size-4" /> Liên kết quản lý
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem
                         onClick={() => {
                           setEditing(row.original);
@@ -537,10 +646,11 @@ export function ItemTable({
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
-          ) : null,
+          ) : null;
+        },
       },
     ],
-    [canUpdate, canDelete, linkingId, isBulkLinking],
+    [canUpdate, canDelete, isBulkLinking, linkableProductCodes],
   );
 
   const table = useReactTable({
@@ -568,6 +678,7 @@ export function ItemTable({
     <InventoryEmptyState
       filtered={hasFilters}
       onResetFilters={resetFilters}
+      filteredTitle={isExpiring ? 'Không có hàng sắp hết hạn' : 'Không có món nào khớp bộ lọc.'}
       title={isExpiring ? 'Không có hàng sắp hết hạn' : 'Kho đang trống'}
       description={
         isExpiring ? (
@@ -576,15 +687,14 @@ export function ItemTable({
             <strong>{formatDateOnly(expiringBefore)}</strong>. Hàng chưa có
             hạn sẽ không xuất hiện ở đây.
           </>
+        ) : hasFilters ? (
+          'Thử bỏ bớt điều kiện lọc hoặc đổi từ khoá tìm kiếm.'
         ) : (
-          <>
-            Chưa có lần nhập hàng nào. Dữ liệu từ Google Sheet sẽ được import
-            sau — trong lúc chờ, bạn có thể nhập tay từng món.
-          </>
+          'Chưa có lần nhập hàng nào. Bạn nhập được nhiều món cùng lúc — mỗi dòng một món.'
         )
       }
       action={
-        !isExpiring && canCreate ? (
+        !hasFilters && canCreate ? (
           <Button size="sm" className="gap-1.5 text-xs" onClick={openCreate}>
             <Plus className="size-4" /> Nhập món hàng đầu tiên
           </Button>
@@ -603,70 +713,178 @@ export function ItemTable({
         tableLayout={{ headerBackground: true, rowBorder: true, headerBorder: true }}
       >
         <Card className="border border-border shadow-xs">
-          <CardHeader className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
-            {/* Left: search + all filters */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative w-56 lg:w-64">
-                {isFetching || searchInput.trim() !== search ? (
-                  <Loader2 className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />
-                ) : (
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                )}
-                <Input
-                  id="inventory-item-search"
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  placeholder="Tìm theo mã, nội dung, ghi chú…"
-                  className="h-9 bg-background pl-9 pr-8 text-xs"
-                />
-                {searchInput && (
-                  <button
-                    type="button"
-                    aria-label="Xoá tìm kiếm"
-                    onClick={() => setSearchInput('')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          <CardHeader className="flex flex-col gap-2.5 border-b border-border px-5 py-3">
+            {/* Khi có dòng được chọn: thanh thao tác hàng loạt. Ngược lại: ô tìm kiếm, bộ lọc và các nút thao tác nằm chung 1 hàng */}
+            {selectedItems.length > 0 ? (
+              <div className="flex w-full flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-1.5 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-primary">
+                    Đã chọn {selectedItems.length} món
+                  </span>
+                  {unlinkableSelectedCount > 0 && (
+                    <span className="text-[11px] text-muted-foreground">
+                      ({unlinkableSelectedCount} món thuộc mặt hàng chưa có trang quản lý)
+                    </span>
+                  )}
+                  {linkableSelectedItems.length > 200 && (
+                    <span className="text-[11px] font-medium text-destructive">
+                      (Vượt quá 200 món tối đa — vui lòng bỏ bớt)
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {canUpdate && linkableSelectedItems.length > 0 && (
+                    <Button
+                      size="sm"
+                      className="h-8 gap-1.5 text-xs font-semibold"
+                      disabled={isBulkLinking || linkableSelectedItems.length > 200}
+                      onClick={handleBulkLink}
+                    >
+                      {isBulkLinking ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Link2 className="size-3.5" />
+                      )}
+                      Liên kết {linkableSelectedItems.length} món
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                      disabled={isBulkDeleting}
+                      onClick={handleBulkDelete}
+                    >
+                      {isBulkDeleting ? (
+                        <Loader2 className="size-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="size-3.5" />
+                      )}
+                      Xoá
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs"
+                    disabled={isBulkLinking || isBulkDeleting}
+                    onClick={() => setRowSelection({})}
                   >
-                    <X className="size-3.5" />
-                  </button>
-                )}
+                    Bỏ chọn
+                  </Button>
+                </div>
               </div>
+            ) : (
+              <div className="flex w-full flex-wrap items-center justify-between gap-2.5">
+                {/* Trái: Ô tìm kiếm và các Select bộ lọc */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Ô search gọn */}
+                  <div className="relative w-56 lg:w-64">
+                    {isFetching || searchInput.trim() !== search ? (
+                      <Loader2 className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-primary" />
+                    ) : (
+                      <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    )}
+                    <Input
+                      id="inventory-item-search"
+                      value={searchInput}
+                      onChange={(e) => setSearchInput(e.target.value)}
+                      placeholder="Tìm theo mã, nội dung, ghi chú…"
+                      className="h-9 w-full bg-background pl-9 pr-8 text-xs"
+                    />
+                    {searchInput && (
+                      <button
+                        type="button"
+                        aria-label="Xoá tìm kiếm"
+                        onClick={() => setSearchInput('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
 
-              <Select value={productId} onValueChange={setProductId}>
-                <SelectTrigger className="h-9 w-[160px] bg-background text-xs">
-                  <SelectValue placeholder="Mặt hàng" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>Tất cả mặt hàng</SelectItem>
-                  {products.map((p) => (
-                    <SelectItem key={p.id} value={String(p.id)}>
-                      <span className="mr-1.5 font-mono text-[10px] font-bold text-primary">
-                        {p.code}
-                      </span>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {isExpiring ? (
-                <>
-                  <Badge variant="success" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
-                    Trạng thái: Đang chạy
-                  </Badge>
-                  <Badge variant="warning" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
-                    <AlarmClock className="size-3.5" />
-                    Hết hạn trước {formatDateOnly(expiringBefore)}
-                  </Badge>
-                </>
-              ) : (
-                <>
-                  <Select value={status} onValueChange={setStatus}>
-                    <SelectTrigger className="h-9 w-[145px] bg-background text-xs">
-                      <SelectValue placeholder="Trạng thái" />
+                  {/* Mặt hàng */}
+                  <Select value={productId} onValueChange={setProductId}>
+                    <SelectTrigger className="h-9 w-[150px] bg-background text-xs">
+                      <SelectValue placeholder="Mặt hàng" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={ALL}>Mọi trạng thái</SelectItem>
-                      {entries(ITEM_STATUS).map(([k, m]) => (
+                      <SelectItem value={ALL}>Tất cả mặt hàng</SelectItem>
+                      {products.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          <span className="mr-1.5 font-mono text-[10px] font-bold text-primary">
+                            {p.code}
+                          </span>
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {isExpiring ? (
+                    <>
+                      <Badge variant="success" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
+                        Trạng thái: Đang chạy
+                      </Badge>
+                      <Badge variant="warning" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
+                        <AlarmClock className="size-3.5" />
+                        Hết hạn trước {formatDateOnly(expiringBefore)}
+                      </Badge>
+                    </>
+                  ) : (
+                    <>
+                      {/* Trạng thái */}
+                      <Select value={status} onValueChange={setStatus}>
+                        <SelectTrigger className="h-9 w-[130px] bg-background text-xs">
+                          <SelectValue placeholder="Trạng thái" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={ALL}>Mọi trạng thái</SelectItem>
+                          {entries(ITEM_STATUS).map(([k, m]) => (
+                            <SelectItem key={k} value={k}>
+                              {m.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      {/* Ngày nhập */}
+                      <div className="flex h-9 items-center gap-1 rounded-md border border-border bg-background px-2 text-xs">
+                        <CalendarRange className="size-3.5 shrink-0 text-muted-foreground" />
+                        <DatePicker
+                          value={purchasedFrom}
+                          onChange={setPurchasedFrom}
+                          max={purchasedTo || undefined}
+                          placeholder="Nhập từ"
+                          clearable
+                          variant="sm"
+                          className="h-7 w-[88px] border-0 p-0 text-xs shadow-none"
+                        />
+                        <span className="text-muted-foreground text-[10px]">→</span>
+                        <DatePicker
+                          value={purchasedTo}
+                          onChange={setPurchasedTo}
+                          min={purchasedFrom || undefined}
+                          placeholder="đến"
+                          clearable
+                          variant="sm"
+                          className="h-7 w-[88px] border-0 p-0 text-xs shadow-none"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {/* Nguồn gốc */}
+                  <Select value={origin} onValueChange={setOrigin}>
+                    <SelectTrigger className="h-9 w-[130px] bg-background text-xs">
+                      <SelectValue placeholder="Nguồn gốc" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL}>Mọi nguồn gốc</SelectItem>
+                      {entries(ITEM_ORIGIN).map(([k, m]) => (
                         <SelectItem key={k} value={k}>
                           {m.label}
                         </SelectItem>
@@ -674,212 +892,120 @@ export function ItemTable({
                     </SelectContent>
                   </Select>
 
-                  <div className="flex h-9 items-center gap-1.5 rounded-md border border-border bg-background px-2.5 text-xs">
-                    <CalendarRange className="size-3.5 shrink-0 text-muted-foreground" />
-                    <DatePicker
-                      value={purchasedFrom}
-                      onChange={setPurchasedFrom}
-                      max={purchasedTo || undefined}
-                      placeholder="Nhập từ"
-                      clearable
-                      variant="sm"
-                      className="h-7 w-[105px] border-0 p-0 text-xs shadow-none"
-                    />
-                    <span className="text-muted-foreground">→</span>
-                    <DatePicker
-                      value={purchasedTo}
-                      onChange={setPurchasedTo}
-                      min={purchasedFrom || undefined}
-                      placeholder="đến"
-                      clearable
-                      variant="sm"
-                      className="h-7 w-[105px] border-0 p-0 text-xs shadow-none"
-                    />
-                  </div>
-                </>
-              )}
+                  {/* Gộp các switch filter thành 1 Select duy nhất */}
+                  <Select value={linkFilter} onValueChange={setLinkFilter}>
+                    <SelectTrigger className="h-9 w-[160px] bg-background text-xs">
+                      <SelectValue placeholder="Liên kết" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL}>Tất cả liên kết</SelectItem>
+                      <SelectItem value="unassigned">Chưa liên kết</SelectItem>
+                      <SelectItem value="sellable">Chỉ hàng bán được</SelectItem>
+                      <SelectItem value="assigned">Đã liên kết</SelectItem>
+                    </SelectContent>
+                  </Select>
 
-              <Select value={origin} onValueChange={setOrigin}>
-                <SelectTrigger className="h-9 w-[145px] bg-background text-xs">
-                  <SelectValue placeholder="Nguồn gốc" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>Mọi nguồn gốc</SelectItem>
-                  {entries(ITEM_ORIGIN).map(([k, m]) => (
-                    <SelectItem key={k} value={k}>
-                      {m.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                  {identityFilter && (
+                    <Badge variant="primary" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
+                      <Mail className="size-3.5" />
+                      <span className="max-w-36 truncate font-mono">
+                        {identityFilter.email}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Bỏ lọc theo email"
+                        onClick={onClearIdentityFilter}
+                        className="rounded-sm hover:bg-primary/20"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </Badge>
+                  )}
 
-              <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-xs">
-                <Switch
-                  size="sm"
-                  checked={sellableOnly}
-                  onCheckedChange={setSellableOnly}
-                />
-                Chỉ hàng bán được
-              </label>
+                  {hasFilters && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={resetFilters}
+                      className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="mr-1 size-3.5" /> Xoá lọc
+                    </Button>
+                  )}
+                </div>
 
-              <label className="flex h-9 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-3 text-xs">
-                <Switch
-                  size="sm"
-                  checked={unassignedOnly}
-                  onCheckedChange={setUnassignedOnly}
-                />
-                Chưa liên kết
-              </label>
-
-              {identityFilter && (
-                <Badge variant="primary" appearance="light" size="md" className="h-9 gap-1.5 px-2.5 text-xs">
-                  <Mail className="size-3.5" />
-                  <span className="max-w-44 truncate font-mono">
-                    {identityFilter.email}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Bỏ lọc theo email"
-                    onClick={onClearIdentityFilter}
-                    className="rounded-sm hover:bg-primary/20"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </Badge>
-              )}
-
-              {hasFilters && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={resetFilters}
-                  className="h-9 px-2 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <X className="mr-1 size-3.5" /> Xoá lọc
-                </Button>
-              )}
-            </div>
-
-            {/* Right: Actions */}
-            <div className="flex items-center gap-2 shrink-0">
-              {/* Nối hết mặt hàng */}
-              {canUpdate && defaultLinkAllProduct && (
-                <div className="flex items-center">
+                {/* Phải: Các nút thao tác */}
+                <div className="flex items-center gap-2 shrink-0">
+                  {/* Làm mới */}
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 gap-1.5 text-xs text-primary border-primary/30 hover:bg-primary/5 hover:border-primary rounded-r-none"
-                    onClick={() => setLinkAllProduct(defaultLinkAllProduct)}
-                    disabled={isBulkLinking || isLinkAllPending}
-                    title={`Nối hết các món ${defaultLinkAllProduct.name} chưa liên kết sang Quản lý mặt hàng`}
+                    className="h-9 px-2.5 shrink-0"
+                    onClick={async () => {
+                      await refetch();
+                      toast.success('Đã làm mới danh sách');
+                    }}
+                    disabled={isFetching}
+                    aria-label="Làm mới"
+                    title="Làm mới danh sách"
                   >
-                    <Link2 className="size-3.5" />
-                    <span>
-                      {defaultLinkAllProduct.code === 'GP'
-                        ? 'Nối hết GPT PLUS chưa liên kết'
-                        : `Nối hết ${defaultLinkAllProduct.name} chưa liên kết`}
-                    </span>
+                    <RefreshCw
+                      className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`}
+                    />
                   </Button>
+
+                  {/* Nhập hàng (nút nổi bật) */}
+                  {canCreate && (
+                    <Button
+                      id="inventory-item-create"
+                      size="sm"
+                      className="h-9 gap-1.5 text-xs font-semibold shrink-0"
+                      onClick={openCreate}
+                    >
+                      <Plus className="size-4" /> Nhập hàng
+                    </Button>
+                  )}
+
+                  {/* Menu ba chấm [⋮] */}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
                         size="sm"
-                        className="h-9 px-2 text-xs border-l-0 rounded-l-none border-primary/30 text-primary hover:bg-primary/5 hover:border-primary"
-                        disabled={isBulkLinking || isLinkAllPending}
-                        title="Chọn mặt hàng khác để nối hết"
+                        className="h-9 px-2 shrink-0 text-muted-foreground hover:text-foreground"
+                        aria-label="Thao tác khác"
                       >
-                        <ChevronDown className="size-3.5" />
+                        <MoreVertical className="size-4" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="w-56">
-                      <div className="px-2 py-1.5 text-[11px] font-semibold text-muted-foreground">
-                        Nối hết chưa liên kết theo mặt hàng:
-                      </div>
-                      <DropdownMenuSeparator />
-                      {products
-                        .filter((p) => p.isSellable && p.isActive)
-                        .map((p) => (
-                          <DropdownMenuItem key={p.id} onClick={() => setLinkAllProduct(p)}>
-                            <span className="font-mono font-bold text-primary mr-1.5">{p.code}</span>
-                            <span className="truncate">{p.name}</span>
-                          </DropdownMenuItem>
-                        ))}
+                      {canUpdate && (
+                        <DropdownMenuItem
+                          disabled={!isLinkAllEnabled || isBulkLinking || isLinkAllPending}
+                          title={linkAllTooltip}
+                          onClick={() => {
+                            if (isLinkAllEnabled && currentFilteredProduct) {
+                              setLinkAllProduct(currentFilteredProduct);
+                            }
+                          }}
+                          className={!isLinkAllEnabled ? 'opacity-50 cursor-not-allowed' : ''}
+                        >
+                          <Link2 className="mr-2 size-4" />
+                          <span>Nối hết món chưa liên kết</span>
+                        </DropdownMenuItem>
+                      )}
+                      {canUpdate && <DropdownMenuSeparator />}
+                      <DropdownMenuItem onClick={handleExportExcel}>
+                        <FileSpreadsheet className="mr-2 size-4" />
+                        <span>Xuất Excel</span>
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </div>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 px-2.5"
-                onClick={async () => {
-                  await refetch();
-                  toast.success('Đã làm mới danh sách');
-                }}
-                disabled={isFetching}
-                aria-label="Làm mới"
-              >
-                <RefreshCw
-                  className={`size-3.5 ${isFetching ? 'animate-spin' : ''}`}
-                />
-              </Button>
-              {canCreate && (
-                <Button
-                  id="inventory-item-create"
-                  size="sm"
-                  className="h-9 gap-1.5 text-xs"
-                  onClick={openCreate}
-                >
-                  <Plus className="size-4" /> Nhập hàng
-                </Button>
-              )}
-            </div>
-
-            {/* Row: selection action bar */}
-            {selectedItemIds.length > 0 && (
-              <div className="flex w-full items-center justify-between gap-3 rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-primary">
-                    Đã chọn {selectedItemIds.length} món
-                  </span>
-                  {selectedItemIds.length > 200 && (
-                    <span className="text-[11px] text-destructive font-medium">
-                      (Vượt quá 200 món tối đa — vui lòng bỏ bớt)
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 text-xs"
-                    disabled={isBulkLinking}
-                    onClick={() => setRowSelection({})}
-                  >
-                    Bỏ chọn
-                  </Button>
-                  {canUpdate && (
-                    <Button
-                      size="sm"
-                      className="h-7 gap-1.5 text-xs font-semibold"
-                      disabled={isBulkLinking || selectedItemIds.length > 200}
-                      onClick={handleBulkLink}
-                    >
-                      {isBulkLinking ? (
-                        <Loader2 className="size-3 animate-spin" />
-                      ) : (
-                        <Link2 className="size-3" />
-                      )}
-                      Liên kết {selectedItemIds.length} món
-                    </Button>
-                  )}
                 </div>
               </div>
             )}
 
-            {/* Row 2: summary */}
+            {/* Row 3: summary */}
             {meta && meta.total > 0 && (
               <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/40 px-3 py-2 text-[11px] text-muted-foreground">
                 <span>
@@ -1006,7 +1132,7 @@ function ExpiryCell({ item }: { item: InventoryItem }) {
       };
   }
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col items-center justify-center gap-0.5 text-center">
       <span className="whitespace-nowrap font-mono text-xs tabular-nums">
         {formatDateOnly(item.expiresAt)}
       </span>

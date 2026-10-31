@@ -1,66 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Info, Loader2, PackagePlus, Pencil, Save, Sparkles } from 'lucide-react';
+import { AlertCircle, AlertTriangle, CheckCircle2, HelpCircle, Info, Loader2, PackagePlus, Pencil, Trash2 } from 'lucide-react';
+import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { parseApiError } from '@/lib/api-error';
+import { cn } from '@/lib/utils';
+import { useDebounce } from '@/hooks/use-debounce';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import {
-  useCreateInventoryItem,
-  useInventoryProducts,
-  useNextItemCode,
-  useUpdateInventoryItem,
-} from '../../api';
-import { ITEM_STATUS, entries } from '../../constants';
-import type {
-  CreateItemDto,
-  InventoryItem,
-  ItemIdentityRef,
-  ItemStatus,
-  UpdateItemDto,
-} from '../../types';
-import { stripProductPrefix, todayDateOnly } from '../../utils';
-import {
-  CostPriceInput,
-  CostPriceValue,
-  costPriceToDto,
-  costPriceValueFromApi,
-} from '../../components/cost-price';
-import {
-  ApiErrorBanner,
-  LockedField,
-  LockedFieldsNote,
-} from '../../components/common';
-import { IdentityPicker } from '../../components/identity-picker';
+import { useCreateInventoryItemsBulk, useInventoryProducts, useUpdateInventoryItem } from '../../api';
+import { ApiErrorBanner, LockedField, LockedFieldsNote } from '../../components/common';
+import { CostPriceInput, costPriceToDto, costPriceValueFromApi, type CostPriceValue } from '../../components/cost-price';
+import { entries, ITEM_STATUS } from '../../constants';
+import type { BulkCreateItemLineDto, BulkCreateItemsDto, InventoryItem, ItemIdentityRef, ItemStatus, UpdateItemDto } from '../../types';
+import { computeExpiresAt, formatDateOnly, formatMoney, parseAllItemLines, todayDateOnly, type ParsedItemLine } from '../../utils';
 
-const schema = z.object({
-  productId: z.number().int(),
-  /** Part AFTER the product prefix. Optional in create mode when auto-generating. */
-  codeSuffix: z.string(),
-  identity: z.custom<ItemIdentityRef | null>(),
-  /** "Nội dung" — required when product.setup.hasIdentity === false. */
+
+// ── Edit Single Item Schema ───────────────────────────────────────────
+const editSchema = z.object({
   title: z.string().max(255, 'Tối đa 255 ký tự'),
   purchasedAt: z.string(),
   durationMonths: z.string().regex(/^\d*$/, 'Chỉ nhập số tháng (số nguyên)'),
@@ -71,12 +35,12 @@ const schema = z.object({
   note: z.string().max(1000, 'Tối đa 1000 ký tự'),
 });
 
-type FormValues = z.infer<typeof schema>;
+type EditFormValues = z.infer<typeof editSchema>;
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** null → create mode */
+  /** null → create mode (bulk / multi-line) */
   item: InventoryItem | null;
   /** Pre-select a product in create mode */
   defaultProductId?: number;
@@ -92,767 +56,1114 @@ export function ItemFormDialog({
   defaultProductId,
 }: Props) {
   const isEdit = item !== null;
-  const createItem = useCreateInventoryItem();
   const updateItem = useUpdateInventoryItem();
-  const { data: products = [], isLoading: productsLoading } =
-    useInventoryProducts({ enabled: open });
-  const codeInputRef = useRef<HTMLInputElement | null>(null);
-  const [apiError, setApiError] = useState<string | null>(null);
-  const [isManualCode, setIsManualCode] = useState(false);
+  const createBulk = useCreateInventoryItemsBulk();
+  const { data: products = [] } = useInventoryProducts({ enabled: open });
 
-  const form = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: emptyValues(defaultProductId),
+  // ═════════════════════════════════════════════════════════════════════
+  // CREATE MODE (BULK MULTI-LINE IMPORT - SECTION 2c)
+  // ═════════════════════════════════════════════════════════════════════
+  const [selectedProductId, setSelectedProductId] = useState<number>(defaultProductId ?? 0);
+  const [purchasedAt, setPurchasedAt] = useState<string>(todayDateOnly());
+  const [durationMonths, setDurationMonths] = useState<string>('');
+  const [durationLabel, setDurationLabel] = useState<string>('');
+  const [expiresAt, setExpiresAt] = useState<string>('');
+  const [status, setStatus] = useState<ItemStatus>('in_stock');
+  const [sharedCostPrice, setSharedCostPrice] = useState<CostPriceValue>({
+    mode: 'priced',
+    amount: '',
   });
-  const {
-    control,
-    register,
-    handleSubmit,
-    reset,
-    setValue,
-    setError,
-    clearErrors,
-    watch,
-    formState: { errors, isSubmitting, dirtyFields },
-  } = form;
+  const [note, setNote] = useState<string>('');
+  const [rawText, setRawText] = useState<string>('');
+  const [customPrices, setCustomPrices] = useState<Record<number, string>>({});
+  const [isSubmittingBulk, setIsSubmittingBulk] = useState(false);
+  const [bulkApiError, setBulkApiError] = useState<string | null>(null);
+  const [serverWarnings, setServerWarnings] = useState<string[]>([]);
+  const [failedErrors, setFailedErrors] = useState<Record<number, string>>({});
 
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const isComposingRef = useRef(false);
+
+  // Debounced raw text for parsing preview table (300ms)
+  const debouncedText = useDebounce(rawText, 300);
+
+  const selectedProduct = useMemo(
+    () => products.find((p) => p.id === selectedProductId) ?? null,
+    [products, selectedProductId],
+  );
+  const setup = selectedProduct?.setup ?? null;
+  const hasIdentity = setup?.hasIdentity !== false;
+
+  // Initialize/reset create state when modal opens
   useEffect(() => {
     if (!open) return;
-    setApiError(null);
-    setIsManualCode(false);
-    reset(item ? valuesFromItem(item) : emptyValues(defaultProductId));
-  }, [open, item, defaultProductId, reset]);
-
-  const productId = watch('productId');
-  const product = useMemo(
-    () => products.find((p) => p.id === productId) ?? null,
-    [products, productId],
-  );
-  const setup = product?.setup ?? null;
-  const prefix = isEdit ? '' : (product?.code ?? '');
-
-  // Next code query for display preview only (Gợi ý ≠ giữ chỗ)
-  const { data: nextCodeRaw, isFetching: isLoadingNextCode } = useNextItemCode(
-    !isEdit && productId ? productId : null,
-    { enabled: open && !isEdit && Boolean(productId) },
-  );
-  // Never show a stale suggestion (e.g. reopening right after a save, or a
-  // cached value from another product) while a fresh one is being fetched.
-  const nextCodeData = isLoadingNextCode ? undefined : nextCodeRaw;
-
-  // Prefill duration from setup when the product changes (create only, and
-  // only if the user hasn't typed their own value).
-  useEffect(() => {
-    if (isEdit || !setup?.defaultDurationMonths) return;
-    if (!dirtyFields.durationMonths) {
-      setValue('durationMonths', String(setup.defaultDurationMonths));
-    }
-    if (!dirtyFields.durationLabel) {
-      setValue('durationLabel', durationLabelFor(setup.defaultDurationMonths));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEdit, product?.id]);
-
-  // Products default to having an identity; only an explicit `false`
-  // (CDK, ĐƠN KHÁC) hides the email picker. Never hardcode a list of kinds.
-  const hasIdentity = setup?.hasIdentity !== false;
-  const titlePlaceholder = hasIdentity
-    ? 'Để trống thì hiện email'
-    : product?.kind === 'code'
-      ? 'Key gì, dùng cho đâu?'
-      : 'Trả cho ai, vì sao mất tiền?';
-
-  // Re-run the identity decision whenever the product changes: switching to
-  // a no-identity product must DROP any email already picked so it is never sent.
-  useEffect(() => {
-    if (!hasIdentity) {
-      setValue('identity', null);
-      clearErrors('identity');
-    } else {
-      clearErrors('title');
-    }
-  }, [hasIdentity, setValue, clearErrors]);
-
-  const onSubmit = async (v: FormValues) => {
-    setApiError(null);
-
-    // ── client-side checks that need context ──
-    let hasError = false;
+    setBulkApiError(null);
+    setServerWarnings([]);
+    setFailedErrors({});
     if (!isEdit) {
-      if (!v.productId) {
-        setError('productId', { message: 'Chọn mặt hàng' });
-        hasError = true;
-      }
-      if (isManualCode) {
-        const trimmedSuffix = v.codeSuffix?.trim() ?? '';
-        if (!trimmedSuffix) {
-          setError('codeSuffix', { message: 'Nhập phần số của mã hoặc dùng mã tự động' });
-          hasError = true;
-        } else if (/^[A-Za-z]/.test(trimmedSuffix) || /\s/.test(trimmedSuffix)) {
-          setError('codeSuffix', {
-            message: `Phần chữ của mã phải đúng bằng '${prefix}'. Chỉ gõ phần sau (VD: 396).`,
-          });
-          hasError = true;
-        }
-      }
-    }
-    if (hasIdentity && setup?.requiresHotmail && !v.identity) {
-      setError('identity', {
-        message: 'Mặt hàng này bắt buộc chọn email nguồn.',
-      });
-      hasError = true;
-    }
-    if (!hasIdentity && !v.title.trim()) {
-      setError('title', {
-        message:
-          product?.kind === 'code'
-            ? 'Nhập nội dung: key gì, dùng cho đâu.'
-            : 'Nhập nội dung: trả cho ai, vì sao mất tiền.',
-      });
-      hasError = true;
-    }
-    if (v.costPrice.mode === 'priced' && !v.costPrice.amount) {
-      setError('costPrice', {
-        message: 'Nhập số tiền, hoặc chọn "Chưa biết giá".',
-      });
-      hasError = true;
-    }
-    if (hasError) return;
+      const initialProductId =
+        defaultProductId ?? (products.length > 0 ? products[0].id : 0);
+      setSelectedProductId(initialProductId);
 
-    const common = {
-      // No-identity products must never carry an identityId.
-      identityId: hasIdentity ? (v.identity?.id ?? null) : null,
-      title: v.title.trim() || null,
-      purchasedAt: v.purchasedAt || null,
-      durationMonths: v.durationMonths ? Number(v.durationMonths) : null,
-      durationLabel: v.durationLabel.trim() || null,
-      costPrice: costPriceToDto(v.costPrice),
-      status: v.status,
-      note: v.note.trim() || null,
-    };
+      const prod = products.find((p) => p.id === initialProductId);
+      const defaultMonths = prod?.setup?.defaultDurationMonths ?? null;
+      const today = todayDateOnly();
+      setPurchasedAt(today);
 
-    try {
-      if (isEdit && item) {
-        const dto: UpdateItemDto = diffItem(item, {
-          ...common,
-          expiresAt: v.expiresAt || null,
-        });
-        if (Object.keys(dto).length === 0) {
-          toast.info('Bạn chưa thay đổi gì.');
-          return;
-        }
-        await updateItem.mutateAsync({ id: item.id, dto });
-        toast.success(`Đã cập nhật ${item.code}`);
+      if (defaultMonths) {
+        setDurationMonths(String(defaultMonths));
+        setDurationLabel(durationLabelFor(defaultMonths));
+        const autoExp = computeExpiresAt(today, defaultMonths);
+        setExpiresAt(autoExp ?? '');
       } else {
-        const trimmedSuffix = v.codeSuffix?.trim() ?? '';
-        const manualCode =
-          isManualCode && trimmedSuffix ? `${prefix}${trimmedSuffix}` : undefined;
+        setDurationMonths('');
+        setDurationLabel('');
+        setExpiresAt('');
+      }
 
-        const { identityId, ...rest } = common;
-        const dto: CreateItemDto = {
-          productId: v.productId,
-          ...(manualCode ? { code: manualCode } : {}),
-          ...rest,
-          // Omit identityId entirely when the product has no identity.
-          ...(hasIdentity ? { identityId } : {}),
-          // Only send expiresAt when the user explicitly set it.
-          ...(v.expiresAt ? { expiresAt: v.expiresAt } : {}),
-        };
-        const created = await createItem.mutateAsync(dto);
-        toast.success(`Đã nhập ${created.code} vào kho`);
-      }
-      onOpenChange(false);
-    } catch (err) {
-      const e = parseApiError(err);
-      // `code` decides BEHAVIOUR; `message` is shown verbatim.
-      // Code errors only make sense when the user typed the code themselves —
-      // in auto mode we never send `code`, the server generates it on save.
-      if (
-        isManualCode &&
-        (e.code === 'INVENTORY_ITEM_CODE_PREFIX_MISMATCH' ||
-          e.code === 'DUPLICATE_RESOURCE' ||
-          e.details?.fields?.includes('code'))
-      ) {
-        setError('codeSuffix', { message: e.message });
-        setTimeout(() => codeInputRef.current?.focus(), 50);
-        return;
-      }
-      if (e.code === 'INVENTORY_ITEM_TITLE_REQUIRED') {
-        setError('title', { message: e.message });
-        return;
-      }
-      if (e.code === 'INVENTORY_ITEM_IDENTITY_NOT_ALLOWED') {
-        setValue('identity', null);
-        setApiError(e.message);
-        return;
-      }
-      setApiError(e.message);
+      setStatus('in_stock');
+      setSharedCostPrice({ mode: 'priced', amount: '' });
+      setNote('');
+      setRawText('');
+      setCustomPrices({});
+    }
+  }, [open, isEdit, defaultProductId, products]);
+
+  // When user changes product in create mode, update duration defaults
+  const handleProductChange = (prodId: number) => {
+    setSelectedProductId(prodId);
+    setFailedErrors({});
+    const prod = products.find((p) => p.id === prodId);
+    const defaultMonths = prod?.setup?.defaultDurationMonths ?? null;
+    if (defaultMonths) {
+      setDurationMonths(String(defaultMonths));
+      setDurationLabel(durationLabelFor(defaultMonths));
+      const autoExp = computeExpiresAt(purchasedAt, defaultMonths);
+      setExpiresAt(autoExp ?? '');
+    } else {
+      setDurationMonths('');
+      setDurationLabel('');
+      setExpiresAt('');
     }
   };
 
-  const busy = isSubmitting;
+  // If products finish loading after modal is already open
+  useEffect(() => {
+    if (!open || isEdit) return;
+    if (!selectedProductId && products.length > 0) {
+      const targetId = defaultProductId ?? products[0].id;
+      handleProductChange(targetId);
+    }
+  }, [open, isEdit, selectedProductId, products, defaultProductId]);
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[92vh] max-w-2xl flex-col">
-        <DialogHeader className="border-b border-border pb-3">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            {isEdit ? (
-              <>
-                <Pencil className="size-4 text-primary" /> Sửa món hàng{' '}
-                <span className="font-mono">{item?.code}</span>
-              </>
-            ) : (
-              <>
-                <PackagePlus className="size-4 text-primary" /> Nhập hàng vào
-                kho
-              </>
-            )}
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            {isEdit
-              ? 'Cập nhật thông tin của một lần nhập. Mã và mặt hàng không đổi được.'
-              : 'Mỗi dòng là một lần nhập về. Chọn mặt hàng — mã sẽ tự có tiền tố.'}
-          </DialogDescription>
-        </DialogHeader>
+  // Auto-calculate expiresAt on purchasedAt change
+  const handlePurchasedAtChange = (date: string) => {
+    setPurchasedAt(date);
+    if (durationMonths) {
+      const autoExp = computeExpiresAt(date, durationMonths);
+      if (autoExp) setExpiresAt(autoExp);
+    }
+  };
 
-        <form
-          id="inventory-item-form"
-          onSubmit={handleSubmit(onSubmit)}
-          className="contents"
-        >
-          <DialogBody className="flex-1 space-y-4 overflow-y-auto py-4">
-            <ApiErrorBanner message={apiError} />
+  // Auto-calculate expiresAt on durationMonths change
+  const handleDurationMonthsChange = (val: string) => {
+    const clean = val.replace(/\D/g, '');
+    setDurationMonths(clean);
+    const m = Number(clean);
+    if (m > 0) {
+      setDurationLabel(durationLabelFor(m));
+      const autoExp = computeExpiresAt(purchasedAt, m);
+      if (autoExp) setExpiresAt(autoExp);
+    } else {
+      setDurationLabel('');
+      setExpiresAt('');
+    }
+  };
 
-            {/* ── Identity of the record ── */}
-            {isEdit && item ? (
-              <div className="space-y-2 rounded-lg border border-border bg-muted/20 p-3">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <LockedField label="Mã món hàng">{item.code}</LockedField>
-                  <LockedField label="Mặt hàng">
-                    {item.product.code} · {item.product.name}
+  // Parse lines for preview table
+  const parsedLines = useMemo(() => {
+    if (!debouncedText.trim()) return [];
+    return parseAllItemLines(debouncedText, hasIdentity);
+  }, [debouncedText, hasIdentity]);
+
+  // Statistics for badges
+  const identityCount = useMemo(
+    () => parsedLines.filter((l) => l.mode === 'identity').length,
+    [parsedLines],
+  );
+  const titleCount = useMemo(
+    () => parsedLines.filter((l) => l.mode === 'title').length,
+    [parsedLines],
+  );
+  const duplicateEmailsCount = useMemo(
+    () => parsedLines.filter((l) => l.isDuplicateEmail).length,
+    [parsedLines],
+  );
+  const warningCount = useMemo(
+    () =>
+      parsedLines.filter(
+        (l) => l.tooManyParts || l.looksLikeEmail || l.isDuplicateEmail,
+      ).length,
+    [parsedLines],
+  );
+  const errorCount = useMemo(
+    () =>
+      parsedLines.filter(
+        (l) => l.emailTooLong || (failedErrors[l.lineIndex] !== undefined),
+      ).length,
+    [parsedLines, failedErrors],
+  );
+
+  // Total estimated cost price calculation
+  const totalEstimatedCost = useMemo(() => {
+    let sum = 0;
+    const defaultCostNum =
+      sharedCostPrice.mode === 'priced' && sharedCostPrice.amount
+        ? Number(sharedCostPrice.amount)
+        : 0;
+
+    for (const line of parsedLines) {
+      const custom = customPrices[line.lineIndex];
+      if (custom !== undefined && custom !== '') {
+        const num = Number(custom);
+        if (!Number.isNaN(num) && num > 0) sum += num;
+      } else {
+        sum += defaultCostNum;
+      }
+    }
+    return sum;
+  }, [parsedLines, sharedCostPrice, customPrices]);
+
+  const handleCustomPriceChange = (lineIndex: number, val: string) => {
+    const clean = val.replace(/\D/g, '');
+    setCustomPrices((prev) => ({
+      ...prev,
+      [lineIndex]: clean,
+    }));
+  };
+
+  // Submit bulk items
+  const handleBulkSubmit = async () => {
+    setBulkApiError(null);
+    setServerWarnings([]);
+
+    if (!selectedProductId) {
+      setBulkApiError('Vui lòng chọn mặt hàng.');
+      return;
+    }
+
+    // Mức 3: Parse lại từ giá trị thật của ô lúc bấm Lưu
+    const currentText = textareaRef.current?.value ?? rawText;
+    const finalParsed = parseAllItemLines(currentText, hasIdentity);
+
+    if (finalParsed.length === 0) {
+      setBulkApiError('Chưa có dòng nội dung hoặc tài khoản nào để nhập.');
+      return;
+    }
+
+    if (finalParsed.length > 200) {
+      setBulkApiError(
+        `Hiện có ${finalParsed.length} dòng. Mỗi lần nhập tối đa 200 dòng, vui lòng chia bớt.`,
+      );
+      return;
+    }
+
+    // Check for client-side blocking errors (e.g. email > 190 chars)
+    const tooLong = finalParsed.find((l) => l.emailTooLong);
+    if (tooLong) {
+      setBulkApiError(
+        `Dòng #${tooLong.lineIndex + 1}: Email dài quá 190 ký tự. Vui lòng sửa lại.`,
+      );
+      return;
+    }
+
+    // Compute shared cost price
+    let sharedCostNum: number | null = null;
+    if (sharedCostPrice.mode === 'priced') {
+      sharedCostNum = sharedCostPrice.amount ? Number(sharedCostPrice.amount) : null;
+    } else if (sharedCostPrice.mode === 'gifted') {
+      sharedCostNum = 0;
+    }
+
+    // Build payload lines
+    const linesPayload: BulkCreateItemLineDto[] = finalParsed.map((line) => {
+      const customPriceStr = customPrices[line.lineIndex];
+      const customCostNum =
+        customPriceStr !== undefined && customPriceStr !== ''
+          ? Number(customPriceStr)
+          : undefined;
+
+      if (line.mode === 'identity') {
+        return {
+          identity: {
+            email: line.email!,
+            password: line.password,
+            totpSecret: line.totpSecret,
+          },
+          costPrice: customCostNum,
+        };
+      }
+      return {
+        title: line.title!,
+        costPrice: customCostNum,
+      };
+    });
+
+    const dto: BulkCreateItemsDto = {
+      productId: selectedProductId,
+      purchasedAt: purchasedAt || undefined,
+      durationMonths: durationMonths ? Number(durationMonths) : undefined,
+      durationLabel: durationLabel || undefined,
+      expiresAt: expiresAt || undefined,
+      costPrice: sharedCostNum,
+      status,
+      note: note.trim() || undefined,
+      lines: linesPayload,
+    };
+
+    setIsSubmittingBulk(true);
+    try {
+      const res = await createBulk.mutateAsync(dto);
+
+      if (res.warnings && res.warnings.length > 0) {
+        setServerWarnings(res.warnings);
+      }
+
+      if (!res.failed || res.failed.length === 0) {
+        // All lines succeeded!
+        toast.success(`Đã nhập thành công ${res.created} món vào kho.`);
+        onOpenChange(false);
+      } else {
+        // Some or all lines failed!
+        // ⚠⚠ PHẢI XOÁ DÒNG ĐÃ TẠO KHỎI Ô NHẬP, CHỈ GIỮ LẠI DÒNG HỎNG
+        const errorMap: Record<number, string> = {};
+        const failedLineIndices = new Set<number>();
+
+        for (const f of res.failed) {
+          failedLineIndices.add(f.index);
+          errorMap[f.index] = f.message;
+        }
+        setFailedErrors(errorMap);
+
+        // Reconstruct textarea text from failed lines only
+        const remainingRawText = res.failed
+          .map((f) => finalParsed[f.index]?.rawText ?? '')
+          .filter(Boolean)
+          .join('\n');
+
+        setRawText(remainingRawText);
+        setCustomPrices({});
+
+        toast.warning(
+          `Đã tạo ${res.created} món. Còn ${res.failed.length} dòng lỗi, vui lòng kiểm tra lại.`,
+        );
+      }
+    } catch (err) {
+      const parsed = parseApiError(err);
+      setBulkApiError(parsed.message || 'Lỗi khi nhập hàng.');
+    } finally {
+      setIsSubmittingBulk(false);
+    }
+  };
+
+  // ═════════════════════════════════════════════════════════════════════
+  // EDIT MODE (SINGLE ITEM)
+  // ═════════════════════════════════════════════════════════════════════
+  const editForm = useForm<EditFormValues>({
+    resolver: zodResolver(editSchema),
+    defaultValues: {
+      title: '',
+      purchasedAt: '',
+      durationMonths: '',
+      durationLabel: '',
+      expiresAt: '',
+      costPrice: { mode: 'priced', amount: '' },
+      status: 'in_stock',
+      note: '',
+    },
+  });
+
+  useEffect(() => {
+    if (!open || !item) return;
+    editForm.reset({
+      title: item.title ?? '',
+      purchasedAt: item.purchasedAt ?? '',
+      durationMonths:
+        item.durationMonths !== null ? String(item.durationMonths) : '',
+      durationLabel: item.durationLabel ?? '',
+      expiresAt: item.expiresAt ?? '',
+      costPrice: costPriceValueFromApi(item.costPrice),
+      status: item.status,
+      note: item.note ?? '',
+    });
+  }, [open, item, editForm]);
+
+  const onEditSubmit = async (values: EditFormValues) => {
+    if (!item) return;
+    setBulkApiError(null);
+    try {
+      const dto: UpdateItemDto = {
+        title: values.title.trim() || null,
+        purchasedAt: values.purchasedAt || null,
+        durationMonths: values.durationMonths ? Number(values.durationMonths) : null,
+        durationLabel: values.durationLabel.trim() || null,
+        expiresAt: values.expiresAt || null,
+        status: values.status,
+        note: values.note.trim() || null,
+        costPrice: costPriceToDto(values.costPrice),
+      };
+      await updateItem.mutateAsync({ id: item.id, dto });
+      toast.success('Đã cập nhật thông tin món hàng.');
+      onOpenChange(false);
+    } catch (err) {
+      const parsed = parseApiError(err);
+      setBulkApiError(parsed.message || 'Lỗi khi cập nhật món hàng.');
+    }
+  };
+
+  // ═════════════════════════════════════════════════════════════════════
+  // RENDER: EDIT DIALOG (Clean 2-column layout, NO vertical scroll)
+  // ═════════════════════════════════════════════════════════════════════
+  if (isEdit) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-3xl w-[95vw] p-5">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <Pencil className="size-4 text-primary" />
+              Chỉnh sửa món hàng:{' '}
+              <span className="font-mono text-primary">{item.code}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Chỉnh sửa các trường thông tin cho phép. Mã món hàng, mặt hàng và
+              email không thể thay đổi.
+            </DialogDescription>
+          </DialogHeader>
+
+          {bulkApiError && (
+            <ApiErrorBanner className="mb-2" message={bulkApiError} />
+          )}
+
+          <form
+            onSubmit={editForm.handleSubmit(onEditSubmit)}
+            className="space-y-4"
+          >
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {/* Left Column */}
+              <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+                <LockedField label="Mặt hàng">
+                  {item.product.name} ({item.product.code})
+                </LockedField>
+                <LockedField label="Mã món hàng">{item.code}</LockedField>
+                {item.identity ? (
+                  <LockedField label="Email nguồn">
+                    {item.identity.email}
                   </LockedField>
+                ) : null}
+                <div className="space-y-1">
+                  <Label htmlFor="edit-title" className="text-xs font-semibold">
+                    Nội dung
+                  </Label>
+                  <Input
+                    id="edit-title"
+                    className="h-8 text-xs"
+                    placeholder="Nội dung món hàng…"
+                    {...editForm.register('title')}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-note" className="text-xs font-semibold">
+                    Ghi chú
+                  </Label>
+                  <Textarea
+                    id="edit-note"
+                    rows={2}
+                    className="resize-none text-xs"
+                    placeholder="Ghi chú thêm…"
+                    {...editForm.register('note')}
+                  />
                 </div>
                 <LockedFieldsNote />
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="item-product" className="text-xs font-semibold">
-                    Mặt hàng <span className="text-destructive">*</span>
+
+              {/* Right Column */}
+              <div className="space-y-3 rounded-lg border border-border/70 bg-muted/20 p-3">
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="edit-purchased"
+                    className="text-xs font-semibold"
+                  >
+                    Ngày nhập
                   </Label>
                   <Controller
-                    control={control}
-                    name="productId"
+                    control={editForm.control}
+                    name="purchasedAt"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="edit-purchased"
+                        value={field.value}
+                        onChange={(d) => {
+                          field.onChange(d);
+                          const m = editForm.watch('durationMonths');
+                          const autoExp = computeExpiresAt(d, m);
+                          if (autoExp) editForm.setValue('expiresAt', autoExp);
+                        }}
+                        clearable
+                        className="h-8 text-xs"
+                      />
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="edit-months"
+                      className="text-xs font-semibold"
+                    >
+                      Thời hạn (tháng)
+                    </Label>
+                    <Input
+                      id="edit-months"
+                      className="h-8 font-mono text-xs"
+                      placeholder="12"
+                      {...editForm.register('durationMonths', {
+                        onChange: (e) => {
+                          const m = Number(e.target.value);
+                          if (m > 0) {
+                            editForm.setValue(
+                              'durationLabel',
+                              durationLabelFor(m),
+                            );
+                            const pDate = editForm.watch('purchasedAt');
+                            const autoExp = computeExpiresAt(pDate, m);
+                            if (autoExp)
+                              editForm.setValue('expiresAt', autoExp);
+                          }
+                        },
+                      })}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label
+                      htmlFor="edit-dlabel"
+                      className="text-xs font-semibold"
+                    >
+                      Nhãn thời hạn
+                    </Label>
+                    <Input
+                      id="edit-dlabel"
+                      className="h-8 text-xs"
+                      placeholder="1 năm"
+                      {...editForm.register('durationLabel')}
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between">
+                    <Label
+                      htmlFor="edit-expires"
+                      className="text-xs font-semibold"
+                    >
+                      Hạn sử dụng
+                    </Label>
+                    {Boolean(editForm.watch('durationMonths')) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const autoExp = computeExpiresAt(
+                            editForm.watch('purchasedAt'),
+                            editForm.watch('durationMonths'),
+                          );
+                          if (autoExp) editForm.setValue('expiresAt', autoExp);
+                        }}
+                        className="text-[11px] font-medium text-primary hover:underline"
+                      >
+                        Tự tính (+{editForm.watch('durationMonths')} tháng)
+                      </button>
+                    )}
+                  </div>
+                  <Controller
+                    control={editForm.control}
+                    name="expiresAt"
+                    render={({ field }) => (
+                      <DatePicker
+                        id="edit-expires"
+                        value={field.value}
+                        onChange={field.onChange}
+                        clearable
+                        className="h-8 text-xs"
+                      />
+                    )}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label
+                    htmlFor="edit-status"
+                    className="text-xs font-semibold"
+                  >
+                    Trạng thái
+                  </Label>
+                  <Controller
+                    control={editForm.control}
+                    name="status"
                     render={({ field }) => (
                       <Select
-                        value={field.value ? String(field.value) : ''}
-                        onValueChange={(val) => field.onChange(Number(val))}
-                        disabled={productsLoading}
+                        value={field.value}
+                        onValueChange={field.onChange}
                       >
-                        <SelectTrigger
-                          id="item-product"
-                          className="h-9 text-xs"
-                          aria-invalid={!!errors.productId || undefined}
-                        >
-                          <SelectValue
-                            placeholder={
-                              productsLoading ? 'Đang tải…' : 'Chọn mặt hàng'
-                            }
-                          />
+                        <SelectTrigger id="edit-status" className="h-8 text-xs">
+                          <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          {products.map((p) => (
-                            <SelectItem key={p.id} value={String(p.id)}>
-                              <span className="inline-flex items-center gap-2">
-                                <span className="w-10 font-mono text-[11px] font-bold text-primary">
-                                  {p.code}
-                                </span>
-                                {p.name}
-                              </span>
+                          {entries(ITEM_STATUS).map(([k, m]) => (
+                            <SelectItem key={k} value={k}>
+                              {m.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     )}
                   />
-                  {errors.productId && (
-                    <p className="text-[11px] text-destructive">
-                      {errors.productId.message}
-                    </p>
-                  )}
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-1">
+                  <Label className="text-xs font-semibold">
+                    Giá vốn (đồng)
+                  </Label>
+                  <Controller
+                    control={editForm.control}
+                    name="costPrice"
+                    render={({ field }) => (
+                      <CostPriceInput
+                        value={field.value}
+                        onChange={field.onChange}
+                        size="sm"
+                      />
+                    )}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="mt-3">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+              >
+                Huỷ
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={editForm.formState.isSubmitting}
+              >
+                {editForm.formState.isSubmitting ? (
+                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                ) : null}
+                Lưu thay đổi
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // ═════════════════════════════════════════════════════════════════════
+  // RENDER: CREATE MODE (HORIZONTAL 2-COLUMN, NO VERTICAL SCROLL AREA)
+  // ═════════════════════════════════════════════════════════════════════
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[1300px] w-[96vw] max-h-[92vh] flex flex-col p-5 gap-3">
+        {/* Header */}
+        <DialogHeader className="mb-1 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <DialogTitle className="flex items-center gap-2 text-base font-bold">
+              <PackagePlus className="size-5 text-primary" />
+              Nhập hàng vào kho (Nhiều dòng)
+              <Badge variant="outline" className="border-primary/30 font-mono text-[11px] text-primary">
+                Multi-line / Bot format
+              </Badge>
+            </DialogTitle>
+            <span className="text-[11px] text-muted-foreground">
+              Dán nhiều tài khoản / nội dung cùng lúc. Hệ thống tự nhận dạng và kiểm tra trước khi lưu.
+            </span>
+          </div>
+        </DialogHeader>
+
+        {/* Global Error Banner */}
+        {bulkApiError && <ApiErrorBanner message={bulkApiError} className="shrink-0" />}
+
+        {/* Warnings from server */}
+        {serverWarnings.length > 0 && (
+          <div className="shrink-0 space-y-1 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-center gap-1.5 font-semibold">
+              <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              Lưu ý từ hệ thống:
+            </div>
+            <ul className="list-inside list-disc space-y-0.5 pl-2 text-[11px]">
+              {serverWarnings.map((w, idx) => (
+                <li key={idx}>{w}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Main 2-Column Body (Fit within viewport, no outer scroll) */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+          {/* ── LEFT COLUMN (45%): Common parameters + Textarea ── */}
+          <div className="lg:col-span-5 flex flex-col gap-2.5 min-h-0">
+            {/* Parameters Block */}
+            <div className="space-y-2 rounded-lg border border-border/80 bg-muted/20 p-2.5 shrink-0 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                {/* Mặt hàng */}
+                <div className="space-y-1">
+                  <Label htmlFor="bulk-product" className="text-[11px] font-semibold">
+                    Mặt hàng <span className="text-destructive">*</span>
+                  </Label>
+                  <Select
+                    value={selectedProductId ? String(selectedProductId) : ''}
+                    onValueChange={(v) => handleProductChange(Number(v))}
+                  >
+                    <SelectTrigger id="bulk-product" className="h-8 text-xs font-medium">
+                      <SelectValue placeholder="Chọn mặt hàng…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {products.map((p) => (
+                        <SelectItem key={p.id} value={String(p.id)}>
+                          <span className="font-semibold text-primary">{p.code}</span> — {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Ngày nhập */}
+                <div className="space-y-1">
+                  <Label htmlFor="bulk-purchased" className="text-[11px] font-semibold">
+                    Ngày nhập
+                  </Label>
+                  <DatePicker
+                    id="bulk-purchased"
+                    value={purchasedAt}
+                    onChange={handlePurchasedAtChange}
+                    clearable
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {/* Thời hạn (tháng) */}
+                <div className="space-y-1">
+                  <Label htmlFor="bulk-months" className="text-[11px] font-semibold">
+                    Thời hạn (tháng)
+                  </Label>
+                  <Input
+                    id="bulk-months"
+                    value={durationMonths}
+                    onChange={(e) => handleDurationMonthsChange(e.target.value)}
+                    placeholder="VD: 12"
+                    className="h-8 font-mono text-xs"
+                  />
+                </div>
+
+                {/* Hạn sử dụng */}
+                <div className="space-y-1">
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="item-code" className="text-xs font-semibold">
-                      Mã món hàng
+                    <Label htmlFor="bulk-expires" className="text-[11px] font-semibold">
+                      Hạn sử dụng
                     </Label>
-                    {prefix && (
+                    {Boolean(durationMonths) && (
                       <button
                         type="button"
                         onClick={() => {
-                          setIsManualCode((prev) => {
-                            const next = !prev;
-                            if (!next) {
-                              setValue('codeSuffix', '');
-                              clearErrors('codeSuffix');
-                            }
-                            return next;
-                          });
+                          const autoExp = computeExpiresAt(purchasedAt, durationMonths);
+                          if (autoExp) setExpiresAt(autoExp);
                         }}
-                        className="text-[11px] font-medium text-primary transition-colors hover:underline"
+                        className="text-[10px] font-medium text-primary hover:underline"
                       >
-                        {isManualCode ? 'Dùng mã tự động' : 'Tự nhập mã'}
+                        Tự tính (+{durationMonths} thg)
                       </button>
                     )}
                   </div>
+                  <DatePicker
+                    id="bulk-expires"
+                    value={expiresAt}
+                    onChange={setExpiresAt}
+                    clearable
+                    placeholder="Để trống nếu chưa biết"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
 
-                  {!isManualCode ? (
-                    <>
-                      <div className="flex h-9 items-center justify-between rounded-md border border-dashed border-input bg-muted/30 px-3 text-xs">
-                        <div className="flex items-center gap-2">
-                          <Sparkles className="size-3.5 text-primary shrink-0" />
-                          <span className="font-mono text-muted-foreground">
-                            {isLoadingNextCode ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                <Loader2 className="size-3 animate-spin" /> Đang lấy mã gợi ý…
-                              </span>
-                            ) : nextCodeData?.code ? (
-                              <>
-                                Dự kiến:{' '}
-                                <strong className="font-bold text-foreground">
-                                  {nextCodeData.code}
-                                </strong>
-                              </>
-                            ) : prefix ? (
-                              'Tự động cấp mã khi lưu'
-                            ) : (
-                              'Chọn mặt hàng trước'
-                            )}
-                          </span>
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className="border-primary/30 bg-primary/5 text-[10px] text-primary"
-                        >
-                          Tự động cấp
-                        </Badge>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        {nextCodeData?.code ? (
-                          <>
-                            Để trống, hệ thống tự cấp mã — dự kiến{' '}
-                            <strong className="font-mono font-semibold text-foreground">
-                              {nextCodeData.code}
-                            </strong>
-                            .
-                          </>
-                        ) : (
-                          'Để trống, hệ thống tự cấp mã khi lưu.'
-                        )}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <div
-                        className={`flex h-9 items-stretch overflow-hidden rounded-md border bg-background shadow-xs focus-within:ring-[3px] focus-within:ring-ring/30 ${
-                          errors.codeSuffix
-                            ? 'border-destructive/60'
-                            : 'border-input focus-within:border-ring'
-                        }`}
-                      >
-                        <span
-                          className={`flex min-w-12 items-center justify-center border-r border-input px-2.5 font-mono text-xs font-bold ${
-                            prefix
-                              ? 'bg-primary/10 text-primary'
-                              : 'bg-muted text-muted-foreground'
-                          }`}
-                          title="Tiền tố = mã mặt hàng (tự điền)"
-                        >
-                          {prefix || '—'}
-                        </span>
-                        {(() => {
-                          const { ref, onChange, ...rest } = register('codeSuffix');
-                          return (
-                            <input
-                              id="item-code"
-                              autoComplete="off"
-                              disabled={!prefix}
-                              placeholder={
-                                nextCodeData?.code
-                                  ? stripProductPrefix(nextCodeData.code, prefix)
-                                  : prefix
-                                    ? '396'
-                                    : 'Chọn mặt hàng trước'
-                              }
-                              className="min-w-0 flex-1 bg-transparent px-2.5 font-mono text-xs uppercase outline-none placeholder:normal-case placeholder:text-muted-foreground/70 disabled:cursor-not-allowed"
-                              ref={(el) => {
-                                ref(el);
-                                codeInputRef.current = el;
-                              }}
-                              onChange={(e) => {
-                                // Accept pasted full codes ("GP396") → keep suffix only
-                                e.target.value = stripProductPrefix(
-                                  e.target.value,
-                                  prefix,
-                                );
-                                onChange(e);
-                              }}
-                              {...rest}
-                            />
-                          );
-                        })()}
-                      </div>
-                      {errors.codeSuffix ? (
-                        <p className="text-[11px] text-destructive">
-                          {errors.codeSuffix.message}
-                        </p>
-                      ) : (
-                        prefix && (
-                          <p className="text-[11px] text-muted-foreground">
-                            Chỉ gõ phần số. Mã đầy đủ:{' '}
-                            <strong className="font-mono text-foreground">
-                              {prefix}
-                              {watch('codeSuffix') || '…'}
-                            </strong>
-                          </p>
-                        )
-                      )}
-                    </>
+              <div className="grid grid-cols-2 gap-2">
+                {/* Trạng thái */}
+                <div className="space-y-1">
+                  <Label htmlFor="bulk-status" className="text-[11px] font-semibold">
+                    Trạng thái
+                  </Label>
+                  <Select
+                    value={status}
+                    onValueChange={(v) => setStatus(v as ItemStatus)}
+                  >
+                    <SelectTrigger id="bulk-status" className="h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {entries(ITEM_STATUS).map(([k, m]) => (
+                        <SelectItem key={k} value={k}>
+                          {m.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Nhãn thời hạn */}
+                <div className="space-y-1">
+                  <Label htmlFor="bulk-dlabel" className="text-[11px] font-semibold">
+                    Nhãn thời hạn
+                  </Label>
+                  <Input
+                    id="bulk-dlabel"
+                    value={durationLabel}
+                    onChange={(e) => setDurationLabel(e.target.value)}
+                    placeholder="1 năm, 1 tháng…"
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Giá vốn chung */}
+              <div className="space-y-1 pt-0.5">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[11px] font-semibold">
+                    Giá vốn chung (áp cho MỌI dòng)
+                  </Label>
+                  <span className="text-[10px] text-muted-foreground">
+                    Có thể sửa giá riêng ở bảng xem trước
+                  </span>
+                </div>
+                <CostPriceInput
+                  value={sharedCostPrice}
+                  onChange={setSharedCostPrice}
+                  size="sm"
+                />
+              </div>
+            </div>
+
+            {/* Multi-line Textarea Section */}
+            <div className="flex flex-col flex-1 min-h-0 space-y-1">
+              <div className="flex items-center justify-between">
+                <Label
+                  htmlFor="bulk-textarea"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-primary"
+                >
+                  {hasIdentity ? 'Nội dung / Tài khoản (mỗi dòng một món)' : 'Nội dung (mỗi dòng một món)'}
+                </Label>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {parsedLines.length} dòng hợp lệ
+                  </span>
+                  {rawText && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRawText('');
+                        setCustomPrices({});
+                        setFailedErrors({});
+                      }}
+                      className="text-[11px] text-muted-foreground hover:text-destructive flex items-center gap-1"
+                    >
+                      <Trash2 className="size-3" /> Xoá ô
+                    </button>
                   )}
                 </div>
               </div>
-            )}
 
-            {/* ── Source email (hidden for products without an identity) ── */}
-            {hasIdentity && (
-            <div className="space-y-1.5">
-              <Label htmlFor="item-identity" className="text-xs font-semibold">
-                Email / tài khoản nguồn{' '}
-                {setup?.requiresHotmail ? (
-                  <span className="text-destructive">*</span>
-                ) : (
-                  <span className="font-normal text-muted-foreground">
-                    (tuỳ chọn)
-                  </span>
-                )}
-              </Label>
-              <Controller
-                control={control}
-                name="identity"
-                render={({ field }) => (
-                  <IdentityPicker
-                    id="item-identity"
-                    value={field.value}
-                    onChange={field.onChange}
-                    provider={setup?.requiresHotmail ? 'hotmail' : undefined}
-                    invalid={!!errors.identity}
-                  />
-                )}
-              />
-              {errors.identity ? (
-                <p className="text-[11px] text-destructive">
-                  {errors.identity.message as string}
-                </p>
-              ) : (
-                setup?.requiresHotmail && (
-                  <p className="text-[11px] text-muted-foreground">
-                    Mặt hàng này cần một email Hotmail nguồn — danh sách đã lọc
-                    sẵn Hotmail.
-                  </p>
-                )
-              )}
-            </div>
-            )}
-
-            {/* ── Nội dung (title) ── */}
-            <div className="space-y-1.5">
-              <Label htmlFor="item-title" className="text-xs font-semibold">
-                Nội dung{' '}
-                {hasIdentity ? (
-                  <span className="font-normal text-muted-foreground">
-                    (tuỳ chọn)
-                  </span>
-                ) : (
-                  <span className="text-destructive">*</span>
-                )}
-              </Label>
-              <Input
-                id="item-title"
-                placeholder={titlePlaceholder}
-                className="h-9 text-xs"
-                aria-invalid={!!errors.title || undefined}
-                {...register('title')}
-              />
-              {errors.title ? (
-                <p className="text-[11px] text-destructive">
-                  {errors.title.message}
-                </p>
-              ) : (
-                <p className="text-[11px] text-muted-foreground">
-                  {hasIdentity
-                    ? 'Hiển thị ở cột “Nội dung” của bảng. Để trống thì bảng lấy email nguồn.'
-                    : 'Mặt hàng này không gắn email — nội dung chính là thứ để nhận ra dòng này.'}
-                </p>
-              )}
-            </div>
-
-            {/* ── Dates & duration ── */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="item-purchased" className="text-xs font-semibold">
-                  Ngày nhập
-                </Label>
-                <Controller
-                  control={control}
-                  name="purchasedAt"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="item-purchased"
-                      value={field.value}
-                      onChange={field.onChange}
-                      clearable
-                      className="h-9 text-xs"
-                    />
-                  )}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="item-months" className="text-xs font-semibold">
-                  Thời hạn (tháng)
-                </Label>
-                <Input
-                  id="item-months"
-                  inputMode="numeric"
-                  placeholder="12"
-                  className="h-9 font-mono text-xs"
-                  {...register('durationMonths', {
-                    onChange: (e) => {
-                      const m = Number(e.target.value);
-                      if (m > 0 && !dirtyFields.durationLabel) {
-                        setValue('durationLabel', durationLabelFor(m));
-                      }
-                    },
-                  })}
-                />
-                {errors.durationMonths && (
-                  <p className="text-[11px] text-destructive">
-                    {errors.durationMonths.message}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="item-dlabel" className="text-xs font-semibold">
-                  Nhãn thời hạn
-                </Label>
-                <Input
-                  id="item-dlabel"
-                  placeholder="1 năm"
-                  className="h-9 text-xs"
-                  {...register('durationLabel')}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="item-expires" className="text-xs font-semibold">
-                  Hạn sử dụng
-                </Label>
-                <Controller
-                  control={control}
-                  name="expiresAt"
-                  render={({ field }) => (
-                    <DatePicker
-                      id="item-expires"
-                      value={field.value}
-                      onChange={field.onChange}
-                      clearable
-                      placeholder="Để trống nếu chưa biết"
-                      className="h-9 text-xs"
-                    />
-                  )}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Hàng không có hạn sẽ không hiện ở màn “Sắp hết hạn”.
-                </p>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="item-status" className="text-xs font-semibold">
-                  Trạng thái
-                </Label>
-                <Controller
-                  control={control}
-                  name="status"
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger id="item-status" className="h-9 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {entries(ITEM_STATUS).map(([k, m]) => (
-                          <SelectItem key={k} value={k}>
-                            {m.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-              </div>
-            </div>
-
-            {/* ── Cost ── */}
-            <div className="space-y-1.5 rounded-lg border border-border bg-muted/20 p-3">
-              <Label htmlFor="item-cost" className="text-xs font-semibold">
-                Giá vốn (đồng)
-              </Label>
-              <Controller
-                control={control}
-                name="costPrice"
-                render={({ field }) => (
-                  <CostPriceInput
-                    id="item-cost"
-                    value={field.value}
-                    onChange={field.onChange}
-                    error={errors.costPrice?.message as string | undefined}
-                  />
-                )}
-              />
-            </div>
-
-            {/* ── Note (+ setup-driven hints) ── */}
-            <div className="space-y-1.5">
-              <Label htmlFor="item-note" className="text-xs font-semibold">
-                Ghi chú
-              </Label>
-              {(setup?.hasStoragePlan || setup?.hasProfiles) && (
-                <div className="flex items-start gap-2 rounded-md border border-blue-500/20 bg-blue-500/5 p-2 text-[11px] text-blue-700 dark:text-blue-300">
-                  <Info className="mt-0.5 size-3.5 shrink-0" />
-                  <span>
-                    {setup?.hasStoragePlan && (
-                      <>
-                        Mặt hàng này có <strong>gói dung lượng</strong>.{' '}
-                      </>
-                    )}
-                    {setup?.hasProfiles && (
-                      <>
-                        Mặt hàng này có <strong>profile / PIN</strong>.{' '}
-                      </>
-                    )}
-                    API chưa có trường riêng — tạm ghi vào ghi chú.
-                  </span>
-                </div>
-              )}
               <Textarea
-                id="item-note"
-                rows={2}
-                className="resize-none text-xs"
+                id="bulk-textarea"
+                ref={textareaRef}
+                value={rawText}
+                onChange={(e) => setRawText(e.target.value)}
+                onCompositionStart={() => {
+                  isComposingRef.current = true;
+                }}
+                onCompositionEnd={() => {
+                  isComposingRef.current = false;
+                }}
+                autoComplete="off"
+                spellCheck={false}
+                disabled={!selectedProductId}
                 placeholder={
-                  setup?.hasStoragePlan
-                    ? 'VD: Gói 2TB'
-                    : setup?.hasProfiles
-                      ? 'VD: Profile 3 — PIN 1234'
-                      : 'Ghi chú thêm…'
+                  hasIdentity
+                    ? `Dán danh sách vào đây (mỗi dòng 1 món):\nabc@gmail.com|Pass123|JBSWY3DP\nxyz@gmail.com|Pass456\ndef@gmail.com\nKhoá học Python nâng cao`
+                    : `Dán danh sách vào đây (mỗi dòng 1 món):\nKey bản quyền số 1\nKey bản quyền số 2`
                 }
-                {...register('note')}
+                className="flex-1 min-h-[140px] resize-none font-mono text-xs leading-relaxed placeholder:font-sans placeholder:text-muted-foreground/50 border-primary/25 bg-background shadow-inner"
               />
-              {errors.note && (
-                <p className="text-[11px] text-destructive">
-                  {errors.note.message}
-                </p>
+
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-0.5">
+                <span>Tách theo <code className="font-bold text-foreground">|</code>, <code className="font-bold text-foreground">:</code> hoặc tab (copy từ Sheet). Bỏ qua dòng trống.</span>
+                <span>Tối đa 200 dòng/lô</span>
+              </div>
+            </div>
+          </div>
+
+          {/* ── RIGHT COLUMN (55%): PREVIEW TABLE ── */}
+          <div className="lg:col-span-7 flex flex-col min-h-0 rounded-lg border border-border bg-card/50 overflow-hidden shadow-xs">
+            {/* Header bar of preview table */}
+            <div className="flex flex-wrap items-center justify-between border-b border-border bg-muted/40 px-3 py-2 shrink-0">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-foreground">
+                  XEM TRƯỚC
+                </span>
+                <Badge variant="outline" className="font-mono text-xs">
+                  {parsedLines.length} dòng
+                </Badge>
+                {identityCount > 0 && (
+                  <Badge variant="secondary" className="bg-blue-500/10 text-blue-700 dark:text-blue-400 text-[11px]">
+                    {identityCount} tài khoản
+                  </Badge>
+                )}
+                {titleCount > 0 && (
+                  <Badge variant="secondary" className="bg-purple-500/10 text-purple-700 dark:text-purple-400 text-[11px]">
+                    {titleCount} nội dung
+                  </Badge>
+                )}
+                {duplicateEmailsCount > 0 && (
+                  <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[11px]">
+                    {duplicateEmailsCount} trùng email
+                  </Badge>
+                )}
+                {warningCount > 0 && (
+                  <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[11px]">
+                    {warningCount} lưu ý
+                  </Badge>
+                )}
+              </div>
+              <div className="text-xs font-semibold text-foreground">
+                Tổng vốn: <span className="font-mono text-primary font-bold">{formatMoney(totalEstimatedCost)}</span>
+              </div>
+            </div>
+
+            {/* Table Rows Body (Internal ScrollArea) */}
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              {parsedLines.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full min-h-[280px] p-6 text-center text-muted-foreground">
+                  <div className="rounded-full bg-muted p-3 mb-2">
+                    <Info className="size-6 text-muted-foreground/60" />
+                  </div>
+                  <p className="text-xs font-semibold text-foreground">Chưa có dòng nào để xem trước</p>
+                  <p className="text-[11px] text-muted-foreground max-w-sm mt-1">
+                    Dán danh sách vào ô bên trái theo định dạng: <code className="font-mono">email|mật_khẩu|2fa</code> hoặc <code className="font-mono">nội_dung</code>. Bảng xem trước sẽ hiển thị tại đây.
+                  </p>
+                </div>
+              ) : (
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur-xs text-[11px] font-semibold text-muted-foreground uppercase border-b border-border">
+                    <tr>
+                      <th className="py-2 px-2 text-center w-8">#</th>
+                      <th className="py-2 px-2 w-20">Loại</th>
+                      <th className="py-2 px-2">Nội dung / Email</th>
+                      <th className="py-2 px-1 text-center w-10">MK</th>
+                      <th className="py-2 px-1 text-center w-10">2FA</th>
+                      <th className="py-2 px-2 text-right w-28">Giá vốn (đ)</th>
+                      <th className="py-2 px-2 w-32">Lưu ý</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60 font-sans">
+                    {parsedLines.map((line) => {
+                      const serverError = failedErrors[line.lineIndex];
+                      const hasLineWarning =
+                        line.tooManyParts || line.looksLikeEmail || line.isDuplicateEmail;
+                      const hasLineError = line.emailTooLong || Boolean(serverError);
+
+                      return (
+                        <tr
+                          key={line.id}
+                          className={cn(
+                            'hover:bg-muted/30 transition-colors',
+                            hasLineError
+                              ? 'bg-destructive/10'
+                              : hasLineWarning
+                                ? 'bg-amber-500/5'
+                                : undefined,
+                          )}
+                        >
+                          {/* Index */}
+                          <td className="py-1.5 px-2 text-center font-mono text-[11px] text-muted-foreground">
+                            {line.lineIndex + 1}
+                          </td>
+
+                          {/* Mode Badge */}
+                          <td className="py-1.5 px-2">
+                            {line.mode === 'identity' ? (
+                              <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-blue-500/15 text-blue-700 dark:text-blue-300">
+                                Tài khoản
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold bg-purple-500/15 text-purple-700 dark:text-purple-300">
+                                Nội dung
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Content / Email */}
+                          <td className="py-1.5 px-2 font-mono text-xs">
+                            {line.mode === 'identity' ? (
+                              <span className="font-semibold text-foreground">
+                                {line.email}
+                              </span>
+                            ) : (
+                              <span className="text-foreground line-clamp-1" title={line.title}>
+                                {line.title}
+                              </span>
+                            )}
+                          </td>
+
+                          {/* Password Indicator (Never print password plain text) */}
+                          <td className="py-1.5 px-1 text-center">
+                            {line.password ? (
+                              <span className="inline-flex items-center rounded px-1 text-[10px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                có
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/40 font-mono">—</span>
+                            )}
+                          </td>
+
+                          {/* 2FA Indicator */}
+                          <td className="py-1.5 px-1 text-center">
+                            {line.totpSecret ? (
+                              <span className="inline-flex items-center rounded px-1 text-[10px] font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                có
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground/40 font-mono">—</span>
+                            )}
+                          </td>
+
+                          {/* Custom Cost Price per row */}
+                          <td className="py-1.5 px-2 text-right">
+                            <Input
+                              type="text"
+                              inputMode="numeric"
+                              value={customPrices[line.lineIndex] ?? ''}
+                              onChange={(e) => handleCustomPriceChange(line.lineIndex, e.target.value)}
+                              placeholder={
+                                sharedCostPrice.mode === 'priced'
+                                  ? sharedCostPrice.amount || '0'
+                                  : sharedCostPrice.mode === 'gifted'
+                                    ? '0'
+                                    : 'Chưa biết'
+                              }
+                              className="h-6 w-24 ml-auto text-right font-mono text-[11px] px-1.5 py-0 border-border"
+                            />
+                          </td>
+
+                          {/* Warning / Error Indicator */}
+                          <td className="py-1.5 px-2 text-[11px]">
+                            {serverError ? (
+                              <span className="flex items-center gap-1 text-destructive font-medium" title={serverError}>
+                                <AlertCircle className="size-3.5 shrink-0" />
+                                <span className="truncate">{serverError}</span>
+                              </span>
+                            ) : line.emailTooLong ? (
+                              <span className="flex items-center gap-1 text-destructive font-medium">
+                                <AlertCircle className="size-3.5 shrink-0" />
+                                <span>&gt;190 ký tự</span>
+                              </span>
+                            ) : line.isDuplicateEmail ? (
+                              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium" title="Cùng email xuất hiện nhiều lần trong danh sách">
+                                <AlertTriangle className="size-3.5 shrink-0" />
+                                <span>Trùng email</span>
+                              </span>
+                            ) : line.tooManyParts ? (
+                              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400" title="Dòng này có >3 phần, lấy 3 phần đầu">
+                                <AlertTriangle className="size-3.5 shrink-0" />
+                                <span>&gt;3 phần</span>
+                              </span>
+                            ) : line.looksLikeEmail ? (
+                              <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400" title="Trông giống email nhưng sai định dạng nên lưu thành Nội dung">
+                                <HelpCircle className="size-3.5 shrink-0" />
+                                <span>Lưu nội dung</span>
+                              </span>
+                            ) : (
+                              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-[10px]">
+                                <CheckCircle2 className="size-3" /> Hợp lệ
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               )}
             </div>
-          </DialogBody>
+          </div>
+        </div>
 
-          <DialogFooter className="border-t border-border pt-3">
+        {/* Footer (Fixed at bottom) */}
+        <DialogFooter className="mt-1 pt-2 border-t border-border flex flex-row items-center justify-between shrink-0">
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            {parsedLines.length > 0 ? (
+              <span>
+                Sẵn sàng nhập <strong className="text-foreground">{parsedLines.length}</strong> món vào kho
+                {errorCount > 0 ? (
+                  <span className="ml-1 text-destructive font-semibold">({errorCount} dòng cần kiểm tra)</span>
+                ) : null}
+              </span>
+            ) : (
+              <span>Chưa có món hàng nào để nhập</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={busy}
+              disabled={isSubmittingBulk}
               onClick={() => onOpenChange(false)}
-              className="text-xs"
             >
               Huỷ
             </Button>
             <Button
-              type="submit"
+              type="button"
               size="sm"
-              disabled={busy}
-              className="gap-1.5 text-xs"
+              disabled={
+                parsedLines.length === 0 ||
+                isSubmittingBulk ||
+                !selectedProductId ||
+                parsedLines.some((l) => l.emailTooLong)
+              }
+              onClick={handleBulkSubmit}
+              className="gap-1.5"
             >
-              {busy ? (
-                <Loader2 className="size-3.5 animate-spin" />
-              ) : isEdit ? (
-                <Save className="size-3.5" />
+              {isSubmittingBulk ? (
+                <>
+                  <Loader2 className="size-3.5 animate-spin" />
+                  Đang nhập {parsedLines.length} món…
+                </>
               ) : (
-                <PackagePlus className="size-3.5" />
+                <>
+                  <PackagePlus className="size-3.5" />
+                  Nhập {parsedLines.length > 0 ? `${parsedLines.length} món` : ''} vào kho
+                </>
               )}
-              {isEdit ? 'Lưu thay đổi' : 'Nhập vào kho'}
             </Button>
-          </DialogFooter>
-        </form>
+          </div>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
-}
-
-// ── helpers ─────────────────────────────────────────────────────────────
-
-function emptyValues(defaultProductId?: number): FormValues {
-  return {
-    productId: defaultProductId ?? 0,
-    codeSuffix: '',
-    identity: null,
-    title: '',
-    purchasedAt: todayDateOnly(),
-    durationMonths: '',
-    durationLabel: '',
-    expiresAt: '',
-    costPrice: { mode: 'priced', amount: '' },
-    status: 'in_stock',
-    note: '',
-  };
-}
-
-function valuesFromItem(item: InventoryItem): FormValues {
-  return {
-    productId: item.product.id,
-    codeSuffix: '',
-    identity: item.identity,
-    title: item.title ?? '',
-    purchasedAt: item.purchasedAt ?? '',
-    durationMonths:
-      item.durationMonths !== null ? String(item.durationMonths) : '',
-    durationLabel: item.durationLabel ?? '',
-    expiresAt: item.expiresAt ?? '',
-    costPrice: costPriceValueFromApi(item.costPrice),
-    status: item.status,
-    note: item.note ?? '',
-  };
-}
-
-/** Only send fields that actually changed. Money compared by state+amount, not float. */
-function diffItem(
-  item: InventoryItem,
-  next: Required<UpdateItemDto>,
-): UpdateItemDto {
-  const dto: UpdateItemDto = {};
-  if ((item.identity?.id ?? null) !== next.identityId)
-    dto.identityId = next.identityId;
-  if ((item.title ?? null) !== next.title) dto.title = next.title;
-  if ((item.purchasedAt ?? null) !== next.purchasedAt)
-    dto.purchasedAt = next.purchasedAt;
-  if ((item.durationMonths ?? null) !== next.durationMonths)
-    dto.durationMonths = next.durationMonths;
-  if ((item.durationLabel ?? null) !== next.durationLabel)
-    dto.durationLabel = next.durationLabel;
-  if ((item.expiresAt ?? null) !== next.expiresAt) dto.expiresAt = next.expiresAt;
-  if (costPriceToDto(costPriceValueFromApi(item.costPrice)) !== next.costPrice)
-    dto.costPrice = next.costPrice;
-  if (item.status !== next.status) dto.status = next.status;
-  if ((item.note ?? null) !== next.note) dto.note = next.note;
-  return dto;
 }

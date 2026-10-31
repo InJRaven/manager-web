@@ -15,6 +15,7 @@ export function InventoryItemsPage({ mode = 'all' }: { mode?: ItemTableMode }) {
   const identityId = Number(searchParams.get('identityId')) || null;
   const identityEmail = searchParams.get('email') ?? `#${identityId}`;
   const initialSearch = searchParams.get('search') ?? undefined;
+  const initialUnassigned = searchParams.get('unassigned') === 'true';
 
   const clearIdentity = () =>
     setSearchParams((prev) => {
@@ -42,6 +43,7 @@ export function InventoryItemsPage({ mode = 'all' }: { mode?: ItemTableMode }) {
         mode={mode}
         initialProductId={productId}
         initialSearch={initialSearch}
+        initialUnassigned={initialUnassigned}
         identityFilter={
           identityId ? { id: identityId, email: identityEmail } : null
         }

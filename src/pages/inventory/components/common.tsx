@@ -48,12 +48,14 @@ export function InventoryEmptyState({
   description,
   action,
   onResetFilters,
+  filteredTitle = 'Không có món nào khớp bộ lọc.',
 }: {
   filtered: boolean;
   title: string;
   description: ReactNode;
   action?: ReactNode;
   onResetFilters?: () => void;
+  filteredTitle?: string;
 }) {
   if (filtered) {
     return (
@@ -62,7 +64,7 @@ export function InventoryEmptyState({
           <SearchX className="size-6 text-muted-foreground" />
         </div>
         <p className="text-sm font-semibold text-foreground">
-          Không có kết quả khớp bộ lọc
+          {filteredTitle}
         </p>
         <p className="max-w-sm text-xs text-muted-foreground">
           Thử bỏ bớt điều kiện lọc hoặc đổi từ khoá tìm kiếm.
