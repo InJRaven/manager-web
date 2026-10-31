@@ -56,3 +56,14 @@ Thumbs.db
 coverage/
 .nyc_output/
 *.lcov
+.pytest_cache/
+
+# Python & Databases
+__pycache__/
+*.py[cod]
+*$py.class
+*.db
+*.sqlite3
+data/
+venv/
+.venv/

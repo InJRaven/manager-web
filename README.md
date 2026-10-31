@@ -1,95 +1,149 @@
-# Metronic 9 | All-in-One Tailwind based HTML/React/Next.js Template for Modern Web Applications
+# vhps-canva-admin
 
-## Getting Started
+Giao diện quản trị (Admin WebUI) + Telegram Bot (Admin Bot) cho hệ thống cấp ghế Canva Pro tự động (`vhps-canva-service`).
 
-Refer to the [Metronic Vite Documentation](https://docs.keenthemes.com/metronic-react)
-for comprehensive guidance on setting up and getting started your project with Metronic.
+---
 
-## ReUI Components
+## 1. Kiến trúc hệ thống
 
-Metronic now leverages [ReUI](https://v1.reui.io), our open-source React component library.
+```
+Trình duyệt ──(cookie session)──► vhps-canva-admin (BFF + SPA :8000) ──(X-API-Key)──► vhps-canva-api:8080/v1
+Telegram   ◄──(Bot API)──────────► vhps-canva-tgbot ──(gọi service layer chung)──┘
+vhps-canva-worker ──(webhook HMAC)──► vhps-canva-admin :8000/internal/canva/events
+```
 
-Star the [ReUI on GitHub](https://github.com/keenthemes/reui) to help us grow the project and stay updated on new features!
+> **Nguyên tắc cốt lõi:**
+> - `vhps-canva-service` là backend chính duy nhất chứa toàn bộ nghiệp vụ Canva (lưu tài khoản, cookie, team, ghế, đơn, thành viên, hạn dùng, worker gửi invite, auto-kick, quét...).
+> - `vhps-canva-admin` là **lớp mỏng (BFF)**: quản lý đăng nhập admin, phân quyền (owner/operator/viewer), ghi audit log, bảo vệ `CANVA_API_SECRET`, nhận webhook HMAC và đẩy SSE realtime lên WebUI. DB của BFF **chỉ** chứa: `users`, `sessions`, `login_attempts`, `audit_logs`, `canva_events`, `system_settings`, `telegram_links`.
 
-## Login with Supabase Auth
+---
 
-This project uses Supabase for authentication. Follow these steps to set up and test the login functionality:
+## 2. Yêu cầu & Cấu hình môi trường
 
-### Prerequisites
-
-- Node.js 16.x or higher
-- Npm or Yarn
-- Tailwind CSS 4.x
-- React 19.x
-- A Supabase account and project
-
-### Installation
-
-To set up the project dependencies, including those required for React 19, use the `--force` flag to resolve any dependency conflicts:
+Tạo file `.env` từ `.env.example`:
 
 ```bash
-npm install --force
+cp .env.example .env
 ```
 
-### Environment Setup
-
-1. Make sure your `.env` file is configured with Supabase credentials:
-
+Các biến môi trường:
+```env
+CANVA_API_URL=http://vhps-canva-api:8080/v1
+CANVA_API_SECRET=your_canva_api_secret_here       # Giống secret của vhps-canva-service
+CANVA_EVENT_SECRET=your_canva_event_secret_here   # Giống secret của vhps-canva-service
+CANVA_DEFAULT_POOL=canva_default
+ADMIN_SESSION_SECRET=your_super_secret_session_key
+ADMIN_DB_PATH=/app/data/admin.db
+ADMIN_TIMEZONE=Asia/Ho_Chi_Minh
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
+TELEGRAM_OWNER_IDS=12345678,87654321              # ID Telegram của Owner (bootstrap)
+LOW_STOCK_THRESHOLD=3
+EVENT_POLL_SECONDS=60
 ```
 
-VITE_SUPABASE_URL=https://your-project-url.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
-VITE_SUPABASE_SERVICE_ROLE_KEY=your-service-role-key-for-admin-functions
+---
 
-```
+## 3. Khởi tạo tài khoản quản trị (CLI)
 
-### Creating a Demo User
-
-For testing purposes, you can create a demo user with:
+Chạy lệnh CLI để tạo tài khoản `owner` ban đầu (không có trang đăng ký công khai):
 
 ```bash
-npm run create-demo-user
+# Khởi tạo DB
+python backend/admin/cli.py init-db
+
+# Tạo tài khoản Owner
+python backend/admin/cli.py create-user --username admin --role owner
 ```
 
-This will create a user with the following credentials:
+Phân quyền người dùng:
+- **`owner`**: Toàn quyền quản trị, import cookie Canva, quản lý user admin, xem audit log, bắt buộc 2FA.
+- **`operator`**: Xem đơn (email đầy đủ `reveal=true`), mời, gia hạn, huỷ đơn, kick thành viên, quét team, pause/resume team.
+- **`viewer`**: Chỉ xem dashboard, danh sách team, đơn hàng (email bị che), không thao tác ghi.
 
-- Email: demo@kt.com
-- Password: demo123
+---
 
-### Login Features
+## 4. Cấu hình bên `vhps-canva-service` (Service chính)
 
-The login implementation includes:
+Trong file `.env` của repo `vhps-canva-service`:
+```env
+BOT_INTERNAL_URL=http://vhps-canva-admin:8000/internal/canva/events
+```
+Đảm bảo `CANVA_EVENT_SECRET` giống nhau ở cả hai bên, sau đó restart lại service:
+```bash
+docker compose up -d
+```
+Worker sẽ gửi webhook các sự kiện mới nhất và đẩy bù các sự kiện trước đó.
 
-- Email/Password authentication
-- Google OAuth integration
-- Password reset flow
-- Error handling
-- Token management
-- Protected routes
+---
 
-### Setting Up the Demo Layout
+## 5. Cấu hình Hạ tầng (Caddy & Cloudflare Tunnel)
 
-Follow the [Metronic Vite Documentation](https://docs.keenthemes.com/metronic-vite/guides/layouts) to configure and use the demo layout of your choice.
+### 5.1 Caddy (`E:\vhps\infra\Caddyfile`)
+Thêm block cấu hình:
+```caddy
+http://canva-admin.viethapremium.site {
+	encode gzip
+	@internal path /internal/*
+	respond @internal 404
+	reverse_proxy vhps-canva-admin:8000 {
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+	}
+}
+```
 
-### Development
+### 5.2 Cloudflare Tunnel (`cloudflared/config.yml`)
+Thêm hostname:
+```yaml
+  - hostname: canva-admin.viethapremium.site
+    service: http://caddy:80
+```
+Tạo bản ghi CNAME `canva-admin` trỏ về `<tunnel-id>.cfargotunnel.com` (Proxied).
 
-Start the development server:
+---
+
+## 6. Chạy với Docker Compose
 
 ```bash
-npm run dev
+docker compose up -d --build
 ```
 
-Visit `http://localhost:5173/auth/signin` to test the login functionality.
+Kiểm tra healthcheck:
+```bash
+curl -fsS http://127.0.0.1:8000/healthz
+```
 
-### Testing Login
+---
 
-You can test login using:
+## 7. Telegram Bot
 
-1. The demo account credentials
-2. Register a new account (when implemented)
-3. Google Sign-in (requires proper OAuth setup in Supabase)
+Các lệnh quản trị trên Telegram:
+- `/start`, `/help`: Hướng dẫn lệnh
+- `/link <mã_6_số>`: Liên kết tài khoản admin với Telegram ID (mã tạo từ WebUI)
+- `/status`: Sức khoẻ hệ thống + số ghế trống
+- `/stock [pool]`: Xem ghế trống theo pool
+- `/teams`: Danh sách team & trạng thái
+- `/team <id>`: Xem roster của team
+- `/order <order_code>`: Tra cứu chi tiết đơn hàng
+- `/find <email>`: Tìm kiếm đơn/thành viên
+- `/invite <email> [ngày] [order_code]`: Cấp ghế trực tiếp (yêu cầu xác nhận inline)
+- `/extend <order_code> <ngày>`: Gia hạn đơn
+- `/cancel <order_code>`: Huỷ đơn
+- `/kick <team_id> <email>`: Kick thành viên
+- `/expiring [ngày]`: Xem thành viên sắp hết hạn
+- `/sweep`: Quét & kick thành viên hết hạn (yêu cầu xác nhận inline)
+- `/scan [team_id|all]`: Quét cập nhật team
+- `/pause <team_id>`, `/resume <team_id>`: Tạm dừng / Mở bán team
 
-### Reporting Issues
+---
 
-If you encounter any issues or have suggestions for improvement, please contact us at [support@keenthemes.com](mailto:support@keenthemes.com).
-Include a detailed description of the issue or suggestion, and we will work to address it in the next stable release.
+## 8. Chạy Test
+
+Bộ test tự động sử dụng `pytest` và `httpx.MockTransport`:
+
+```bash
+python -m pytest backend/tests -v
+```
+Bao gồm:
+- Xác thực & quản lý phiên session, rate limiting chống brute-force (5 lần / 15m), CSRF double-submit, phân quyền 3 cấp.
+- Proxying an toàn tới Canva API `/v1/*` (email masking theo quyền, không rò rỉ cookie).
+- Xác minh chữ ký HMAC Webhook theo chuẩn SHA256 canonical target và chống replay qua nonce/timestamp.
