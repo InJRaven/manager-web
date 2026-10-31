@@ -106,6 +106,14 @@ export interface ChangePasswordRequest {
 export interface UserModel {
   id?: number;
   username: string;
+  role?: 'owner' | 'operator' | 'viewer' | string;
+  is_active?: boolean;
+  totp_enabled?: boolean;
+  has_totp?: boolean;
+  telegram_user_id?: number | null;
+  telegram_chat_id?: string | null;
+  created_at?: string;
+  last_login_at?: string | null;
   email?: string;
   first_name?: string;
   last_name?: string;

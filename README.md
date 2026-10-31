@@ -1,149 +1,90 @@
-# vhps-canva-admin
+# VHPS Canva Admin WebUI (`vhps-canva-admin-web`)
 
-Giao diện quản trị (Admin WebUI) + Telegram Bot (Admin Bot) cho hệ thống cấp ghế Canva Pro tự động (`vhps-canva-service`).
+Frontend Web quản trị hệ thống cấp ghế Canva Pro cho khách hàng thuộc hệ sinh thái `vhps-canva`. Xây dựng trên nền tảng **React 19 + TypeScript + Vite + Metronic 9 + TanStack Query v5 + Tailwind CSS v4**.
 
 ---
 
 ## 1. Kiến trúc hệ thống
 
 ```
-Trình duyệt ──(cookie session)──► vhps-canva-admin (BFF + SPA :8000) ──(X-API-Key)──► vhps-canva-api:8080/v1
-Telegram   ◄──(Bot API)──────────► vhps-canva-tgbot ──(gọi service layer chung)──┘
-vhps-canva-worker ──(webhook HMAC)──► vhps-canva-admin :8000/internal/canva/events
+Trình duyệt ──(Cookie HttpOnly)──► Cloudflare / Caddy (:80)
+                                       ├── /api/*   ──► vhps-canva-admin-api (:8000)
+                                       └── còn lại  ──► vhps-canva-admin-web (:80, Nginx)
 ```
 
-> **Nguyên tắc cốt lõi:**
-> - `vhps-canva-service` là backend chính duy nhất chứa toàn bộ nghiệp vụ Canva (lưu tài khoản, cookie, team, ghế, đơn, thành viên, hạn dùng, worker gửi invite, auto-kick, quét...).
-> - `vhps-canva-admin` là **lớp mỏng (BFF)**: quản lý đăng nhập admin, phân quyền (owner/operator/viewer), ghi audit log, bảo vệ `CANVA_API_SECRET`, nhận webhook HMAC và đẩy SSE realtime lên WebUI. DB của BFF **chỉ** chứa: `users`, `sessions`, `login_attempts`, `audit_logs`, `canva_events`, `system_settings`, `telegram_links`.
+- **Strict Frontend Only**: Không có DB, không có backend Python/Node trong repo này.
+- **Bảo mật tuyệt đối**: Không chứa hoặc xử lý `CANVA_API_SECRET`. Mọi giao tiếp thông qua same-origin `/api/*` với cookie session HttpOnly `vhps_admin_session` và CSRF token `vhps_admin_csrf`.
+- **Cập nhật thời gian thực**: Lắng nghe kênh SSE (`/api/stream`) để tự động làm mới bảng dữ liệu khi có sự kiện Canva (`invite.sent`, `invite.joined`, `admin.alert`, v.v.).
 
 ---
 
-## 2. Yêu cầu & Cấu hình môi trường
+## 2. Danh sách Chức năng & Trang Quản trị
 
-Tạo file `.env` từ `.env.example`:
+| Đường dẫn | Tên trang | Chức năng chính | Phân quyền |
+|---|---|---|---|
+| `/` hoặc `/dashboard` | **Bảng điều khiển** | KPI ghế trống theo Pool (PRO/EDU), số team hoạt động, sức khoẻ itoken, outbox lag, 6 thành viên sắp hết hạn trong 3 ngày, feed 20 sự kiện realtime SSE. | Tất cả |
+| `/teams` | **Quản lý Teams** | Danh sách team Canva, thanh đo dung lượng (member/max_seats), trạng thái sức khoẻ, mở/tạm dừng bán (`ops-pause`), quét đồng bộ tất cả. | Tất cả (Thao tác: Operator/Owner) |
+| `/teams/:id` | **Chi tiết Team** | Xem Roster thành viên, lời mời chờ (Pending), mời trực tiếp vào team, gia hạn thời gian, kick thành viên (yêu cầu gõ lại email xác nhận). | Tất cả (Thao tác: Operator/Owner) |
+| `/invites` | **Đơn hàng / Lời mời** | Quản lý danh sách đơn cấp ghế, tạo đơn mới (tự sinh mã ORD-..., chọn Pool, gán team, gửi ngay), xem Drawer chi tiết lịch sử đơn, gửi lại mời, gia hạn, huỷ đơn. | Tất cả (Thao tác: Operator/Owner) |
+| `/expiring` | **Sắp hết hạn** | Bộ lọc thành viên theo khoảng ngày (1, 3, 7, 14, 30 ngày), nút chạy dọn dẹp hết hạn ngay (`expire-sweep`), gia hạn nhanh +7, +30 ngày, kick thành viên. | Tất cả (Thao tác: Operator/Owner) |
+| `/accounts` | **Tài khoản Canva** | Quản lý danh sách tài khoản Canva mẹ (Sessions), nạp Cookie mới (Owner only), tạm dừng tất cả team thuộc tài khoản. | Tất cả (Thao tác: Owner) |
+| `/events` | **Nhật ký Sự kiện** | Theo dõi toàn bộ dòng sự kiện webhook và cảnh báo hệ thống thời gian thực qua SSE, xem chi tiết payload JSON. | Tất cả |
+| `/settings` | **Cài đặt & Quản trị** | Quản lý danh sách admin (Owner only), nhật ký thao tác Audit (Owner only), sinh mã liên kết Bot Telegram (`/link <code>`), đổi mật khẩu, kích hoạt 2FA TOTP. | Phân quyền theo Tab |
 
+---
+
+## 3. Phân quyền Người dùng (RBAC)
+
+1. **Owner (Chủ sở hữu)**:
+   - Toàn quyền mọi chức năng trong hệ thống.
+   - Thêm tài khoản Canva (Cookie), tạo team thủ công.
+   - Quản lý người dùng admin (tạo user, đổi quyền, vô hiệu hoá).
+   - Xem toàn bộ Email khách hàng và Nhật ký Audit Log.
+2. **Operator (Vận hành)**:
+   - Tạo đơn mời, gửi lại lời mời, gia hạn đơn, huỷ đơn.
+   - Xem email khách hàng đầy đủ.
+   - Quét team, kích hoạt dọn dẹp hết hạn (`expire-sweep`), kick thành viên quá hạn.
+3. **Viewer (Chỉ xem)**:
+   - Chỉ được xem báo cáo và dữ liệu.
+   - **Tự động che (mask) email khách hàng** (ví dụ: `ng***@gmail.com`) để bảo mật quyền riêng tư.
+   - Ẩn toàn bộ nút bấm thực thi tác vụ ghi hoặc phá huỷ.
+
+---
+
+## 4. Hướng dẫn Phát triển (Local Development)
+
+### Cài đặt thư viện:
 ```bash
-cp .env.example .env
+npm install
 ```
 
-Các biến môi trường:
-```env
-CANVA_API_URL=http://vhps-canva-api:8080/v1
-CANVA_API_SECRET=your_canva_api_secret_here       # Giống secret của vhps-canva-service
-CANVA_EVENT_SECRET=your_canva_event_secret_here   # Giống secret của vhps-canva-service
-CANVA_DEFAULT_POOL=canva_default
-ADMIN_SESSION_SECRET=your_super_secret_session_key
-ADMIN_DB_PATH=/app/data/admin.db
-ADMIN_TIMEZONE=Asia/Ho_Chi_Minh
-TELEGRAM_BOT_TOKEN=your_telegram_bot_token_here
-TELEGRAM_OWNER_IDS=12345678,87654321              # ID Telegram của Owner (bootstrap)
-LOW_STOCK_THRESHOLD=3
-EVENT_POLL_SECONDS=60
-```
+### Khởi chạy Backend API admin giả lập / local:
+Chạy `vhps-canva-admin-api` tại cổng `http://localhost:8000`.
 
----
-
-## 3. Khởi tạo tài khoản quản trị (CLI)
-
-Chạy lệnh CLI để tạo tài khoản `owner` ban đầu (không có trang đăng ký công khai):
-
+### Khởi chạy máy chủ phát triển Vite:
 ```bash
-# Khởi tạo DB
-python backend/admin/cli.py init-db
-
-# Tạo tài khoản Owner
-python backend/admin/cli.py create-user --username admin --role owner
+npm run dev
 ```
+Truy cập tại `http://localhost:5173`. Vite đã cấu hình proxy tự động chuyển tiếp tất cả request `/api/*` tới `http://localhost:8000`.
 
-Phân quyền người dùng:
-- **`owner`**: Toàn quyền quản trị, import cookie Canva, quản lý user admin, xem audit log, bắt buộc 2FA.
-- **`operator`**: Xem đơn (email đầy đủ `reveal=true`), mời, gia hạn, huỷ đơn, kick thành viên, quét team, pause/resume team.
-- **`viewer`**: Chỉ xem dashboard, danh sách team, đơn hàng (email bị che), không thao tác ghi.
-
----
-
-## 4. Cấu hình bên `vhps-canva-service` (Service chính)
-
-Trong file `.env` của repo `vhps-canva-service`:
-```env
-BOT_INTERNAL_URL=http://vhps-canva-admin:8000/internal/canva/events
-```
-Đảm bảo `CANVA_EVENT_SECRET` giống nhau ở cả hai bên, sau đó restart lại service:
+### Kiểm tra kiểu dữ liệu (TypeScript):
 ```bash
-docker compose up -d
+npx tsc --noEmit
 ```
-Worker sẽ gửi webhook các sự kiện mới nhất và đẩy bù các sự kiện trước đó.
+
+### Build gói sản phẩm:
+```bash
+npm run build
+```
 
 ---
 
-## 5. Cấu hình Hạ tầng (Caddy & Cloudflare Tunnel)
+## 5. Triển khai Production với Docker
 
-### 5.1 Caddy (`E:\vhps\infra\Caddyfile`)
-Thêm block cấu hình:
-```caddy
-http://canva-admin.viethapremium.site {
-	encode gzip
-	@internal path /internal/*
-	respond @internal 404
-	reverse_proxy vhps-canva-admin:8000 {
-		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
-	}
-}
-```
-
-### 5.2 Cloudflare Tunnel (`cloudflared/config.yml`)
-Thêm hostname:
-```yaml
-  - hostname: canva-admin.viethapremium.site
-    service: http://caddy:80
-```
-Tạo bản ghi CNAME `canva-admin` trỏ về `<tunnel-id>.cfargotunnel.com` (Proxied).
-
----
-
-## 6. Chạy với Docker Compose
+Hệ thống được đóng gói thông qua Multi-stage Dockerfile (Node 22 Alpine build tĩnh -> Nginx Alpine phục vụ file).
 
 ```bash
 docker compose up -d --build
 ```
 
-Kiểm tra healthcheck:
-```bash
-curl -fsS http://127.0.0.1:8000/healthz
-```
-
----
-
-## 7. Telegram Bot
-
-Các lệnh quản trị trên Telegram:
-- `/start`, `/help`: Hướng dẫn lệnh
-- `/link <mã_6_số>`: Liên kết tài khoản admin với Telegram ID (mã tạo từ WebUI)
-- `/status`: Sức khoẻ hệ thống + số ghế trống
-- `/stock [pool]`: Xem ghế trống theo pool
-- `/teams`: Danh sách team & trạng thái
-- `/team <id>`: Xem roster của team
-- `/order <order_code>`: Tra cứu chi tiết đơn hàng
-- `/find <email>`: Tìm kiếm đơn/thành viên
-- `/invite <email> [ngày] [order_code]`: Cấp ghế trực tiếp (yêu cầu xác nhận inline)
-- `/extend <order_code> <ngày>`: Gia hạn đơn
-- `/cancel <order_code>`: Huỷ đơn
-- `/kick <team_id> <email>`: Kick thành viên
-- `/expiring [ngày]`: Xem thành viên sắp hết hạn
-- `/sweep`: Quét & kick thành viên hết hạn (yêu cầu xác nhận inline)
-- `/scan [team_id|all]`: Quét cập nhật team
-- `/pause <team_id>`, `/resume <team_id>`: Tạm dừng / Mở bán team
-
----
-
-## 8. Chạy Test
-
-Bộ test tự động sử dụng `pytest` và `httpx.MockTransport`:
-
-```bash
-python -m pytest backend/tests -v
-```
-Bao gồm:
-- Xác thực & quản lý phiên session, rate limiting chống brute-force (5 lần / 15m), CSRF double-submit, phân quyền 3 cấp.
-- Proxying an toàn tới Canva API `/v1/*` (email masking theo quyền, không rò rỉ cookie).
-- Xác minh chữ ký HMAC Webhook theo chuẩn SHA256 canonical target và chống replay qua nonce/timestamp.
+Container chạy tại mạng ngoài `web` (`external: true`), được Caddy phân giải tên miền cùng origin với backend admin API.

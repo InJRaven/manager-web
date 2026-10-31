@@ -100,8 +100,8 @@ export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
               </>
             )}
           </div>
-          <Badge variant="primary" appearance="light" size="sm">
-            Pro
+          <Badge variant="primary" appearance="light" size="sm" className="capitalize">
+            {user?.role || 'Admin'}
           </Badge>
         </div>
 
@@ -110,21 +110,11 @@ export function UserDropdownMenu({ trigger }: { trigger: ReactNode }) {
         {/* Menu Items */}
         <DropdownMenuItem asChild>
           <Link
-            to="/"
+            to="/settings"
             className="flex items-center gap-2"
           >
-            <UserCircle className="size-4" />
-            Dashboard
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem asChild>
-          <Link
-            to="https://devs.keenthemes.com"
-            className="flex items-center gap-2"
-          >
-            <SquareCode />
-            Dev Forum
+            <Settings className="size-4" />
+            Cài đặt & Bảo mật
           </Link>
         </DropdownMenuItem>
 

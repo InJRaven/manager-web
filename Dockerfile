@@ -1,31 +1,29 @@
-# Stage 1: Build Frontend (Vite + React)
-FROM node:22-alpine AS frontend-builder
+# Multi-stage Dockerfile for vhps-canva-admin-web
+# Stage 1: Build static frontend assets
+FROM node:22-alpine AS builder
+
 WORKDIR /app
 
+# Cache dependencies
 COPY package*.json ./
 RUN npm ci
 
+# Copy source code and build
 COPY . .
 RUN npm run build
 
-# Stage 2: Python Backend (BFF + Telegram Bot)
-FROM python:3.12-slim
-WORKDIR /app
+# Stage 2: Production Nginx Server
+FROM nginx:alpine
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
+# Remove default nginx static assets
+RUN rm -rf /usr/share/nginx/html/*
 
-COPY backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Copy custom Nginx configuration
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Copy backend code
-COPY backend/ /app/
-# Copy static frontend bundle
-COPY --from=frontend-builder /app/dist /app/static
+# Copy compiled assets from builder
+COPY --from=builder /app/dist /usr/share/nginx/html
 
-ENV PYTHONPATH=/app
-ENV ADMIN_DB_PATH=/app/data/admin.db
+EXPOSE 80
 
-EXPOSE 8000
-CMD ["uvicorn", "admin.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["nginx", "-g", "daemon off;"]

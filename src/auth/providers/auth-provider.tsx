@@ -14,9 +14,7 @@ import {
   UserModel,
   UserProfile,
 } from '@/auth/lib/models';
-import { authService } from '@/auth/services/auth-service';
-import { tokenStore } from '@/auth/services/token-store';
-import { apiClient, setAuthCallbacks } from '@/lib/axios.config';
+import { adminAuthApi } from '@/auth/adapters/admin-backend';
 import { queryClient } from '@/providers/query-client';
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -28,174 +26,162 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [permissions, setPermissions] = useState<string[]>([]);
   const initStarted = useRef(false);
 
-  const isAdmin = roles.includes('admin') || user?.is_admin === true;
+  // In-memory credential stash for 2FA challenge transition
+  const pendingCredentials = useRef<{ identifier: string; password: string } | null>(null);
 
-  // Helper to schedule silent refresh
-  const scheduleRefresh = useCallback((expiresIn: number) => {
-    tokenStore.scheduleSilentRefresh(expiresIn, async () => {
-      try {
-        const response = await authService.refresh();
-        scheduleRefresh(response.expiresIn);
-      } catch (error) {
-        console.warn('Scheduled silent refresh failed:', error);
-        tokenStore.clear();
-        setIsAuthenticated(false);
-        setUser(undefined);
-        setProfile(null);
-        setRoles([]);
-        setPermissions([]);
-      }
-    });
-  }, []);
+  const isAdmin = roles.includes('owner') || user?.role === 'owner' || user?.is_admin === true;
 
-  // Sync user and profile details from backend
+  const mapUserToModel = (u: any): UserModel => {
+    const role = u.role || 'viewer';
+    const roleList = [role];
+    const permList =
+      role === 'owner'
+        ? ['*']
+        : role === 'operator'
+        ? ['mutate', 'reveal_email', 'trigger_sweep', 'cancel_invite']
+        : ['view'];
+
+    return {
+      id: u.id,
+      username: u.username,
+      role: u.role,
+      fullName: u.username,
+      fullname: u.username,
+      email: `${u.username}@vhps.local`,
+      is_active: u.is_active,
+      totp_enabled: u.has_totp || u.totp_enabled,
+      has_totp: u.has_totp || u.totp_enabled,
+      telegram_user_id: u.telegram_user_id,
+      created_at: u.created_at,
+      last_login_at: u.last_login_at,
+      roles: roleList,
+      permissions: permList,
+      is_admin: role === 'owner',
+    };
+  };
+
   const syncSession = useCallback(async () => {
     try {
-      const me = await authService.getMe();
-      setRoles(me.roles || []);
-      setPermissions(me.permissions || []);
-
-      const userModel: UserModel = {
-        id: me.id,
-        username: me.username,
-        fullName: me.username,
-        fullname: me.username,
-        roles: me.roles,
-        permissions: me.permissions,
-        is_admin: me.roles?.includes('admin'),
-      };
-
-      // Also try fetching profile in background to get fullName & email
-      try {
-        const userProfile = await authService.getProfile();
-        setProfile(userProfile);
-        userModel.email = userProfile.email || undefined;
-        userModel.fullName = userProfile.fullName || me.username;
-        userModel.fullname = userProfile.fullName || me.username;
-      } catch {
-        // Ignore profile fetch failure if minimal permissions
-      }
-
+      const me = await adminAuthApi.getMe();
+      const userModel = mapUserToModel(me);
       setUser(userModel);
+      setRoles(userModel.roles as string[]);
+      setPermissions(userModel.permissions || []);
       setIsAuthenticated(true);
-    } catch (error) {
-      console.error('Session sync error:', error);
+    } catch {
+      setUser(undefined);
+      setRoles([]);
+      setPermissions([]);
+      setIsAuthenticated(false);
     }
   }, []);
 
-  // Initialize app: Restore session via POST /auth/refresh on reload / startup
   const verify = useCallback(async () => {
     try {
-      const refreshRes = await authService.refresh();
-      scheduleRefresh(refreshRes.expiresIn);
       await syncSession();
-    } catch {
-      // 401: Unauthenticated -> clear in-memory state
-      tokenStore.clear();
-      setIsAuthenticated(false);
-      setUser(undefined);
-      setProfile(null);
-      setRoles([]);
-      setPermissions([]);
     } finally {
       setLoading(false);
     }
-  }, [scheduleRefresh, syncSession]);
+  }, [syncSession]);
 
   useEffect(() => {
-    // Setup Axios interceptor callbacks
-    setAuthCallbacks({
-      onAuthFailure: () => {
-        delete apiClient.defaults.headers.common.Authorization;
-        tokenStore.clear();
-        queryClient.clear();
-        setIsAuthenticated(false);
-        setUser(undefined);
-        setProfile(null);
-        setRoles([]);
-        setPermissions([]);
-      },
-      onRefreshSuccess: (_newAccessToken, expiresIn) => {
-        scheduleRefresh(expiresIn);
-      },
-    });
-
     if (!initStarted.current) {
       initStarted.current = true;
       void verify();
     }
-  }, [verify, scheduleRefresh]);
-
-  const handleAuthSuccess = async (res: LoginResponse) => {
-    // Clear queryClient cache & set header immediately to prevent session bleed
-    queryClient.clear();
-    apiClient.defaults.headers.common.Authorization = `Bearer ${res.accessToken}`;
-
-    scheduleRefresh(res.expiresIn);
-
-    const userModel: UserModel = {
-      id: res.user.id,
-      username: res.user.username,
-      fullName: res.user.fullName,
-      fullname: res.user.fullName,
-      email: res.user.email,
-      roles: res.roles || [],
-      permissions: res.permissions || [],
-      is_admin: res.roles?.includes('admin'),
-    };
-
-    setUser(userModel);
-    setRoles(res.roles || []);
-    setPermissions(res.permissions || []);
-    setIsAuthenticated(true);
-
-    // Fetch profile in background
-    try {
-      const userProfile = await authService.getProfile();
-      setProfile(userProfile);
-      if (userProfile.email) {
-        userModel.email = userProfile.email;
-        setUser({ ...userModel });
-      }
-    } catch {
-      // Optional
-    }
-  };
+  }, [verify]);
 
   const login = async (
     identifier: string,
     password: string,
-    audience?: 'web' | 'extension',
+    _audience?: 'web' | 'extension',
   ): Promise<LoginResult> => {
     try {
       setLoading(true);
-      const res = await authService.login({
-        identifier,
+      const res = await adminAuthApi.login({
+        username: identifier.trim(),
         password,
-        audience: audience || 'web',
       });
 
-      // If 2FA challenge is required, return directly without initializing session
-      if ('twoFactorRequired' in res && res.twoFactorRequired) {
-        return res;
+      if (res.totp_required) {
+        pendingCredentials.current = { identifier: identifier.trim(), password };
+        return {
+          twoFactorRequired: true,
+          challengeToken: identifier.trim(),
+          expiresInSeconds: 300,
+        };
       }
 
-      await handleAuthSuccess(res as LoginResponse);
-      return res;
+      if (res.user) {
+        pendingCredentials.current = null;
+        queryClient.clear();
+        const userModel = mapUserToModel(res.user);
+        setUser(userModel);
+        setRoles(userModel.roles as string[]);
+        setPermissions(userModel.permissions || []);
+        setIsAuthenticated(true);
+
+        return {
+          accessToken: 'session_cookie',
+          expiresIn: 86400,
+          user: {
+            id: userModel.id || 0,
+            username: userModel.username,
+            fullName: userModel.username,
+            email: userModel.email || '',
+          },
+          roles: userModel.roles as string[],
+          permissions: userModel.permissions || [],
+        };
+      }
+
+      throw new Error(res.message || 'Đăng nhập không thành công');
     } finally {
       setLoading(false);
     }
   };
 
   const login2fa = async (
-    challengeToken: string,
+    _challengeToken: string,
     code: string,
   ): Promise<LoginResponse> => {
     try {
       setLoading(true);
-      const res = await authService.login2fa(challengeToken, code);
-      await handleAuthSuccess(res);
-      return res;
+      const creds = pendingCredentials.current;
+      if (!creds) {
+        throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng thử lại.');
+      }
+
+      const res = await adminAuthApi.login({
+        username: creds.identifier,
+        password: creds.password,
+        totp_code: code,
+      });
+
+      if (!res.user) {
+        throw new Error(res.message || 'Mã xác thực không hợp lệ');
+      }
+
+      pendingCredentials.current = null;
+      queryClient.clear();
+      const userModel = mapUserToModel(res.user);
+      setUser(userModel);
+      setRoles(userModel.roles as string[]);
+      setPermissions(userModel.permissions || []);
+      setIsAuthenticated(true);
+
+      return {
+        accessToken: 'session_cookie',
+        expiresIn: 86400,
+        user: {
+          id: userModel.id || 0,
+          username: userModel.username,
+          fullName: userModel.username,
+          email: userModel.email || '',
+        },
+        roles: userModel.roles as string[],
+        permissions: userModel.permissions || [],
+      };
     } finally {
       setLoading(false);
     }
@@ -203,39 +189,27 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const logout = async () => {
     try {
-      await authService.logout();
+      await adminAuthApi.logout();
     } finally {
-      delete apiClient.defaults.headers.common.Authorization;
-      tokenStore.clear();
       queryClient.clear();
       setIsAuthenticated(false);
       setUser(undefined);
       setProfile(null);
       setRoles([]);
       setPermissions([]);
-      try {
-        localStorage.removeItem('accessToken');
-      } catch {}
     }
   };
 
   const logoutAll = async (): Promise<number> => {
-    try {
-      const res = await authService.logoutAll();
-      await logout();
-      return res.revoked;
-    } catch {
-      await logout();
-      return 0;
-    }
+    await logout();
+    return 1;
   };
 
   const changePassword = async (
     currentPassword: string,
     newPassword: string,
   ) => {
-    await authService.changePassword({ currentPassword, newPassword });
-    // Keep current session alive as noted in PROMPT_FRONTEND.md
+    await adminAuthApi.changePassword(currentPassword, newPassword);
   };
 
   const refreshSession = async () => {
@@ -243,42 +217,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   const refreshProfile = async (): Promise<UserProfile | null> => {
-    try {
-      const p = await authService.getProfile();
-      setProfile(p);
-      return p;
-    } catch {
-      return null;
-    }
+    return null;
+  };
+
+  const can = (permission: string) => {
+    if (permissions.includes('*')) return true;
+    return permissions.includes(permission);
+  };
+
+  const hasRole = (role: string) => {
+    return roles.includes(role);
+  };
+
+  const hasAnyPermission = (requiredPermissions: string[]) => {
+    if (permissions.includes('*')) return true;
+    return requiredPermissions.some((perm) => permissions.includes(perm));
+  };
+
+  const hasAllPermissions = (requiredPermissions: string[]) => {
+    if (permissions.includes('*')) return true;
+    return requiredPermissions.every((perm) => permissions.includes(perm));
   };
 
   const getSessions = async (): Promise<SessionItem[]> => {
-    return await authService.getSessions();
+    return [];
   };
-
-  // Permission & Role Check Helpers (Section 5)
-  const can = useCallback(
-    (permission: string) => permissions.includes(permission),
-    [permissions],
-  );
-
-  const hasRole = useCallback((role: string) => roles.includes(role), [roles]);
-
-  const hasAnyPermission = useCallback(
-    (perms: string[]) => perms.some((p) => permissions.includes(p)),
-    [permissions],
-  );
-
-  const hasAllPermissions = useCallback(
-    (perms: string[]) => perms.every((p) => permissions.includes(p)),
-    [permissions],
-  );
-
-  const legacyAuth: AuthModel | undefined = isAuthenticated
-    ? {
-        access_token: tokenStore.getAccessToken() || '',
-      }
-    : undefined;
 
   return (
     <AuthContext.Provider
@@ -305,7 +268,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
         hasAnyPermission,
         hasAllPermissions,
         getSessions,
-        auth: legacyAuth,
       }}
     >
       {children}

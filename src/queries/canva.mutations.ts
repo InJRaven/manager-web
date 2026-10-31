@@ -1,0 +1,469 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { apiClient } from '@/api/client';
+import { queryKeys } from './keys';
+
+export function useImportSessionCookieMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      label,
+      owner_email,
+      pool,
+      cookie_text,
+    }: {
+      label: string;
+      owner_email: string;
+      pool: string;
+      cookie_text: string;
+    }) => {
+      const formData = new FormData();
+      formData.append('label', label);
+      formData.append('owner_email', owner_email);
+      formData.append('pool', pool);
+      formData.append('cookie_text', cookie_text);
+
+      const res = await apiClient.post('/canva/sessions/import-form', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Nhập tài khoản Canva thành công!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.sessions.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.health.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Import thất bại: ${err.message || 'Lỗi không xác định'}`);
+    },
+  });
+}
+
+export function usePauseAllTeamsForSessionMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (accountId: string | number) => {
+      const res = await apiClient.post(`/canva/sessions/${accountId}/pause-all-teams`);
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Đã tạm dừng toàn bộ teams của tài khoản này');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Thao tác thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useCreateManualTeamMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      pool: 'PRO' | 'EDU';
+      team_id: string;
+      session_id?: number;
+    }) => {
+      const res = await apiClient.post('/canva/teams', payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Tạo team thủ công thành công!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Tạo team thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useScanTeamMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (teamId: string | number) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/scan`);
+      return res.data;
+    },
+    onSuccess: (_, teamId) => {
+      toast.success(`Đã quét cập nhật team #${teamId}!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Quét team thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useScanAllTeamsMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post('/canva/teams/scan-all');
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Đã gửi yêu cầu quét toàn bộ teams!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Quét tất cả teams thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useSetTeamOpsPauseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      teamId,
+      paused,
+      reason,
+    }: {
+      teamId: string | number;
+      paused: boolean;
+      reason?: string;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/ops-pause`, {
+        ops_paused: paused,
+        reason,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { paused }) => {
+      toast.success(paused ? 'Đã tạm dừng nhận đơn cho team' : 'Đã mở bán lại cho team');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Lỗi cập nhật trạng thái team: ${err.message}`);
+    },
+  });
+}
+
+export function useInviteToTeamMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      teamId,
+      email,
+      role = 'C',
+      subscriptionDays = 30,
+    }: {
+      teamId: string | number;
+      email: string;
+      role?: 'B' | 'C';
+      subscriptionDays?: number;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/invite`, {
+        email,
+        role,
+        subscription_days: subscriptionDays,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { teamId }) => {
+      toast.success('Đã gửi lời mời tham gia team!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Mời thành viên thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useDeletePendingInviteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      teamId,
+      email,
+    }: {
+      teamId: string | number;
+      email: string;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/pending/delete`, { email });
+      return res.data;
+    },
+    onSuccess: (_, { teamId }) => {
+      toast.success('Đã thu hồi lời mời đang chờ!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+    },
+    onError: (err: any) => {
+      toast.error(`Xoá lời mời thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useRemoveTeamMemberMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      teamId,
+      email,
+      userId,
+    }: {
+      teamId: string | number;
+      email?: string;
+      userId?: string;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/members/remove`, {
+        email,
+        user_id: userId,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { teamId }) => {
+      toast.success('Đã xoá thành viên khỏi team!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.members.expiringAll });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Xoá thành viên thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useUpdateMemberExpirationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      teamId,
+      email,
+      expiresAt,
+    }: {
+      teamId: string | number;
+      email: string;
+      expiresAt: string;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/members/expiration`, {
+        email,
+        expires_at: expiresAt,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { teamId }) => {
+      toast.success('Đã cập nhật thời hạn thành công!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.members.expiringAll });
+    },
+    onError: (err: any) => {
+      toast.error(`Cập nhật thời hạn thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useExtendMemberExpirationMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      teamId,
+      email,
+      days,
+    }: {
+      teamId: string | number;
+      email: string;
+      days: number;
+    }) => {
+      // Calculate future date
+      const future = new Date();
+      future.setDate(future.getDate() + days);
+      const res = await apiClient.post(`/canva/teams/${teamId}/members/expiration`, {
+        email,
+        expires_at: future.toISOString(),
+      });
+      return res.data;
+    },
+    onSuccess: (_, { teamId, email, days }) => {
+      toast.success(`Đã gia hạn +${days} ngày cho ${email}!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.members.expiringAll });
+    },
+    onError: (err: any) => {
+      toast.error(`Gia hạn thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useTriggerExpireSweepMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post('/canva/members/expire-sweep');
+      return res.data;
+    },
+    onSuccess: (data: any) => {
+      toast.success(`Đã chạy quét dọn hết hạn: Đã xử lý ${data?.kicked_count ?? 0} thành viên`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.members.expiringAll });
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Quét dọn thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useCreateInviteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: {
+      order_code: string;
+      email: string;
+      subscription_days: number;
+      pool: 'PRO' | 'EDU';
+      team_id?: number;
+      run_immediately?: boolean;
+    }) => {
+      const res = await apiClient.post('/canva/invites', payload);
+      return res.data;
+    },
+    onSuccess: (_, { order_code }) => {
+      toast.success(`Tạo đơn ${order_code} thành công!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Tạo đơn thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useReinviteOrderMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderCode: string) => {
+      const res = await apiClient.post(`/canva/invites/${orderCode}/reinvite`);
+      return res.data;
+    },
+    onSuccess: (_, orderCode) => {
+      toast.success(`Đã gửi lại lời mời cho đơn ${orderCode}!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
+    },
+    onError: (err: any) => {
+      toast.error(`Mời lại thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useExtendInviteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ orderCode, days }: { orderCode: string; days: number }) => {
+      const res = await apiClient.post(`/canva/invites/${orderCode}/extend`, { days });
+      return res.data;
+    },
+    onSuccess: (_, { orderCode }) => {
+      toast.success(`Gia hạn đơn ${orderCode} thành công!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Gia hạn thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useCancelInviteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (orderCode: string) => {
+      const res = await apiClient.post(`/canva/invites/${orderCode}/cancel`);
+      return res.data;
+    },
+    onSuccess: (_, orderCode) => {
+      toast.success(`Đã huỷ đơn ${orderCode}!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Huỷ đơn thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useResolveInviteMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      orderCode,
+      action,
+      note,
+    }: {
+      orderCode: string;
+      action: string;
+      note?: string;
+    }) => {
+      const res = await apiClient.post(`/canva/invites/${orderCode}/resolve`, {
+        action,
+        note,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { orderCode }) => {
+      toast.success(`Đã xử lý ca kẹt cho đơn ${orderCode}!`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Resolve thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useCreateUserMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { username: string; password: string; role: string }) => {
+      const res = await apiClient.post('/users', payload);
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Tạo tài khoản quản trị thành công!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Tạo user thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useUpdateUserMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ userId, data }: { userId: number; data: any }) => {
+      const res = await apiClient.patch(`/users/${userId}`, data);
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Cập nhật tài khoản thành công!');
+      queryClient.invalidateQueries({ queryKey: queryKeys.users.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Cập nhật thất bại: ${err.message}`);
+    },
+  });
+}
+
+export function useGenerateTelegramLinkCodeMutation() {
+  return useMutation({
+    mutationFn: async () => {
+      const res = await apiClient.post('/auth/telegram-link');
+      return res.data;
+    },
+    onError: (err: any) => {
+      toast.error(`Tạo mã liên kết thất bại: ${err.message}`);
+    },
+  });
+}

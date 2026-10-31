@@ -1,4 +1,5 @@
 import {
+  Activity,
   AlertCircle,
   Award,
   Badge,
@@ -11,6 +12,7 @@ import {
   CalendarCheck,
   Captions,
   CheckCircle,
+  Clock,
   Code,
   Codepen,
   Coffee,
@@ -37,6 +39,7 @@ import {
   Users as PeopleIcon,
   Plug,
   ScrollText,
+  Send,
   Settings,
   Share2,
   Shield,
@@ -58,11 +61,45 @@ import { type MenuConfig } from './types';
 
 export const MENU_SIDEBAR: MenuConfig = [
   {
-    title: 'Dashboards',
+    heading: 'VẬN HÀNH CANVA',
+  },
+  {
+    title: 'Bảng điều khiển',
     icon: LayoutGrid,
-    children: [
-      { title: 'Bảng điều khiển', path: '/' },
-    ],
+    path: '/',
+  },
+  {
+    title: 'Quản lý Teams',
+    icon: Users,
+    path: '/teams',
+  },
+  {
+    title: 'Quản lý Đơn hàng',
+    icon: Send,
+    path: '/invites',
+  },
+  {
+    title: 'Sắp hết hạn',
+    icon: Clock,
+    path: '/expiring',
+  },
+  {
+    heading: 'QUẢN TRỊ HỆ THỐNG',
+  },
+  {
+    title: 'Tài khoản Canva',
+    icon: Key,
+    path: '/accounts',
+  },
+  {
+    title: 'Nhật ký sự kiện',
+    icon: Activity,
+    path: '/events',
+  },
+  {
+    title: 'Cài đặt & Bảo mật',
+    icon: Settings,
+    path: '/settings',
   },
 ];
 

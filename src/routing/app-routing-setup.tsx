@@ -1,10 +1,19 @@
 import { AuthRouting } from '@/auth/auth-routing';
 import { OnboardingGuard } from '@/auth/components/onboarding-guard';
 import { RequireAuth } from '@/auth/require-auth';
-import { DemoPage } from '@/demo/demo-page';
 import { ErrorRouting } from '@/errors/error-routing';
 import { Demo1Layout } from '@/layouts/demo1/layout';
 import { Navigate, Route, Routes } from 'react-router';
+
+// Canva Admin WebUI Pages
+import { DashboardPage } from '@/pages/dashboard/dashboard-page';
+import { TeamsPage } from '@/pages/teams/teams-page';
+import { TeamDetailPage } from '@/pages/teams/team-detail-page';
+import { InvitesPage } from '@/pages/invites/invites-page';
+import { ExpiringPage } from '@/pages/expiring/expiring-page';
+import { AccountsPage } from '@/pages/accounts/accounts-page';
+import { EventsPage } from '@/pages/events/events-page';
+import { SettingsPage } from '@/pages/settings/settings-page';
 
 export function AppRoutingSetup() {
   return (
@@ -13,11 +22,19 @@ export function AppRoutingSetup() {
         {/* Onboarding page redirects to root where modal is displayed */}
         <Route path="/auth/onboarding" element={<Navigate to="/" replace />} />
 
-        {/* Protected routes wrapped in OnboardingGuard */}
+        {/* Protected Canva Admin routes wrapped in OnboardingGuard & Demo1Layout */}
         <Route element={<OnboardingGuard />}>
           <Route element={<Demo1Layout />}>
-            <Route index element={<DemoPage />} />
-            <Route path="/" element={<DemoPage />} />
+            <Route index element={<DashboardPage />} />
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/dashboard" element={<Navigate to="/" replace />} />
+            <Route path="/teams" element={<TeamsPage />} />
+            <Route path="/teams/:id" element={<TeamDetailPage />} />
+            <Route path="/invites" element={<InvitesPage />} />
+            <Route path="/expiring" element={<ExpiringPage />} />
+            <Route path="/accounts" element={<AccountsPage />} />
+            <Route path="/events" element={<EventsPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
           </Route>
         </Route>
       </Route>
