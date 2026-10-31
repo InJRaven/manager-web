@@ -193,12 +193,12 @@ export function AccountsPage() {
 
   const handleImportSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!importCookieText.trim() || !importEmail.trim() || !importLabel.trim()) return;
+    if (!importCookieText.trim()) return;
 
     importMutation.mutate(
       {
-        label: importLabel.trim(),
-        owner_email: importEmail.trim(),
+        label: importLabel.trim() || undefined,
+        owner_email: importEmail.trim() || undefined,
         pool: importPool,
         cookie_text: importCookieText.trim(),
       },
@@ -265,32 +265,30 @@ export function AccountsPage() {
             <DialogHeader>
               <DialogTitle>Nhập Cookie Tài Khoản Canva Mới</DialogTitle>
               <DialogDescription>
-                Dán chuỗi cookie xác thực Canva (chứa c_user, xs, v.v.). Chuỗi cookie sẽ được mã hoá an toàn trên backend.
+                Dán cookie của tài khoản Canva chủ team (bắt buộc có CAZ, __cuid; nên có CB). Hệ thống tự nhận diện team và quét số ghế. Cookie được mã hoá trên backend.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="sessionLabel">Tên nhãn gợi nhớ</Label>
+                <Label htmlFor="sessionLabel">Tên nhãn gợi nhớ (tuỳ chọn)</Label>
                 <Input
                   id="sessionLabel"
-                  placeholder="Ví dụ: Acc Canva Pro #01"
+                  placeholder="Để trống sẽ tự đặt theo team"
                   value={importLabel}
                   onChange={(e) => setImportLabel(e.target.value)}
-                  required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="sessionEmail">Email đăng nhập Canva</Label>
+                  <Label htmlFor="sessionEmail">Email Canva (tuỳ chọn)</Label>
                   <Input
                     id="sessionEmail"
                     type="email"
                     placeholder="admin@domain.com"
                     value={importEmail}
                     onChange={(e) => setImportEmail(e.target.value)}
-                    required
                   />
                 </div>
 
@@ -377,3 +375,4 @@ export function AccountsPage() {
     </div>
   );
 }
+

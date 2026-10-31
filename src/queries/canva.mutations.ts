@@ -12,16 +12,18 @@ export function useImportSessionCookieMutation() {
       pool,
       cookie_text,
     }: {
-      label: string;
-      owner_email: string;
+      label?: string;
+      owner_email?: string;
       pool: string;
       cookie_text: string;
     }) => {
+      // BE field is `raw_cookie`; label/owner_email are optional (service
+      // derives the label and detects the team Brand ID from the cookie).
       const formData = new FormData();
-      formData.append('label', label);
-      formData.append('owner_email', owner_email);
+      if (label) formData.append('label', label);
+      if (owner_email) formData.append('owner_email', owner_email);
       formData.append('pool', pool);
-      formData.append('cookie_text', cookie_text);
+      formData.append('raw_cookie', cookie_text);
 
       const res = await apiClient.post('/canva/sessions/import-form', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
