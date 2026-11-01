@@ -3,18 +3,9 @@ import { useAuth } from '@/auth/context/auth-context';
 import { I18N_LANGUAGES } from '@/i18n/config';
 import { Language } from '@/i18n/types';
 import {
-  BetweenHorizontalStart,
-  Coffee,
-  CreditCard,
-  FileText,
   Globe,
-  IdCard,
   Moon,
   Settings,
-  Shield,
-  SquareCode,
-  UserCircle,
-  Users,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Link } from 'react-router';

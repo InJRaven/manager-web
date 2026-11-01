@@ -8,7 +8,7 @@ import {
   useResolveInviteMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { InviteItem, InviteStatus } from '@/schemas/canva.schemas';
+import { InviteItem } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -20,6 +20,19 @@ import {
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import {
+  Card,
+  CardHeader,
+  CardTable,
+  CardFooter,
+} from '@/components/ui/card';
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -61,7 +74,6 @@ import {
   RefreshCw,
   Search,
   Plus,
-  Send,
   Calendar,
   XCircle,
   CheckCircle2,
@@ -209,7 +221,7 @@ export function InvitesPage() {
         cell: ({ row }) => {
           const item = row.original;
           return item.team_id ? (
-            <span className="text-xs font-mono">Team #{item.team_id}</span>
+            <span className="text-xs font-mono font-medium">Team #{item.team_id}</span>
           ) : (
             <span className="text-xs text-muted-foreground italic">Chưa gán</span>
           );
@@ -317,17 +329,16 @@ export function InvitesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Quản Lý Đơn Cấp Ghế Canva</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="flex flex-col gap-5">
+      {/* Toolbar */}
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarPageTitle text="Quản Lý Đơn Cấp Ghế Canva" />
+          <ToolbarDescription>
             Theo dõi, xử lý và tạo mới các đơn mời tham gia nhóm Canva Pro cho khách hàng.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+          </ToolbarDescription>
+        </ToolbarHeading>
+        <ToolbarActions>
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
             <RefreshCw className={`size-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -345,55 +356,65 @@ export function InvitesPage() {
               Tạo đơn mời mới
             </Button>
           )}
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <Input
-            placeholder="Tìm theo mã đơn (ORD-...) hoặc email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+      {/* Card with DataGrid */}
+      <DataGrid table={table} recordCount={filteredInvites.length} isLoading={isLoading}>
+        <Card className="border border-border shadow-xs">
+          <CardHeader className="py-4 px-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input
+                  placeholder="Tìm theo mã đơn (ORD-...) hoặc email..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
 
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[170px]">
-            <SelectValue placeholder="Trạng thái" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả trạng thái</SelectItem>
-            <SelectItem value="joined">Đã tham gia (joined)</SelectItem>
-            <SelectItem value="invited">Đã mời (invited)</SelectItem>
-            <SelectItem value="queued">Chờ xử lý (queued)</SelectItem>
-            <SelectItem value="failed">Thất bại (failed)</SelectItem>
-            <SelectItem value="expired">Hết hạn (expired)</SelectItem>
-            <SelectItem value="cancelled">Đã huỷ (cancelled)</SelectItem>
-          </SelectContent>
-        </Select>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[160px] h-9 text-xs">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="joined">Đã tham gia (joined)</SelectItem>
+                  <SelectItem value="invited">Đã mời (invited)</SelectItem>
+                  <SelectItem value="queued">Chờ xử lý (queued)</SelectItem>
+                  <SelectItem value="failed">Thất bại (failed)</SelectItem>
+                  <SelectItem value="expired">Hết hạn (expired)</SelectItem>
+                  <SelectItem value="cancelled">Đã huỷ (cancelled)</SelectItem>
+                </SelectContent>
+              </Select>
 
-        <Select value={poolFilter} onValueChange={setPoolFilter}>
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Pool" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả Pool</SelectItem>
-            <SelectItem value="PRO">Pool PRO</SelectItem>
-            <SelectItem value="EDU">Pool EDU</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+              <Select value={poolFilter} onValueChange={setPoolFilter}>
+                <SelectTrigger className="w-[130px] h-9 text-xs">
+                  <SelectValue placeholder="Pool" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả Pool</SelectItem>
+                  <SelectItem value="PRO">Pool PRO</SelectItem>
+                  <SelectItem value="EDU">Pool EDU</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-      {/* Invites DataGrid */}
-      <div className="rounded-md border bg-card">
-        <DataGrid table={table} recordCount={filteredInvites.length} isLoading={isLoading}>
-          <DataGridTable />
-          <DataGridPagination />
-        </DataGrid>
-      </div>
+            <div className="text-xs text-muted-foreground font-medium">
+              Tổng số: <strong className="text-foreground">{filteredInvites.length}</strong> đơn hàng
+            </div>
+          </CardHeader>
+
+          <CardTable>
+            <DataGridTable />
+          </CardTable>
+
+          <CardFooter className="py-3 px-6 border-t border-border">
+            <DataGridPagination />
+          </CardFooter>
+        </Card>
+      </DataGrid>
 
       {/* Detail Sheet */}
       <Sheet
@@ -827,4 +848,3 @@ export function InvitesPage() {
     </div>
   );
 }
-

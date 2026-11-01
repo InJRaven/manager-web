@@ -7,7 +7,6 @@ import {
 } from 'react';
 import { AuthContext } from '@/auth/context/auth-context';
 import {
-  AuthModel,
   LoginResponse,
   LoginResult,
   SessionItem,
@@ -15,6 +14,7 @@ import {
   UserProfile,
 } from '@/auth/lib/models';
 import { adminAuthApi } from '@/auth/adapters/admin-backend';
+import { Me } from '@/schemas/auth.schemas';
 import { queryClient } from '@/providers/query-client';
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -31,7 +31,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   const isAdmin = roles.includes('owner') || user?.role === 'owner' || user?.is_admin === true;
 
-  const mapUserToModel = (u: any): UserModel => {
+  const mapUserToModel = (u: Me): UserModel => {
     const role = u.role || 'viewer';
     const roleList = [role];
     const permList =
@@ -49,9 +49,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       fullname: u.username,
       email: `${u.username}@vhps.local`,
       is_active: u.is_active,
-      totp_enabled: u.has_totp || u.totp_enabled,
-      has_totp: u.has_totp || u.totp_enabled,
-      telegram_user_id: u.telegram_user_id,
+      totp_enabled: u.totp_enabled,
+      has_totp: u.totp_enabled,
       created_at: u.created_at,
       last_login_at: u.last_login_at,
       roles: roleList,

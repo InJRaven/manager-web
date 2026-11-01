@@ -16,7 +16,6 @@ import {
   PanelLeftClose,
   Search,
   Sun,
-  User,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { Link, useLocation, useNavigate } from 'react-router';

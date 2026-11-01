@@ -1,5 +1,4 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
-import { toast } from 'sonner';
 
 export interface ApiError {
   code: string;

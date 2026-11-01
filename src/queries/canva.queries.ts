@@ -1,30 +1,38 @@
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { queryKeys } from './keys';
 import {
   Health,
   HealthSchema,
+  Pool,
+  POOLS,
   Stock,
   StockSchema,
   CanvaSession,
-  CanvaSessionSchema,
+  SessionsResponseSchema,
   CanvaTeam,
-  CanvaTeamSchema,
+  TeamsResponseSchema,
   TeamRosterResponse,
   TeamRosterResponseSchema,
   InviteItem,
-  InviteItemSchema,
+  InvitesResponseSchema,
   InviteDetail,
   InviteDetailSchema,
-  CanvaEventItem,
-  RosterMember,
-  RosterMemberSchema,
+  CanvaEventListResponse,
+  CanvaEventListResponseSchema,
+  ExpiringMember,
+  ExpiringMembersResponseSchema,
 } from '@/schemas/canva.schemas';
-import { User, UserSchema, AuditLog, AuditLogSchema } from '@/schemas/auth.schemas';
-import { z } from 'zod';
+import {
+  User,
+  UserListResponseSchema,
+  AuditListResponse,
+  AuditListResponseSchema,
+} from '@/schemas/auth.schemas';
 
 // ==================== Health & Stock ====================
-export function useHealthQuery(pool: string = 'canva_default') {
+// Both endpoints are per-pool; call once per pool (see POOLS).
+export function useHealthQuery(pool: Pool) {
   return useQuery({
     queryKey: queryKeys.health.status(pool),
     queryFn: async (): Promise<Health> => {
@@ -36,8 +44,8 @@ export function useHealthQuery(pool: string = 'canva_default') {
   });
 }
 
-export function useStockQuery(pool: string = 'canva_default') {
-  return useQuery({
+function stockQueryOptions(pool: Pool) {
+  return queryOptions({
     queryKey: queryKeys.stock.current(pool),
     queryFn: async (): Promise<Stock> => {
       const res = await apiClient.get('/canva/stock', { params: { pool } });
@@ -48,14 +56,24 @@ export function useStockQuery(pool: string = 'canva_default') {
   });
 }
 
+export function useStockQuery(pool: Pool) {
+  return useQuery(stockQueryOptions(pool));
+}
+
+// One stock query per pool, in POOLS order.
+export function useStockByPoolQueries() {
+  return useQueries({
+    queries: POOLS.map((pool) => stockQueryOptions(pool)),
+  });
+}
+
 // ==================== Sessions ====================
 export function useSessionsQuery() {
   return useQuery({
     queryKey: queryKeys.sessions.list(),
     queryFn: async (): Promise<CanvaSession[]> => {
       const res = await apiClient.get('/canva/sessions');
-      const data = Array.isArray(res.data) ? res.data : [];
-      return z.array(CanvaSessionSchema).parse(data);
+      return SessionsResponseSchema.parse(res.data).sessions;
     },
     staleTime: 30 * 1000,
   });
@@ -75,8 +93,7 @@ export function useTeamsQuery(filters?: { pool?: string; includeInactive?: boole
           include_inactive: includeInactive,
         },
       });
-      const data = Array.isArray(res.data) ? res.data : [];
-      return z.array(CanvaTeamSchema).parse(data);
+      return TeamsResponseSchema.parse(res.data).teams;
     },
     staleTime: 30 * 1000,
   });
@@ -100,13 +117,14 @@ export function useInvitesQuery(filters?: {
   pool?: string;
   q?: string;
   limit?: number;
+  // Request the full email (BE only honours it with `canva:email_reveal`).
+  reveal?: boolean;
 }) {
   return useQuery({
     queryKey: queryKeys.invites.list(filters),
     queryFn: async (): Promise<InviteItem[]> => {
       const res = await apiClient.get('/canva/invites', { params: filters });
-      const data = Array.isArray(res.data) ? res.data : [];
-      return z.array(InviteItemSchema).parse(data);
+      return InvitesResponseSchema.parse(res.data).invites;
     },
     staleTime: 20 * 1000,
   });
@@ -135,11 +153,11 @@ export function useInviteDetailQuery(orderCode: string) {
 export function useExpiringMembersQuery(filters?: {
   withinDays?: number;
   expiredOnly?: boolean;
-  teamId?: string;
+  teamId?: string | number;
 }) {
   return useQuery({
     queryKey: queryKeys.members.expiring(filters),
-    queryFn: async (): Promise<RosterMember[]> => {
+    queryFn: async (): Promise<ExpiringMember[]> => {
       const res = await apiClient.get('/canva/members/expiring', {
         params: {
           within_days: filters?.withinDays,
@@ -147,23 +165,33 @@ export function useExpiringMembersQuery(filters?: {
           team_id: filters?.teamId,
         },
       });
-      const data = Array.isArray(res.data) ? res.data : [];
-      return z.array(RosterMemberSchema).parse(data);
+      return ExpiringMembersResponseSchema.parse(res.data).members;
     },
     staleTime: 30 * 1000,
   });
 }
 
 // ==================== Events ====================
-export function useEventsQuery(filters?: { type?: string; orderCode?: string; page?: number; limit?: number }) {
+// BE-native GET /api/events (newest first). Query params: type, order_code,
+// after (seq), limit (<= 100).
+export function useEventsQuery(filters?: {
+  type?: string;
+  orderCode?: string;
+  after?: number;
+  limit?: number;
+}) {
   return useQuery({
     queryKey: queryKeys.events.list(filters),
-    queryFn: async (): Promise<{ items: CanvaEventItem[]; total: number }> => {
-      const res = await apiClient.get('/events', { params: filters });
-      return {
-        items: res.data?.items || [],
-        total: res.data?.total || 0,
-      };
+    queryFn: async (): Promise<CanvaEventListResponse> => {
+      const res = await apiClient.get('/events', {
+        params: {
+          type: filters?.type,
+          order_code: filters?.orderCode,
+          after: filters?.after,
+          limit: filters?.limit,
+        },
+      });
+      return CanvaEventListResponseSchema.parse(res.data);
     },
     staleTime: 15 * 1000,
   });
@@ -175,24 +203,37 @@ export function useUsersQuery() {
     queryKey: queryKeys.users.list(),
     queryFn: async (): Promise<User[]> => {
       const res = await apiClient.get('/users');
-      const data = Array.isArray(res.data) ? res.data : [];
-      return z.array(UserSchema).parse(data);
+      return UserListResponseSchema.parse(res.data).users;
     },
     staleTime: 60 * 1000,
   });
 }
 
-export function useAuditLogsQuery(filters?: { action?: string; channel?: string; username?: string; page?: number; limit?: number }) {
+// BE GET /api/audit. Query params: user_id, channel, action, result, page,
+// page_size (<= 100).
+export function useAuditLogsQuery(filters?: {
+  userId?: number;
+  action?: string;
+  channel?: string;
+  result?: string;
+  page?: number;
+  pageSize?: number;
+}) {
   return useQuery({
     queryKey: queryKeys.audit.list(filters),
-    queryFn: async (): Promise<{ items: AuditLog[]; total: number }> => {
-      const res = await apiClient.get('/audit-logs', { params: filters });
-      return {
-        items: res.data?.items || [],
-        total: res.data?.total || 0,
-      };
+    queryFn: async (): Promise<AuditListResponse> => {
+      const res = await apiClient.get('/audit', {
+        params: {
+          user_id: filters?.userId,
+          action: filters?.action,
+          channel: filters?.channel,
+          result: filters?.result,
+          page: filters?.page,
+          page_size: filters?.pageSize,
+        },
+      });
+      return AuditListResponseSchema.parse(res.data);
     },
     staleTime: 30 * 1000,
   });
 }
-

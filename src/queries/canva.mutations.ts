@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/api/client';
 import { queryKeys } from './keys';
+import { CanvaRole, CreateTeamValues, Pool, UserRole } from '@/schemas/canva.schemas';
+import { TelegramLinkCode, TelegramLinkCodeSchema } from '@/schemas/auth.schemas';
 
 export function useImportSessionCookieMutation() {
   const queryClient = useQueryClient();
@@ -14,7 +16,7 @@ export function useImportSessionCookieMutation() {
     }: {
       label?: string;
       owner_email?: string;
-      pool: string;
+      pool: Pool;
       cookie_text: string;
     }) => {
       // BE field is `raw_cookie`; label/owner_email are optional (service
@@ -63,12 +65,9 @@ export function usePauseAllTeamsForSessionMutation() {
 export function useCreateManualTeamMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: {
-      name: string;
-      pool: 'PRO' | 'EDU';
-      team_id: string;
-      session_id?: number;
-    }) => {
+    // BE TeamCreateRequest: account_id, external_team_id, team_name, pool,
+    // capacity_detected, sheet_enabled.
+    mutationFn: async (payload: CreateTeamValues) => {
       const res = await apiClient.post('/canva/teams', payload);
       return res.data;
     },
@@ -155,18 +154,22 @@ export function useInviteToTeamMutation() {
     mutationFn: async ({
       teamId,
       email,
-      role = 'C',
+      role = 'B',
       subscriptionDays = 30,
+      orderCode,
     }: {
       teamId: string | number;
       email: string;
-      role?: 'B' | 'C';
+      role?: CanvaRole;
+      // 0 / undefined = not sent (BE requires >= 1 when present).
       subscriptionDays?: number;
+      orderCode?: string;
     }) => {
       const res = await apiClient.post(`/canva/teams/${teamId}/invite`, {
         email,
         role,
-        subscription_days: subscriptionDays,
+        order_code: orderCode || undefined,
+        subscription_days: subscriptionDays && subscriptionDays > 0 ? subscriptionDays : undefined,
       });
       return res.data;
     },
@@ -276,12 +279,10 @@ export function useExtendMemberExpirationMutation() {
       email: string;
       days: number;
     }) => {
-      // Calculate future date
-      const future = new Date();
-      future.setDate(future.getDate() + days);
+      // BE adds `extend_days` to the current expiry (or from now if none/expired).
       const res = await apiClient.post(`/canva/teams/${teamId}/members/expiration`, {
         email,
-        expires_at: future.toISOString(),
+        extend_days: days,
       });
       return res.data;
     },
@@ -318,15 +319,25 @@ export function useTriggerExpireSweepMutation() {
 export function useCreateInviteMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: {
+    // BE InviteCreateRequest. `attempt` is the email-submit idempotency key
+    // (required, >= 1). `subscription_days` must be >= 1 when sent; 0 is
+    // dropped so the service applies its default / unlimited.
+    mutationFn: async ({
+      subscription_days,
+      ...payload
+    }: {
       order_code: string;
       email: string;
-      subscription_days: number;
-      pool: 'PRO' | 'EDU';
-      team_id?: number;
+      attempt: number;
+      pool: Pool;
+      user_ref?: string;
+      subscription_days?: number;
       run_immediately?: boolean;
     }) => {
-      const res = await apiClient.post('/canva/invites', payload);
+      const res = await apiClient.post('/canva/invites', {
+        ...payload,
+        subscription_days: subscription_days && subscription_days > 0 ? subscription_days : undefined,
+      });
       return res.data;
     },
     onSuccess: (_, { order_code }) => {
@@ -343,11 +354,27 @@ export function useCreateInviteMutation() {
 export function useReinviteOrderMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (orderCode: string) => {
-      const res = await apiClient.post(`/canva/invites/${orderCode}/reinvite`);
+    // BE ReinviteRequest: { email, attempt } where attempt = previous attempt + 1
+    // (the service re-invites from the expired attempt `attempt - 1`).
+    mutationFn: async ({
+      orderCode,
+      email,
+      attempt,
+      subscriptionDays,
+    }: {
+      orderCode: string;
+      email: string;
+      attempt: number;
+      subscriptionDays?: number;
+    }) => {
+      const res = await apiClient.post(`/canva/invites/${orderCode}/reinvite`, {
+        email,
+        attempt,
+        subscription_days: subscriptionDays && subscriptionDays > 0 ? subscriptionDays : undefined,
+      });
       return res.data;
     },
-    onSuccess: (_, orderCode) => {
+    onSuccess: (_, { orderCode }) => {
       toast.success(`Đã gửi lại lời mời cho đơn ${orderCode}!`);
       queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
@@ -362,7 +389,7 @@ export function useExtendInviteMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ orderCode, days }: { orderCode: string; days: number }) => {
-      const res = await apiClient.post(`/canva/invites/${orderCode}/extend`, { days });
+      const res = await apiClient.post(`/canva/invites/${orderCode}/extend`, { extend_days: days });
       return res.data;
     },
     onSuccess: (_, { orderCode }) => {
@@ -379,11 +406,12 @@ export function useExtendInviteMutation() {
 export function useCancelInviteMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (orderCode: string) => {
-      const res = await apiClient.post(`/canva/invites/${orderCode}/cancel`);
+    // BE CancelRequest: { pool } (body is required).
+    mutationFn: async ({ orderCode, pool }: { orderCode: string; pool: string }) => {
+      const res = await apiClient.post(`/canva/invites/${orderCode}/cancel`, { pool });
       return res.data;
     },
-    onSuccess: (_, orderCode) => {
+    onSuccess: (_, { orderCode }) => {
       toast.success(`Đã huỷ đơn ${orderCode}!`);
       queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
@@ -400,15 +428,15 @@ export function useResolveInviteMutation() {
   return useMutation({
     mutationFn: async ({
       orderCode,
-      action,
+      resolution,
       note,
     }: {
       orderCode: string;
-      action: string;
+      resolution: 'joined' | 'not_joined_expired';
       note?: string;
     }) => {
       const res = await apiClient.post(`/canva/invites/${orderCode}/resolve`, {
-        action,
+        resolution,
         note,
       });
       return res.data;
@@ -427,7 +455,7 @@ export function useResolveInviteMutation() {
 export function useCreateUserMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { username: string; password: string; role: string }) => {
+    mutationFn: async (payload: { username: string; password: string; role: UserRole }) => {
       const res = await apiClient.post('/users', payload);
       return res.data;
     },
@@ -444,7 +472,13 @@ export function useCreateUserMutation() {
 export function useUpdateUserMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, data }: { userId: number; data: any }) => {
+    mutationFn: async ({
+      userId,
+      data,
+    }: {
+      userId: number;
+      data: { role?: UserRole; is_active?: boolean };
+    }) => {
       const res = await apiClient.patch(`/users/${userId}`, data);
       return res.data;
     },
@@ -460,9 +494,9 @@ export function useUpdateUserMutation() {
 
 export function useGenerateTelegramLinkCodeMutation() {
   return useMutation({
-    mutationFn: async () => {
-      const res = await apiClient.post('/auth/telegram-link');
-      return res.data;
+    mutationFn: async (): Promise<TelegramLinkCode> => {
+      const res = await apiClient.post('/telegram/link-code');
+      return TelegramLinkCodeSchema.parse(res.data);
     },
     onError: (err: any) => {
       toast.error(`Tạo mã liên kết thất bại: ${err.message}`);

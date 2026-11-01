@@ -5,11 +5,11 @@ export const queryKeys = {
   },
   health: {
     all: ['health'] as const,
-    status: (pool: string = 'canva_default') => [...queryKeys.health.all, 'status', pool] as const,
+    status: (pool: string) => [...queryKeys.health.all, 'status', pool] as const,
   },
   stock: {
     all: ['stock'] as const,
-    current: (pool: string = 'canva_default') => [...queryKeys.stock.all, pool] as const,
+    current: (pool: string) => [...queryKeys.stock.all, pool] as const,
   },
   sessions: {
     all: ['sessions'] as const,
@@ -28,6 +28,7 @@ export const queryKeys = {
   },
   members: {
     all: ['members'] as const,
+    expiringAll: ['members', 'expiring'] as const,
     expiring: (filters?: Record<string, any>) => [...queryKeys.members.all, 'expiring', filters] as const,
   },
   events: {

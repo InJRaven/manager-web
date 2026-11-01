@@ -120,11 +120,17 @@ export function getInviteStatusConfig(status: string): {
 export function getCanvaRoleConfig(role: string): { label: string; badge: string } {
   switch (role) {
     case 'B':
-      return { label: 'Thành viên (Brand Designer)', badge: 'B' };
+    case 'MEMBER':
+      return { label: 'Thành viên (Member)', badge: 'B' };
     case 'C':
-      return { label: 'Thành viên (Member)', badge: 'C' };
+    case 'DESIGNER':
+      return { label: 'Thành viên (Brand Designer)', badge: 'C' };
+    case 'ADMIN':
     case 'Admin':
       return { label: 'Quản trị viên (Admin)', badge: 'Admin' };
+    case 'OWNER':
+    case 'A':
+      return { label: 'Chủ sở hữu (Owner)', badge: 'Owner' };
     default:
       return { label: role, badge: role };
   }

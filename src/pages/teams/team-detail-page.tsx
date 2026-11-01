@@ -10,7 +10,7 @@ import {
   useDeletePendingInviteMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { RosterMember } from '@/schemas/canva.schemas';
+import { CanvaRole, RosterMember } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -22,7 +22,14 @@ import {
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTable, CardFooter, CardContent } from '@/components/ui/card';
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -59,7 +66,6 @@ import {
   UserPlus,
   Trash2,
   Calendar,
-  Clock,
   RefreshCw,
   Search,
   AlertTriangle,
@@ -101,7 +107,7 @@ export function TeamDetailPage() {
   // Invite Modal
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteRole, setInviteRole] = useState<'B' | 'C'>('C');
+  const [inviteRole, setInviteRole] = useState<CanvaRole>('B');
   const [inviteDays, setInviteDays] = useState('30');
 
   // Edit Expiration Modal
@@ -116,8 +122,8 @@ export function TeamDetailPage() {
   const [pendingDeleteEmail, setPendingDeleteEmail] = useState<string | null>(null);
 
   // Filtered members
-  const members = rosterData?.members || [];
-  const pendingInvites = rosterData?.pending_invites || [];
+  const members = useMemo(() => rosterData?.members ?? [], [rosterData]);
+  const pendingInvites = rosterData?.pending ?? [];
 
   const filteredMembers = useMemo(() => {
     return members.filter((m) =>
@@ -138,10 +144,10 @@ export function TeamDetailPage() {
         ),
       },
       {
-        accessorKey: 'canva_role',
+        accessorKey: 'role',
         header: 'Vai trò Canva',
         cell: ({ row }) => {
-          const cfg = getCanvaRoleConfig(row.original.canva_role || 'C');
+          const cfg = getCanvaRoleConfig(row.original.role || '-');
           return (
             <Badge variant="outline" className="font-mono text-xs">
               {cfg.label}
@@ -154,19 +160,19 @@ export function TeamDetailPage() {
         header: 'Ngày tham gia',
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
-            {formatDateTime(row.original.joined_at)}
+            {formatDateTime(row.original.joined_at ?? row.original.first_seen_at)}
           </span>
         ),
       },
       {
-        accessorKey: 'expires_at',
+        accessorKey: 'membership_expires_at',
         header: 'Hạn sử dụng',
         cell: ({ row }) => {
-          const rem = getDaysRemaining(row.original.expires_at);
+          const rem = getDaysRemaining(row.original.membership_expires_at);
           return (
             <div className="space-y-0.5">
               <div className="text-xs font-medium text-foreground">
-                {formatDateTime(row.original.expires_at)}
+                {formatDateTime(row.original.membership_expires_at)}
               </div>
               <Badge
                 variant={rem.isExpired ? 'destructive' : rem.isNear ? 'warning' : 'outline'}
@@ -257,7 +263,6 @@ export function TeamDetailPage() {
     e.preventDefault();
     if (!editExpTarget) return;
 
-    // Calculate new expiration date
     const d = new Date();
     d.setDate(d.getDate() + (Number(newExpDays) || 30));
     const iso = d.toISOString();
@@ -277,33 +282,29 @@ export function TeamDetailPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Back button and team info */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b">
-        <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/teams">
-              <ArrowLeft className="size-4 mr-1" />
-              Danh sách Team
-            </Link>
-          </Button>
-
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-              {currentTeam?.name || `Team #${teamId}`}
-              {currentTeam && (
-                <Badge variant="outline" className="text-xs font-mono">
-                  {currentTeam.pool}
-                </Badge>
-              )}
-            </h1>
-            <p className="text-xs text-muted-foreground font-mono">
-              ID: {currentTeam?.team_id}
-            </p>
+    <div className="flex flex-col gap-5">
+      {/* Toolbar */}
+      <Toolbar>
+        <ToolbarHeading>
+          <div className="flex items-center gap-3">
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/teams">
+                <ArrowLeft className="size-4 mr-1" />
+                Quay lại
+              </Link>
+            </Button>
+            <div>
+              <ToolbarPageTitle
+                text={currentTeam?.team_name || rosterData?.team_name || `Team #${teamId}`}
+              />
+              <ToolbarDescription>
+                Canva ID: <span className="font-mono">{currentTeam?.external_team_id ?? '-'}</span> • Pool:{' '}
+                {currentTeam?.pool ?? '-'}
+              </ToolbarDescription>
+            </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+        </ToolbarHeading>
+        <ToolbarActions>
           <Button
             variant="outline"
             size="sm"
@@ -357,14 +358,16 @@ export function TeamDetailPage() {
               </Button>
             </>
           )}
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* Team Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <Card className="shadow-xs p-4 space-y-1">
           <div className="text-xs text-muted-foreground">Thành viên hiện tại</div>
-          <div className="text-2xl font-bold">{members.length} / {currentTeam?.max_seats || 500}</div>
+          <div className="text-2xl font-bold">
+            {members.length} / {currentTeam?.capacity ?? '-'}
+          </div>
         </Card>
         <Card className="shadow-xs p-4 space-y-1">
           <div className="text-xs text-muted-foreground">Lời mời đang chờ</div>
@@ -373,94 +376,105 @@ export function TeamDetailPage() {
         <Card className="shadow-xs p-4 space-y-1">
           <div className="text-xs text-muted-foreground">Trạng thái sức khoẻ</div>
           <Badge
-            variant={currentTeam?.health === 'healthy' ? 'success' : 'warning'}
+            variant={currentTeam?.health === 'ok' ? 'success' : 'warning'}
             className="capitalize mt-1"
           >
-            {currentTeam?.health || 'healthy'}
+            {currentTeam?.health || '-'}
           </Badge>
         </Card>
         <Card className="shadow-xs p-4 space-y-1">
           <div className="text-xs text-muted-foreground">Lần quét cuối</div>
           <div className="text-xs font-medium text-foreground mt-2">
-            {formatRelativeTime(currentTeam?.last_scanned_at)}
+            {formatRelativeTime(rosterData?.synced_at ?? currentTeam?.profile_synced_at)}
           </div>
         </Card>
       </div>
 
       {/* Tabs: Roster vs Pending */}
       <Tabs defaultValue="roster" className="space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <TabsList>
-            <TabsTrigger value="roster">
-              Thành viên ({members.length})
-            </TabsTrigger>
-            <TabsTrigger value="pending">
-              Lời mời đang chờ ({pendingInvites.length})
-            </TabsTrigger>
-          </TabsList>
-
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-            <Input
-              placeholder="Tìm theo email thành viên..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 h-9"
-            />
-          </div>
-        </div>
+        <TabsList>
+          <TabsTrigger value="roster">
+            Thành viên ({members.length})
+          </TabsTrigger>
+          <TabsTrigger value="pending">
+            Lời mời đang chờ ({pendingInvites.length})
+          </TabsTrigger>
+        </TabsList>
 
         {/* Tab 1: Roster */}
         <TabsContent value="roster" className="space-y-4">
-          <div className="rounded-md border bg-card">
-            <DataGrid table={table} recordCount={filteredMembers.length} isLoading={rosterLoading}>
-              <DataGridTable />
-              <DataGridPagination />
-            </DataGrid>
-          </div>
+          <DataGrid table={table} recordCount={filteredMembers.length} isLoading={rosterLoading}>
+            <Card className="border border-border shadow-xs">
+              <CardHeader className="py-4 px-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="relative w-full sm:w-80">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Tìm theo email thành viên..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    className="pl-9 h-9 text-xs"
+                  />
+                </div>
+                <div className="text-xs text-muted-foreground font-medium">
+                  Tổng số: <strong className="text-foreground">{filteredMembers.length}</strong> thành viên
+                </div>
+              </CardHeader>
+
+              <CardTable>
+                <DataGridTable />
+              </CardTable>
+
+              <CardFooter className="py-3 px-6 border-t border-border">
+                <DataGridPagination />
+              </CardFooter>
+            </Card>
+          </DataGrid>
         </TabsContent>
 
         {/* Tab 2: Pending Invites */}
         <TabsContent value="pending" className="space-y-4">
-          <div className="rounded-md border bg-card">
-            {pendingInvites.length === 0 ? (
-              <div className="p-8 text-center text-sm text-muted-foreground">
-                Không có lời mời nào đang chờ duyệt trong team này.
-              </div>
-            ) : (
-              <div className="divide-y text-sm">
-                {pendingInvites.map((p, idx) => (
-                  <div
-                    key={`${p.email}-${idx}`}
-                    className="p-4 flex items-center justify-between gap-3 hover:bg-muted/40 transition-colors"
-                  >
-                    <div>
-                      <div className="font-medium text-foreground">
-                        {maskEmail(p.email, canRevealEmail)}
+          <Card className="border border-border shadow-xs">
+            <CardHeader className="py-4 px-6 border-b border-border">
+              <h3 className="text-sm font-semibold">Danh sách lời mời chưa chấp nhận</h3>
+            </CardHeader>
+            <CardContent className="p-0">
+              {pendingInvites.length === 0 ? (
+                <div className="p-8 text-center text-sm text-muted-foreground">
+                  Không có lời mời nào đang chờ duyệt trong team này.
+                </div>
+              ) : (
+                <div className="divide-y text-sm">
+                  {pendingInvites.map((p, idx) => (
+                    <div
+                      key={`${p.email}-${idx}`}
+                      className="p-4 flex items-center justify-between gap-3 hover:bg-muted/40 transition-colors"
+                    >
+                      <div>
+                        <div className="font-medium text-foreground">
+                          {maskEmail(p.email, canRevealEmail)}
+                        </div>
+                        <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                          <span>Vai trò: {p.role ? getCanvaRoleConfig(p.role).label : '-'}</span>
+                        </div>
                       </div>
-                      <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-                        <span>Gửi lúc: {formatDateTime(p.sent_at)}</span>
-                        <span>•</span>
-                        <span>Hết hạn mời: {formatDateTime(p.expires_at)}</span>
-                      </div>
-                    </div>
 
-                    {canMutate && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 h-8"
-                        onClick={() => setPendingDeleteEmail(p.email)}
-                      >
-                        <Trash2 className="size-3.5 mr-1" />
-                        Xoá lời mời
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                      {canMutate && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="text-rose-500 hover:text-rose-600 hover:bg-rose-50 h-8"
+                          onClick={() => setPendingDeleteEmail(p.email)}
+                        >
+                          <Trash2 className="size-3.5 mr-1" />
+                          Xoá lời mời
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
@@ -493,14 +507,14 @@ export function TeamDetailPage() {
                   <Label>Vai trò trên Canva</Label>
                   <Select
                     value={inviteRole}
-                    onValueChange={(v) => setInviteRole(v as 'B' | 'C')}
+                    onValueChange={(v) => setInviteRole(v as CanvaRole)}
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="C">Member (C)</SelectItem>
-                      <SelectItem value="B">Brand Designer (B)</SelectItem>
+                      <SelectItem value="B">Member (B)</SelectItem>
+                      <SelectItem value="C">Brand Designer (C)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -624,6 +638,7 @@ export function TeamDetailPage() {
                   removeMemberMutation.mutate({
                     teamId,
                     email: removeTarget.email,
+                    userId: removeTarget.user_id ?? undefined,
                   });
                   setRemoveTarget(null);
                 }
@@ -669,4 +684,3 @@ export function TeamDetailPage() {
     </div>
   );
 }
-

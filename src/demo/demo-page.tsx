@@ -24,12 +24,12 @@ export function DemoPage() {
   const navigate = useNavigate();
 
   const displayName =
-    profile?.full_name ||
-    user?.user_metadata?.full_name ||
+    profile?.fullName ||
+    user?.fullName ||
     user?.email?.split('@')[0] ||
     'Người dùng';
   const displayEmail = user?.email || 'N/A';
-  const roleName = profile?.role_name || profile?.role || 'User';
+  const roleName = user?.role || 'User';
 
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8 max-w-5xl space-y-6">

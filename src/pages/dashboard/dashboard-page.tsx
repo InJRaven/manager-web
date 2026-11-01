@@ -15,6 +15,13 @@ import {
 import { useCanvaEventStream } from '@/hooks/use-canva-event-stream';
 import { usePermission } from '@/hooks/use-permission';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -78,17 +85,16 @@ export function DashboardPage() {
   const totalSessions = health?.sessions?.total ?? 0;
 
   return (
-    <div className="space-y-6">
-      {/* Top Header & Actions */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Bảng Điều Khiển Hệ Thống</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="flex flex-col gap-5">
+      {/* Toolbar */}
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarPageTitle text="Bảng Điều Khiển Hệ Thống" />
+          <ToolbarDescription>
             Theo dõi trạng thái thời gian thực của các tài khoản, team và đơn cấp ghế Canva Pro.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+          </ToolbarDescription>
+        </ToolbarHeading>
+        <ToolbarActions>
           <Button
             variant="outline"
             size="sm"
@@ -122,8 +128,8 @@ export function DashboardPage() {
               </Button>
             </>
           )}
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -442,4 +448,3 @@ export function DashboardPage() {
     </div>
   );
 }
-

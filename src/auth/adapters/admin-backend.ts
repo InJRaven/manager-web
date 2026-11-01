@@ -1,5 +1,10 @@
 import { apiClient } from '@/api/client';
-import { User } from '@/schemas/auth.schemas';
+import {
+  Me,
+  MeSchema,
+  TelegramLinkCode,
+  TelegramLinkCodeSchema,
+} from '@/schemas/auth.schemas';
 
 export interface LoginParams {
   username: string;
@@ -28,36 +33,33 @@ export const adminAuthApi = {
     await apiClient.post('/auth/logout');
   },
 
-  getMe: async (): Promise<User> => {
+  getMe: async (): Promise<Me> => {
     const res = await apiClient.get('/auth/me');
-    return res.data;
+    return MeSchema.parse(res.data);
   },
 
   changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
     await apiClient.post('/auth/change-password', {
-      current_password: currentPassword,
+      old_password: currentPassword,
       new_password: newPassword,
     });
   },
 
-  setup2fa: async () => {
+  // BE TwoFactorSetupResponse: the secret is stored server-side on setup.
+  setup2fa: async (): Promise<{ secret: string; otpauth_uri: string }> => {
     const res = await apiClient.post('/auth/2fa/setup');
     return res.data;
   },
 
-  verify2fa: async (secret: string, code: string) => {
-    const res = await apiClient.post('/auth/2fa/verify', { code }, { params: { secret } });
+  // BE TwoFactorVerifyRequest is `{ code }` only.
+  verify2fa: async (code: string) => {
+    const res = await apiClient.post('/auth/2fa/verify', { code });
     return res.data;
   },
 
-  disable2fa: async () => {
-    const res = await apiClient.post('/auth/2fa/disable');
-    return res.data;
-  },
-
-  createTelegramLinkCode: async () => {
-    const res = await apiClient.post('/auth/telegram-link');
-    return res.data;
+  createTelegramLinkCode: async (): Promise<TelegramLinkCode> => {
+    const res = await apiClient.post('/telegram/link-code');
+    return TelegramLinkCodeSchema.parse(res.data);
   },
 };
 

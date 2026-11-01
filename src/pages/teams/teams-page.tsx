@@ -7,7 +7,7 @@ import {
   useCreateManualTeamMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { CanvaTeam } from '@/schemas/canva.schemas';
+import { CanvaTeam, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -19,6 +19,19 @@ import {
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import {
+  Card,
+  CardHeader,
+  CardTable,
+  CardFooter,
+} from '@/components/ui/card';
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -56,7 +69,6 @@ import {
   Play,
   Pause,
   Scan,
-  Users,
   Eye,
 } from 'lucide-react';
 import { formatRelativeTime } from '@/lib/canva-utils';
@@ -79,7 +91,7 @@ export function TeamsPage() {
   // Modals state
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [newTeamName, setNewTeamName] = useState('');
-  const [newTeamPool, setNewTeamPool] = useState<'PRO' | 'EDU'>('PRO');
+  const [newTeamPool, setNewTeamPool] = useState<Pool>(DEFAULT_POOL);
   const [newTeamCanvaId, setNewTeamCanvaId] = useState('');
   const [newTeamSessionId, setNewTeamSessionId] = useState('1');
 
@@ -88,19 +100,20 @@ export function TeamsPage() {
 
   // Filtered data
   const filteredTeams = useMemo(() => {
+    const q = search.toLowerCase();
     return teams.filter((team) => {
       const matchSearch =
-        team.name.toLowerCase().includes(search.toLowerCase()) ||
-        team.team_id.toLowerCase().includes(search.toLowerCase()) ||
+        (team.team_name ?? '').toLowerCase().includes(q) ||
+        (team.external_team_id ?? '').toLowerCase().includes(q) ||
         String(team.id).includes(search);
 
       const matchPool = selectedPool === 'all' || team.pool === selectedPool;
 
       const matchStatus =
         statusFilter === 'all' ||
-        (statusFilter === 'active' && !team.ops_paused && team.health === 'healthy') ||
+        (statusFilter === 'active' && !team.ops_paused && team.health === 'ok') ||
         (statusFilter === 'paused' && team.ops_paused) ||
-        (statusFilter === 'unhealthy' && team.health !== 'healthy');
+        (statusFilter === 'unhealthy' && team.health !== 'ok');
 
       return matchSearch && matchPool && matchStatus;
     });
@@ -110,7 +123,7 @@ export function TeamsPage() {
   const columns = useMemo<ColumnDef<CanvaTeam>[]>(
     () => [
       {
-        accessorKey: 'name',
+        accessorKey: 'team_name',
         header: 'Tên Team & ID',
         cell: ({ row }) => {
           const team = row.original;
@@ -120,10 +133,10 @@ export function TeamsPage() {
                 to={`/teams/${team.id}`}
                 className="font-semibold text-primary hover:underline flex items-center gap-1.5"
               >
-                {team.name}
+                {team.team_name ?? `Team #${team.id}`}
               </Link>
               <div className="text-xs text-muted-foreground font-mono">
-                ID #{team.id} • Canva: {team.team_id.slice(0, 12)}...
+                ID #{team.id} • Canva: {team.external_team_id ?? '-'}
               </div>
             </div>
           );
@@ -143,9 +156,9 @@ export function TeamsPage() {
         header: 'Dung lượng ghế',
         cell: ({ row }) => {
           const team = row.original;
-          const max = team.max_seats || 500;
-          const used = team.member_count;
-          const percent = Math.min(100, Math.round((used / max) * 100));
+          const max = team.capacity ?? 0;
+          const used = team.members_count;
+          const percent = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
 
           return (
             <div className="w-36 space-y-1">
@@ -167,7 +180,7 @@ export function TeamsPage() {
         cell: ({ row }) => {
           const health = row.original.health;
           const variant =
-            health === 'healthy'
+            health === 'ok'
               ? 'success'
               : health === 'degraded'
               ? 'warning'
@@ -193,11 +206,11 @@ export function TeamsPage() {
         },
       },
       {
-        accessorKey: 'last_scanned_at',
+        accessorKey: 'profile_synced_at',
         header: 'Quét gần nhất',
         cell: ({ row }) => (
           <span className="text-xs text-muted-foreground">
-            {formatRelativeTime(row.original.last_scanned_at)}
+            {formatRelativeTime(row.original.profile_synced_at)}
           </span>
         ),
       },
@@ -267,14 +280,17 @@ export function TeamsPage() {
 
   const handleCreateTeamSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTeamName.trim() || !newTeamCanvaId.trim()) return;
+    const accountId = Number(newTeamSessionId);
+    if (!newTeamName.trim() || !newTeamCanvaId.trim() || !accountId) return;
 
     createTeamMutation.mutate(
       {
-        name: newTeamName.trim(),
+        account_id: accountId,
+        external_team_id: newTeamCanvaId.trim(),
+        team_name: newTeamName.trim(),
         pool: newTeamPool,
-        team_id: newTeamCanvaId.trim(),
-        session_id: Number(newTeamSessionId) || 1,
+        capacity_detected: 50,
+        sheet_enabled: true,
       },
       {
         onSuccess: () => {
@@ -287,17 +303,16 @@ export function TeamsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2 border-b">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Quản Lý Team Canva</h1>
-          <p className="text-sm text-muted-foreground">
+    <div className="flex flex-col gap-5">
+      {/* Metronic Standard Toolbar */}
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarPageTitle text="Quản Lý Team Canva" />
+          <ToolbarDescription>
             Danh sách tất cả các nhóm Canva Pro dùng để gán ghế và theo dõi hạn sử dụng.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+          </ToolbarDescription>
+        </ToolbarHeading>
+        <ToolbarActions>
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
             <RefreshCw className={`size-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
             Làm mới
@@ -321,52 +336,65 @@ export function TeamsPage() {
               Thêm Team
             </Button>
           )}
-        </div>
-      </div>
+        </ToolbarActions>
+      </Toolbar>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-          <Input
-            placeholder="Tìm theo tên team hoặc Canva ID..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+      {/* Metronic Card with DataGrid */}
+      <DataGrid table={table} recordCount={filteredTeams.length} isLoading={isLoading}>
+        <Card className="border border-border shadow-xs">
+          <CardHeader className="py-4 px-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative w-full sm:w-72">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+                <Input
+                  placeholder="Tìm theo tên team hoặc Canva ID..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="pl-9 h-9 text-xs"
+                />
+              </div>
 
-        <Select value={selectedPool} onValueChange={setSelectedPool}>
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Chọn Pool" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả Pool</SelectItem>
-            <SelectItem value="PRO">Pool PRO</SelectItem>
-            <SelectItem value="EDU">Pool EDU</SelectItem>
-          </SelectContent>
-        </Select>
+              <Select value={selectedPool} onValueChange={setSelectedPool}>
+                <SelectTrigger className="w-[130px] h-9 text-xs">
+                  <SelectValue placeholder="Chọn Pool" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả Pool</SelectItem>
+                  {POOLS.map((p) => (
+                    <SelectItem key={p} value={p}>
+                      Pool {p}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-[160px]">
-            <SelectValue placeholder="Trạng thái" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Tất cả trạng thái</SelectItem>
-            <SelectItem value="active">Đang mở bán</SelectItem>
-            <SelectItem value="paused">Đã tạm dừng</SelectItem>
-            <SelectItem value="unhealthy">Có lỗi (Unhealthy)</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[150px] h-9 text-xs">
+                  <SelectValue placeholder="Trạng thái" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả trạng thái</SelectItem>
+                  <SelectItem value="active">Đang mở bán</SelectItem>
+                  <SelectItem value="paused">Đã tạm dừng</SelectItem>
+                  <SelectItem value="unhealthy">Có lỗi (Unhealthy)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-      {/* Teams DataGrid */}
-      <div className="rounded-md border bg-card">
-        <DataGrid table={table} recordCount={filteredTeams.length} isLoading={isLoading}>
-          <DataGridTable />
-          <DataGridPagination />
-        </DataGrid>
-      </div>
+            <div className="text-xs text-muted-foreground font-medium">
+              Tổng số: <strong className="text-foreground">{filteredTeams.length}</strong> teams
+            </div>
+          </CardHeader>
+
+          <CardTable>
+            <DataGridTable />
+          </CardTable>
+
+          <CardFooter className="py-3 px-6 border-t border-border">
+            <DataGridPagination />
+          </CardFooter>
+        </Card>
+      </DataGrid>
 
       {/* Create Team Dialog */}
       <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
@@ -407,20 +435,23 @@ export function TeamsPage() {
                   <Label>Loại Pool</Label>
                   <Select
                     value={newTeamPool}
-                    onValueChange={(v) => setNewTeamPool(v as 'PRO' | 'EDU')}
+                    onValueChange={(v) => setNewTeamPool(v as Pool)}
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="PRO">PRO</SelectItem>
-                      <SelectItem value="EDU">EDU</SelectItem>
+                      {POOLS.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          {p}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="sessionId">ID Tài khoản Session</Label>
+                  <Label htmlFor="sessionId">ID Tài khoản Canva (account_id)</Label>
                   <Input
                     id="sessionId"
                     type="number"
@@ -459,8 +490,8 @@ export function TeamsPage() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pauseTarget?.pause
-                ? `Hệ thống sẽ không tự động gán đơn mới vào "${pauseTarget?.team.name}". Các thành viên hiện tại vẫn giữ nguyên.`
-                : `Hệ thống sẽ tiếp tục cấp ghế cho đơn hàng mới vào "${pauseTarget?.team.name}".`}
+                ? `Hệ thống sẽ không tự động gán đơn mới vào "${pauseTarget?.team.team_name ?? ''}". Các thành viên hiện tại vẫn giữ nguyên.`
+                : `Hệ thống sẽ tiếp tục cấp ghế cho đơn hàng mới vào "${pauseTarget?.team.team_name ?? ''}".`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -484,4 +515,3 @@ export function TeamsPage() {
     </div>
   );
 }
-

@@ -1,17 +1,38 @@
 import { z } from 'zod';
 import { UserRoleEnum } from './canva.schemas';
 
+// BE UserListItem (GET /api/users -> { users, total }, POST/PATCH /api/users)
 export const UserSchema = z.object({
   id: z.number(),
   username: z.string(),
   role: UserRoleEnum,
   is_active: z.boolean(),
-  telegram_user_id: z.number().nullable().optional(),
-  has_totp: z.boolean().default(false),
+  totp_enabled: z.boolean(),
   created_at: z.string(),
-  last_login_at: z.string().nullable().optional(),
+  last_login_at: z.string().nullable(),
+  telegram_linked: z.boolean(),
 });
 export type User = z.infer<typeof UserSchema>;
+
+export const UserListResponseSchema = z.object({
+  users: z.array(UserSchema),
+  total: z.number(),
+});
+
+// BE UserProfileResponse (GET /api/auth/me)
+export const MeSchema = z.object({
+  id: z.number(),
+  username: z.string(),
+  role: z.string(),
+  permissions: z.array(z.string()),
+  totp_enabled: z.boolean(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+  last_login_at: z.string().nullable(),
+  telegram_linked: z.boolean(),
+  telegram_username: z.string().nullable(),
+});
+export type Me = z.infer<typeof MeSchema>;
 
 export const LoginSchema = z.object({
   username: z.string().min(1, 'Vui lòng nhập tên đăng nhập'),
@@ -39,18 +60,34 @@ export const CreateUserFormSchema = z.object({
 });
 export type CreateUserFormValues = z.infer<typeof CreateUserFormSchema>;
 
+// BE AuditLogItem (GET /api/audit -> { items, total, page, page_size })
 export const AuditLogSchema = z.object({
   id: z.number(),
-  user_id: z.number().nullable().optional(),
-  username: z.string().nullable().optional(),
+  user_id: z.number().nullable(),
+  username: z.string().nullable(),
   channel: z.string(),
   action: z.string(),
-  target: z.string().nullable().optional(),
-  payload: z.string(),
+  target: z.string().nullable(),
+  payload_masked: z.string().nullable(),
   result: z.string(),
-  error_detail: z.string().nullable().optional(),
-  ip_address: z.string().nullable().optional(),
+  ip: z.string().nullable(),
   created_at: z.string(),
 });
 export type AuditLog = z.infer<typeof AuditLogSchema>;
+
+export const AuditListResponseSchema = z.object({
+  items: z.array(AuditLogSchema),
+  total: z.number(),
+  page: z.number(),
+  page_size: z.number(),
+});
+export type AuditListResponse = z.infer<typeof AuditListResponseSchema>;
+
+// BE TelegramLinkCodeResponse (POST /api/telegram/link-code)
+export const TelegramLinkCodeSchema = z.object({
+  code: z.string(),
+  expires_at: z.string(),
+  expires_in_seconds: z.number(),
+});
+export type TelegramLinkCode = z.infer<typeof TelegramLinkCodeSchema>;
 

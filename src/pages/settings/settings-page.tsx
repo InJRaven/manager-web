@@ -11,16 +11,21 @@ import { User, AuditLog } from '@/schemas/auth.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
-  getFilteredRowModel,
   getPaginationRowModel,
-  getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardTable, CardFooter } from '@/components/ui/card';
+import {
+  Toolbar,
+  ToolbarActions,
+  ToolbarDescription,
+  ToolbarHeading,
+  ToolbarPageTitle,
+} from '@/partials/common/toolbar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -33,16 +38,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -51,9 +46,7 @@ import {
 } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import {
-  KeyRound,
   Shield,
-  Users,
   Send,
   Plus,
   RefreshCw,
@@ -366,14 +359,16 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="pb-2 border-b">
-        <h1 className="text-2xl font-bold tracking-tight">Cài Đặt & Quản Trị Hệ Thống</h1>
-        <p className="text-sm text-muted-foreground">
-          Quản lý tài khoản quản trị viên, nhật ký thao tác audit, liên kết bot Telegram và bảo mật.
-        </p>
-      </div>
+    <div className="flex flex-col gap-5">
+      {/* Toolbar */}
+      <Toolbar>
+        <ToolbarHeading>
+          <ToolbarPageTitle text="Cài Đặt & Quản Trị Hệ Thống" />
+          <ToolbarDescription>
+            Quản lý tài khoản quản trị viên, nhật ký thao tác audit, liên kết bot Telegram và bảo mật cá nhân.
+          </ToolbarDescription>
+        </ToolbarHeading>
+      </Toolbar>
 
       <Tabs defaultValue="profile" className="space-y-6">
         <TabsList className="grid grid-cols-2 sm:grid-cols-4 w-full sm:w-auto">
@@ -568,69 +563,79 @@ export function SettingsPage() {
         {/* Tab 3: Users Management (Owner Only) */}
         {isOwner && (
           <TabsContent value="users" className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-lg font-semibold">Danh Sách Quản Trị Viên</h3>
-                <p className="text-xs text-muted-foreground">
-                  Phân quyền vận hành: Owner (toàn quyền), Operator (thao tác), Viewer (chỉ xem).
-                </p>
-              </div>
+            <DataGrid table={usersTable} recordCount={users.length} isLoading={usersLoading}>
+              <Card className="border border-border shadow-xs">
+                <CardHeader className="py-4 px-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold">Danh Sách Quản Trị Viên</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Phân quyền: Owner (toàn quyền), Operator (thao tác), Viewer (chỉ xem).
+                    </p>
+                  </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => refetchUsers()}
-                  disabled={usersLoading}
-                >
-                  <RefreshCw className={`size-4 mr-1.5 ${usersLoading ? 'animate-spin' : ''}`} />
-                  Làm mới
-                </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => refetchUsers()}
+                      disabled={usersLoading}
+                    >
+                      <RefreshCw className={`size-4 mr-1.5 ${usersLoading ? 'animate-spin' : ''}`} />
+                      Làm mới
+                    </Button>
 
-                <Button size="sm" onClick={() => setCreateUserOpen(true)}>
-                  <Plus className="size-4 mr-1.5" />
-                  Thêm Người Dùng
-                </Button>
-              </div>
-            </div>
+                    <Button size="sm" onClick={() => setCreateUserOpen(true)}>
+                      <Plus className="size-4 mr-1.5" />
+                      Thêm Người Dùng
+                    </Button>
+                  </div>
+                </CardHeader>
 
-            <div className="rounded-md border bg-card">
-              <DataGrid table={usersTable} recordCount={users.length} isLoading={usersLoading}>
-                <DataGridTable />
-                <DataGridPagination />
-              </DataGrid>
-            </div>
+                <CardTable>
+                  <DataGridTable />
+                </CardTable>
+
+                <CardFooter className="py-3 px-6 border-t border-border">
+                  <DataGridPagination />
+                </CardFooter>
+              </Card>
+            </DataGrid>
           </TabsContent>
         )}
 
         {/* Tab 4: Audit Logs (Owner Only) */}
         {isOwner && (
           <TabsContent value="audit" className="space-y-4">
-            <div className="flex justify-between items-center">
-              <div>
-                <h3 className="text-lg font-semibold">Nhật Ký Thao Tác (Audit Logs)</h3>
-                <p className="text-xs text-muted-foreground">
-                  Ghi nhận mọi hành động thay đổi dữ liệu của quản trị viên và bot Telegram.
-                </p>
-              </div>
+            <DataGrid table={auditTable} recordCount={auditLogs.length} isLoading={auditLoading}>
+              <Card className="border border-border shadow-xs">
+                <CardHeader className="py-4 px-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h3 className="text-sm font-semibold">Nhật Ký Thao Tác (Audit Logs)</h3>
+                    <p className="text-xs text-muted-foreground">
+                      Ghi nhận mọi hành động thay đổi dữ liệu của quản trị viên và bot Telegram.
+                    </p>
+                  </div>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => refetchAudit()}
-                disabled={auditLoading}
-              >
-                <RefreshCw className={`size-4 mr-1.5 ${auditLoading ? 'animate-spin' : ''}`} />
-                Làm mới
-              </Button>
-            </div>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => refetchAudit()}
+                    disabled={auditLoading}
+                  >
+                    <RefreshCw className={`size-4 mr-1.5 ${auditLoading ? 'animate-spin' : ''}`} />
+                    Làm mới
+                  </Button>
+                </CardHeader>
 
-            <div className="rounded-md border bg-card">
-              <DataGrid table={auditTable} recordCount={auditLogs.length} isLoading={auditLoading}>
-                <DataGridTable />
-                <DataGridPagination />
-              </DataGrid>
-            </div>
+                <CardTable>
+                  <DataGridTable />
+                </CardTable>
+
+                <CardFooter className="py-3 px-6 border-t border-border">
+                  <DataGridPagination />
+                </CardFooter>
+              </Card>
+            </DataGrid>
           </TabsContent>
         )}
       </Tabs>
@@ -739,4 +744,3 @@ export function SettingsPage() {
     </div>
   );
 }
-
