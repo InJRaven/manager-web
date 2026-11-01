@@ -79,11 +79,6 @@ export const MENU_SIDEBAR: MenuConfig = [
     heading: 'QUẢN TRỊ HỆ THỐNG',
   },
   {
-    title: 'Tài khoản Canva',
-    icon: 'keen:duotone:key',
-    path: '/accounts',
-  },
-  {
     title: 'Nhật ký sự kiện',
     icon: 'keen:duotone:chart-line-star',
     path: '/events',

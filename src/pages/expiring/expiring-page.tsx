@@ -109,7 +109,7 @@ export function ExpiringPage() {
           const m = row.original;
           return (
             <Link
-              to={`/teams/${m.team_id}`}
+              to={`/teams?teamId=${m.team_id}`}
               className="font-mono text-xs text-primary hover:underline font-semibold"
             >
               {m.team_name ?? `Team #${m.team_id}`}
