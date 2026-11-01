@@ -238,26 +238,43 @@ export function useRemoveTeamMemberMutation() {
   });
 }
 
+export type MemberExpirationChange =
+  | { mode: 'from_joined'; days: number }
+  | { mode: 'extend'; days: number }
+  | { mode: 'date'; expiresAt: string }
+  | { mode: 'unlimited' };
+
 export function useUpdateMemberExpirationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
+    // BE MemberExpirationUpdateRequest: exactly one of subscription_days (from
+    // joined_at when from_joined_at), extend_days, expires_at, unlimited.
     mutationFn: async ({
       teamId,
       email,
-      expiresAt,
+      change,
     }: {
       teamId: string | number;
       email: string;
-      expiresAt: string;
+      change: MemberExpirationChange;
+      silent?: boolean;
     }) => {
+      const body =
+        change.mode === 'from_joined'
+          ? { subscription_days: change.days, from_joined_at: true }
+          : change.mode === 'extend'
+            ? { extend_days: change.days }
+            : change.mode === 'date'
+              ? { expires_at: change.expiresAt }
+              : { unlimited: true };
       const res = await apiClient.post(`/canva/teams/${teamId}/members/expiration`, {
         email,
-        expires_at: expiresAt,
+        ...body,
       });
       return res.data;
     },
-    onSuccess: (_, { teamId }) => {
-      toast.success('Đã cập nhật thời hạn thành công!');
+    onSuccess: (_, { teamId, silent }) => {
+      if (!silent) toast.success('Đã cập nhật thời hạn thành công!');
       queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.members.expiringAll });
     },

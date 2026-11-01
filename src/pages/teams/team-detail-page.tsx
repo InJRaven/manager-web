@@ -8,7 +8,9 @@ import {
   useRemoveTeamMemberMutation,
   useUpdateMemberExpirationMutation,
   useDeletePendingInviteMutation,
+  type MemberExpirationChange,
 } from '@/queries/canva.mutations';
+import { toast } from 'sonner';
 import { usePermission } from '@/hooks/use-permission';
 import { CanvaRole, RosterMember } from '@/schemas/canva.schemas';
 import {
@@ -80,6 +82,18 @@ import {
   getCanvaRoleConfig,
 } from '@/lib/canva-utils';
 
+type ExpMode = MemberExpirationChange['mode'];
+
+const EXP_DAY_PRESETS = [
+  { value: '30', label: '30 ngày (1 tháng)' },
+  { value: '90', label: '90 ngày (3 tháng)' },
+  { value: '180', label: '180 ngày (6 tháng)' },
+  { value: '365', label: '365 ngày (1 năm)' },
+  { value: '730', label: '730 ngày (2 năm)' },
+];
+
+const STAFF_ROLES = ['OWNER', 'ADMIN', 'A'];
+
 export function TeamDetailPage() {
   const { id } = useParams<{ id: string }>();
   const teamId = Number(id);
@@ -112,7 +126,15 @@ export function TeamDetailPage() {
 
   // Edit Expiration Modal
   const [editExpTarget, setEditExpTarget] = useState<RosterMember | null>(null);
-  const [newExpDays, setNewExpDays] = useState('30');
+  const [expMode, setExpMode] = useState<ExpMode>('from_joined');
+  const [newExpDays, setNewExpDays] = useState('365');
+  const [newExpDate, setNewExpDate] = useState('');
+
+  // Bulk Expiration Modal
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkDays, setBulkDays] = useState('365');
+  const [bulkOnlyUnset, setBulkOnlyUnset] = useState(true);
+  const [bulkProgress, setBulkProgress] = useState<{ done: number; failed: number; total: number } | null>(null);
 
   // Remove Member Confirm
   const [removeTarget, setRemoveTarget] = useState<RosterMember | null>(null);
@@ -171,9 +193,11 @@ export function TeamDetailPage() {
           const rem = getDaysRemaining(row.original.membership_expires_at);
           return (
             <div className="space-y-0.5">
-              <div className="text-xs font-medium text-foreground">
-                {formatDateTime(row.original.membership_expires_at)}
-              </div>
+              {row.original.membership_expires_at && (
+                <div className="text-xs font-medium text-foreground">
+                  {formatDateTime(row.original.membership_expires_at)}
+                </div>
+              )}
               <Badge
                 variant={rem.isExpired ? 'destructive' : rem.isNear ? 'warning' : 'outline'}
                 className="text-[11px] font-mono"
@@ -197,14 +221,16 @@ export function TeamDetailPage() {
                 variant="outline"
                 size="sm"
                 className="h-8 px-2"
-                title="Thay đổi thời hạn"
+                title="Sửa hạn sử dụng"
                 onClick={() => {
                   setEditExpTarget(member);
-                  setNewExpDays('30');
+                  setExpMode('from_joined');
+                  setNewExpDays('365');
+                  setNewExpDate('');
                 }}
               >
                 <Calendar className="size-3.5 mr-1" />
-                Gia hạn
+                Sửa hạn
               </Button>
 
               <Button
@@ -259,26 +285,73 @@ export function TeamDetailPage() {
     );
   };
 
+  const buildExpChange = (): MemberExpirationChange | null => {
+    const days = Number(newExpDays);
+    switch (expMode) {
+      case 'from_joined':
+      case 'extend':
+        return days >= 1 ? { mode: expMode, days } : null;
+      case 'date':
+        // End of the chosen day, local time.
+        return newExpDate
+          ? { mode: 'date', expiresAt: new Date(`${newExpDate}T23:59:59`).toISOString() }
+          : null;
+      case 'unlimited':
+        return { mode: 'unlimited' };
+    }
+  };
+
   const handleUpdateExpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editExpTarget) return;
-
-    const d = new Date();
-    d.setDate(d.getDate() + (Number(newExpDays) || 30));
-    const iso = d.toISOString();
+    const change = buildExpChange();
+    if (!editExpTarget || !change) return;
 
     updateExpMutation.mutate(
-      {
-        teamId,
-        email: editExpTarget.email,
-        expiresAt: iso,
-      },
-      {
-        onSuccess: () => {
-          setEditExpTarget(null);
-        },
-      },
+      { teamId, email: editExpTarget.email, change },
+      { onSuccess: () => setEditExpTarget(null) },
     );
+  };
+
+  // Owner/Admin hold the team; never put a timer on them in bulk.
+  const bulkTargets = useMemo(
+    () =>
+      members.filter(
+        (m) =>
+          !STAFF_ROLES.includes((m.role ?? '').toUpperCase()) &&
+          (!bulkOnlyUnset || !m.membership_expires_at),
+      ),
+    [members, bulkOnlyUnset],
+  );
+
+  const handleBulkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const days = Number(bulkDays);
+    if (days < 1 || bulkTargets.length === 0) return;
+
+    const progress = { done: 0, failed: 0, total: bulkTargets.length };
+    setBulkProgress({ ...progress });
+    // Sequential: the service writes SQLite per call; keep load gentle.
+    for (const m of bulkTargets) {
+      try {
+        await updateExpMutation.mutateAsync({
+          teamId,
+          email: m.email,
+          change: { mode: 'from_joined', days },
+          silent: true,
+        });
+        progress.done += 1;
+      } catch {
+        progress.failed += 1;
+      }
+      setBulkProgress({ ...progress });
+    }
+    if (progress.failed === 0) {
+      toast.success(`Đã đặt hạn ${days} ngày cho ${progress.done} thành viên`);
+    } else {
+      toast.warning(`Xong ${progress.done}/${progress.total}, lỗi ${progress.failed} thành viên`);
+    }
+    setBulkProgress(null);
+    setBulkOpen(false);
   };
 
   return (
@@ -415,8 +488,24 @@ export function TeamDetailPage() {
                     className="pl-9 h-9 text-xs"
                   />
                 </div>
-                <div className="text-xs text-muted-foreground font-medium">
-                  Tổng số: <strong className="text-foreground">{filteredMembers.length}</strong> thành viên
+                <div className="flex items-center gap-3">
+                  <div className="text-xs text-muted-foreground font-medium">
+                    Tổng số: <strong className="text-foreground">{filteredMembers.length}</strong> thành viên
+                  </div>
+                  {canMutate && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setBulkDays('365');
+                        setBulkOnlyUnset(true);
+                        setBulkOpen(true);
+                      }}
+                    >
+                      <Calendar className="size-3.5 mr-1" />
+                      Đặt hạn hàng loạt
+                    </Button>
+                  )}
                 </div>
               </CardHeader>
 
@@ -557,29 +646,65 @@ export function TeamDetailPage() {
         <DialogContent>
           <form onSubmit={handleUpdateExpSubmit}>
             <DialogHeader>
-              <DialogTitle>Gia Hạn / Đặt Lại Thời Gian Sử Dụng</DialogTitle>
+              <DialogTitle>Sửa Hạn Sử Dụng</DialogTitle>
               <DialogDescription>
                 Thành viên: <span className="font-semibold text-foreground">{editExpTarget?.email}</span>
+                <br />
+                Ngày tham gia:{' '}
+                {formatDateTime(editExpTarget?.joined_at ?? editExpTarget?.first_seen_at)} · Hạn hiện tại:{' '}
+                {editExpTarget?.membership_expires_at
+                  ? formatDateTime(editExpTarget.membership_expires_at)
+                  : 'vô thời hạn'}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>Gia hạn thêm kể từ hôm nay</Label>
-                <Select value={newExpDays} onValueChange={setNewExpDays}>
+                <Label>Cách đặt hạn</Label>
+                <Select value={expMode} onValueChange={(v) => setExpMode(v as ExpMode)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="7">+7 ngày</SelectItem>
-                    <SelectItem value="30">+30 ngày (1 tháng)</SelectItem>
-                    <SelectItem value="60">+60 ngày (2 tháng)</SelectItem>
-                    <SelectItem value="90">+90 ngày (3 tháng)</SelectItem>
-                    <SelectItem value="180">+180 ngày (6 tháng)</SelectItem>
-                    <SelectItem value="365">+365 ngày (1 năm)</SelectItem>
+                    <SelectItem value="from_joined">Số ngày tính từ ngày tham gia</SelectItem>
+                    <SelectItem value="extend">Cộng thêm số ngày vào hạn hiện tại</SelectItem>
+                    <SelectItem value="date">Chọn ngày hết hạn cụ thể</SelectItem>
+                    <SelectItem value="unlimited">Vô thời hạn (không tự kick)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
+              {(expMode === 'from_joined' || expMode === 'extend') && (
+                <div className="space-y-2">
+                  <Label>Số ngày</Label>
+                  <Select value={newExpDays} onValueChange={setNewExpDays}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {EXP_DAY_PRESETS.map((d) => (
+                        <SelectItem key={d.value} value={d.value}>
+                          {expMode === 'extend' ? '+' : ''}
+                          {d.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              {expMode === 'date' && (
+                <div className="space-y-2">
+                  <Label htmlFor="expDate">Ngày hết hạn</Label>
+                  <Input
+                    id="expDate"
+                    type="date"
+                    value={newExpDate}
+                    onChange={(e) => setNewExpDate(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
             </div>
 
             <DialogFooter>
@@ -590,8 +715,76 @@ export function TeamDetailPage() {
               >
                 Huỷ
               </Button>
-              <Button type="submit" disabled={updateExpMutation.isPending}>
-                {updateExpMutation.isPending ? 'Đang lưu...' : 'Xác nhận gia hạn'}
+              <Button type="submit" disabled={updateExpMutation.isPending || !buildExpChange()}>
+                {updateExpMutation.isPending ? 'Đang lưu...' : 'Lưu hạn sử dụng'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Bulk Expiration Modal */}
+      <Dialog open={bulkOpen} onOpenChange={(open) => !bulkProgress && setBulkOpen(open)}>
+        <DialogContent>
+          <form onSubmit={handleBulkSubmit}>
+            <DialogHeader>
+              <DialogTitle>Đặt Hạn Hàng Loạt</DialogTitle>
+              <DialogDescription>
+                Đặt hạn tính từ <strong>ngày tham gia</strong> của từng thành viên. Bỏ qua Chủ sở hữu và
+                Quản trị viên. Thành viên đã quá hạn sẽ bị tự động kick ở lần quét kế tiếp.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Thời hạn</Label>
+                <Select value={bulkDays} onValueChange={setBulkDays} disabled={Boolean(bulkProgress)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXP_DAY_PRESETS.map((d) => (
+                      <SelectItem key={d.value} value={d.value}>
+                        {d.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={bulkOnlyUnset}
+                  onChange={(e) => setBulkOnlyUnset(e.target.checked)}
+                  disabled={Boolean(bulkProgress)}
+                />
+                Chỉ áp dụng cho thành viên chưa có hạn
+              </label>
+
+              <p className="text-sm text-muted-foreground">
+                Sẽ cập nhật <strong className="text-foreground">{bulkTargets.length}</strong> thành viên.
+              </p>
+
+              {bulkProgress && (
+                <p className="text-sm">
+                  Đang xử lý {bulkProgress.done + bulkProgress.failed}/{bulkProgress.total}
+                  {bulkProgress.failed > 0 && ` (lỗi ${bulkProgress.failed})`}…
+                </p>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={Boolean(bulkProgress)}
+                onClick={() => setBulkOpen(false)}
+              >
+                Huỷ
+              </Button>
+              <Button type="submit" disabled={Boolean(bulkProgress) || bulkTargets.length === 0}>
+                {bulkProgress ? 'Đang cập nhật...' : 'Áp dụng'}
               </Button>
             </DialogFooter>
           </form>
