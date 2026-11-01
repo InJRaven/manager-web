@@ -7,10 +7,9 @@ import {
   useSetTeamOpsPauseMutation,
   useCreateManualTeamMutation,
   useImportSessionCookieMutation,
-  usePauseAllTeamsForSessionMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { CanvaTeam, CanvaSession, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
+import { CanvaTeam, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -19,6 +18,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
+import { cn } from '@/lib/utils';
 import { DataGrid } from '@/components/ui/data-grid';
 import { DataGridTable } from '@/components/ui/data-grid-table';
 import { DataGridPagination } from '@/components/ui/data-grid-pagination';
@@ -48,6 +48,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -73,19 +80,16 @@ import {
   Play,
   Pause,
   Scan,
-  Eye,
   Key,
   Users,
-  AlertTriangle,
-  ChevronDown,
-  ChevronUp,
+  MoreHorizontal,
 } from 'lucide-react';
-import { formatRelativeTime, maskEmail } from '@/lib/canva-utils';
+import { formatRelativeTime } from '@/lib/canva-utils';
 import { TeamMembersDialog } from './components/team-members-dialog';
 
 export function TeamsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { canMutate, isOwner, canImportCookie, canRevealEmail } = usePermission();
+  const { canMutate, isOwner, canImportCookie } = usePermission();
 
   const { data: teams = [], isLoading, refetch } = useTeamsQuery();
   const { data: sessions = [] } = useSessionsQuery();
@@ -95,7 +99,6 @@ export function TeamsPage() {
   const setOpsPauseMutation = useSetTeamOpsPauseMutation();
   const createTeamMutation = useCreateManualTeamMutation();
   const importCookieMutation = useImportSessionCookieMutation();
-  const pauseAllMutation = usePauseAllTeamsForSessionMutation();
 
   // Search & Filter state
   const [search, setSearch] = useState('');
@@ -132,21 +135,6 @@ export function TeamsPage() {
 
   // Ops pause confirmation
   const [pauseTarget, setPauseTarget] = useState<{ team: CanvaTeam; pause: boolean } | null>(null);
-
-  // Pause all teams for a Canva session confirmation
-  const [pauseSessionTarget, setPauseSessionTarget] = useState<CanvaSession | null>(null);
-  const [showAccounts, setShowAccounts] = useState(true);
-
-  // Teams count per Canva account/session
-  const teamsCountByAccount = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const t of teams) {
-      if (t.account_id != null) {
-        counts.set(t.account_id, (counts.get(t.account_id) ?? 0) + 1);
-      }
-    }
-    return counts;
-  }, [teams]);
 
   // Auto-select first session if available
   useEffect(() => {
@@ -186,11 +174,11 @@ export function TeamsPage() {
           const team = row.original;
           return (
             <div
-              className="space-y-0.5 cursor-pointer group text-left select-none"
+              className="space-y-0.5 cursor-pointer group text-left select-none py-0.5"
               onClick={() => setSelectedTeamForMembers(team)}
-              title="Bấm vào để xem danh sách thành viên"
+              title="Bấm để xem toàn bộ thành viên"
             >
-              <div className="font-semibold text-primary group-hover:underline flex items-center gap-1.5">
+              <div className="font-semibold text-primary group-hover:underline flex items-center gap-1.5 text-sm">
                 <Users className="size-3.5 text-primary/70 shrink-0" />
                 <span>{team.team_name ?? `Team #${team.id}`}</span>
               </div>
@@ -203,11 +191,18 @@ export function TeamsPage() {
       },
       {
         accessorKey: 'pool',
-        header: 'Pool',
+        header: () => <div className="text-center">Pool</div>,
         cell: ({ row }) => (
-          <Badge variant="outline" className="font-semibold font-mono">
-            {row.original.pool}
-          </Badge>
+          <div className="flex justify-center">
+            <Badge
+              variant="secondary"
+              appearance="light"
+              size="sm"
+              className="font-semibold font-mono px-2"
+            >
+              {row.original.pool}
+            </Badge>
+          </div>
         ),
       },
       {
@@ -218,6 +213,7 @@ export function TeamsPage() {
           const max = team.capacity ?? 0;
           const used = team.members_count;
           const percent = max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 0;
+          const isNearFull = percent >= 90;
 
           return (
             <div className="w-36 space-y-1">
@@ -227,7 +223,7 @@ export function TeamsPage() {
               </div>
               <Progress
                 value={percent}
-                className={percent >= 90 ? 'bg-muted text-rose-500' : ''}
+                className={cn('h-1.5', isNearFull ? 'bg-muted text-rose-500' : '')}
               />
             </div>
           );
@@ -235,32 +231,58 @@ export function TeamsPage() {
       },
       {
         accessorKey: 'health',
-        header: 'Sức khoẻ',
+        header: () => <div className="text-center">Sức khoẻ</div>,
         cell: ({ row }) => {
           const health = row.original.health;
-          const variant =
-            health === 'ok'
-              ? 'success'
-              : health === 'degraded'
-              ? 'warning'
-              : 'destructive';
+          const isOk = health === 'ok';
+          const isDegraded = health === 'degraded';
 
           return (
-            <Badge variant={variant} className="capitalize">
-              {health}
-            </Badge>
+            <div className="flex justify-center">
+              <Badge
+                variant={isOk ? 'success' : isDegraded ? 'warning' : 'destructive'}
+                appearance="light"
+                size="sm"
+                className="font-medium gap-1.5 px-2.5 py-0.5 rounded-full text-xs"
+              >
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full shrink-0',
+                    isOk
+                      ? 'bg-emerald-500'
+                      : isDegraded
+                      ? 'bg-amber-500'
+                      : 'bg-rose-500'
+                  )}
+                />
+                {isOk ? 'Ổn định' : isDegraded ? 'Chậm' : 'Có lỗi'}
+              </Badge>
+            </div>
           );
         },
       },
       {
         accessorKey: 'ops_paused',
-        header: 'Trạng thái bán',
+        header: () => <div className="text-center">Trạng thái bán</div>,
         cell: ({ row }) => {
           const paused = row.original.ops_paused;
           return (
-            <Badge variant={paused ? 'destructive' : 'success'} appearance="light">
-              {paused ? 'Đã tạm dừng' : 'Đang mở bán'}
-            </Badge>
+            <div className="flex justify-center">
+              <Badge
+                variant={paused ? 'destructive' : 'success'}
+                appearance="light"
+                size="sm"
+                className="font-medium gap-1.5 px-2.5 py-0.5 rounded-full text-xs"
+              >
+                <span
+                  className={cn(
+                    'size-1.5 rounded-full shrink-0',
+                    paused ? 'bg-rose-500' : 'bg-emerald-500'
+                  )}
+                />
+                {paused ? 'Tạm dừng' : 'Đang mở bán'}
+              </Badge>
+            </div>
           );
         },
       },
@@ -268,56 +290,71 @@ export function TeamsPage() {
         accessorKey: 'profile_synced_at',
         header: 'Quét gần nhất',
         cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-xs text-muted-foreground whitespace-nowrap">
             {formatRelativeTime(row.original.profile_synced_at)}
           </span>
         ),
       },
       {
         id: 'actions',
-        header: 'Thao tác',
+        header: () => <div className="text-right">Thao tác</div>,
         cell: ({ row }) => {
           const team = row.original;
           return (
-            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-8 gap-1 font-medium shadow-2xs hover:bg-primary hover:text-primary-foreground transition-all text-xs"
-                onClick={() => setSelectedTeamForMembers(team)}
-              >
-                <Eye className="size-3.5" />
-                Xem
-              </Button>
-
-              {canMutate && (
-                <>
+            <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="sm"
-                    className="h-8 px-2"
-                    title="Quét lại team"
-                    disabled={scanTeamMutation.isPending}
-                    onClick={() => scanTeamMutation.mutate(team.id)}
+                    className="size-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted data-[state=open]:bg-muted rounded-md"
                   >
-                    <Scan className="size-3.5" />
+                    <MoreHorizontal className="size-4" />
+                    <span className="sr-only">Thao tác</span>
                   </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48 z-50">
+                  <DropdownMenuItem
+                    onClick={() => setSelectedTeamForMembers(team)}
+                    className="cursor-pointer"
+                  >
+                    <Users className="size-4 text-primary mr-2" />
+                    Xem thành viên
+                  </DropdownMenuItem>
 
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2"
-                    title={team.ops_paused ? 'Tiếp tục nhận đơn' : 'Tạm dừng nhận đơn'}
-                    onClick={() => setPauseTarget({ team, pause: !team.ops_paused })}
-                  >
-                    {team.ops_paused ? (
-                      <Play className="size-3.5 text-emerald-500" />
-                    ) : (
-                      <Pause className="size-3.5 text-amber-500" />
-                    )}
-                  </Button>
-                </>
-              )}
+                  {canMutate && (
+                    <>
+                      <DropdownMenuItem
+                        disabled={scanTeamMutation.isPending}
+                        onClick={() => scanTeamMutation.mutate(team.id)}
+                        className="cursor-pointer"
+                      >
+                        <Scan className="size-4 mr-2" />
+                        Quét Roster
+                      </DropdownMenuItem>
+
+                      <DropdownMenuSeparator />
+
+                      <DropdownMenuItem
+                        onClick={() => setPauseTarget({ team, pause: !team.ops_paused })}
+                        className="cursor-pointer"
+                      >
+                        {team.ops_paused ? (
+                          <>
+                            <Play className="size-4 text-emerald-500 mr-2" />
+                            Mở lại bán
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="size-4 text-amber-500 mr-2" />
+                            Tạm dừng bán
+                          </>
+                        )}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           );
         },
@@ -398,7 +435,7 @@ export function TeamsPage() {
         </ToolbarHeading>
         <ToolbarActions>
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isLoading}>
-            <RefreshCw className={`size-4 mr-1.5 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={cn('size-4 mr-1.5', isLoading && 'animate-spin')} />
             Làm mới
           </Button>
 
@@ -434,138 +471,6 @@ export function TeamsPage() {
           )}
         </ToolbarActions>
       </Toolbar>
-
-      {/* Accounts & Sessions Management Card */}
-      <Card className="border border-border shadow-xs">
-        <CardHeader className="py-3 px-6 border-b border-border flex flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <Key className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold text-foreground">
-              Tài Khoản Canva & Cookie
-            </h3>
-            <Badge variant="outline" className="text-xs font-mono">
-              {sessions.length} tài khoản
-            </Badge>
-          </div>
-          <div className="flex items-center gap-2">
-            {canImportCookie && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 text-xs gap-1.5"
-                onClick={() => setImportDialogOpen(true)}
-              >
-                <Plus className="size-3.5" />
-                Nhập Cookie mới
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 px-2 text-muted-foreground hover:text-foreground"
-              onClick={() => setShowAccounts(!showAccounts)}
-              title={showAccounts ? 'Thu gọn danh sách tài khoản' : 'Mở rộng danh sách tài khoản'}
-            >
-              {showAccounts ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
-            </Button>
-          </div>
-        </CardHeader>
-
-        {showAccounts && (
-          <CardTable>
-            {sessions.length === 0 ? (
-              <div className="py-8 text-center text-xs text-muted-foreground">
-                Chưa có tài khoản Canva nào trong hệ thống.{' '}
-                {canImportCookie && (
-                  <span
-                    className="text-primary hover:underline cursor-pointer font-medium"
-                    onClick={() => setImportDialogOpen(true)}
-                  >
-                    Nhập Cookie ngay
-                  </span>
-                )}
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-muted/40 border-b border-border font-semibold text-muted-foreground">
-                    <tr>
-                      <th className="py-2.5 px-6">Tài khoản / Nhãn</th>
-                      <th className="py-2.5 px-4">Email chủ sở hữu</th>
-                      <th className="py-2.5 px-4">Sức khoẻ & Phiên</th>
-                      <th className="py-2.5 px-4">Số Teams</th>
-                      <th className="py-2.5 px-4">Cập nhật</th>
-                      <th className="py-2.5 px-6 text-right">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {sessions.map((s) => {
-                      const isValid = s.session_status === 'active' || s.session_status === 'valid';
-                      const teamCount = teamsCountByAccount.get(s.id) ?? 0;
-                      return (
-                        <tr key={s.id} className="hover:bg-muted/30 transition-colors">
-                          <td className="py-3 px-6">
-                            <div className="space-y-0.5">
-                              <div className="font-semibold text-foreground flex items-center gap-1.5">
-                                <Key className="size-3.5 text-primary shrink-0" />
-                                <span>{s.label || `Acc #${s.id}`}</span>
-                              </div>
-                              <div className="text-[11px] text-muted-foreground font-mono">
-                                ID #{s.id}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 font-medium text-foreground">
-                            {maskEmail(s.owner_email ?? '', canRevealEmail) || '-'}
-                          </td>
-                          <td className="py-3 px-4">
-                            <div className="flex items-center gap-1.5">
-                              <Badge
-                                variant={s.health === 'ok' ? 'success' : 'destructive'}
-                                appearance="light"
-                                className="text-[11px] capitalize"
-                                title={s.health_note ?? undefined}
-                              >
-                                {s.health}
-                              </Badge>
-                              <Badge
-                                variant={isValid ? 'outline' : 'destructive'}
-                                className="text-[11px] capitalize"
-                              >
-                                {isValid ? 'Hoạt động' : s.session_status}
-                              </Badge>
-                            </div>
-                          </td>
-                          <td className="py-3 px-4 font-mono font-semibold">
-                            {teamCount} team
-                          </td>
-                          <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
-                            {formatRelativeTime(s.updated_at)}
-                          </td>
-                          <td className="py-3 px-6 text-right whitespace-nowrap">
-                            {isOwner && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-7 text-xs text-amber-500 hover:text-amber-600 hover:bg-amber-50 gap-1"
-                                onClick={() => setPauseSessionTarget(s)}
-                                title="Tạm dừng toàn bộ team của tài khoản này"
-                              >
-                                <Pause className="size-3" />
-                                Dừng tất cả team
-                              </Button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardTable>
-        )}
-      </Card>
 
       {/* Metronic Card with DataGrid */}
       <DataGrid table={table} recordCount={filteredTeams.length} isLoading={isLoading}>
@@ -871,41 +776,6 @@ export function TeamsPage() {
               }}
             >
               Xác nhận
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Pause All Teams For Session Alert Dialog */}
-      <AlertDialog
-        open={Boolean(pauseSessionTarget)}
-        onOpenChange={(open) => !open && setPauseSessionTarget(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive flex items-center gap-2">
-              <AlertTriangle className="size-5" />
-              Tạm dừng tất cả team của {pauseSessionTarget?.label}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              Toàn bộ các team Canva thuộc tài khoản #{pauseSessionTarget?.id} (
-              {pauseSessionTarget?.label}) sẽ được chuyển sang trạng thái tạm dừng nhận đơn mới.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setPauseSessionTarget(null)}>Huỷ bỏ</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
-              disabled={pauseAllMutation.isPending}
-              onClick={() => {
-                if (pauseSessionTarget) {
-                  pauseAllMutation.mutate(pauseSessionTarget.id, {
-                    onSuccess: () => setPauseSessionTarget(null),
-                  });
-                }
-              }}
-            >
-              {pauseAllMutation.isPending ? 'Đang dừng...' : 'Xác nhận tạm dừng'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -12,6 +12,7 @@ import {
 import { toast } from 'sonner';
 import { usePermission } from '@/hooks/use-permission';
 import { CanvaTeam, CanvaRole, RosterMember } from '@/schemas/canva.schemas';
+import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -61,13 +69,13 @@ import {
   UserCheck,
   CheckCircle2,
   Clock3,
+  MoreHorizontal,
 } from 'lucide-react';
 import {
-  formatDateTime,
+  formatDate,
   formatRelativeTime,
   maskEmail,
   getDaysRemaining,
-  getCanvaRoleConfig,
 } from '@/lib/canva-utils';
 
 type ExpMode = MemberExpirationChange['mode'];
@@ -79,6 +87,21 @@ const EXP_DAY_PRESETS = [
   { value: '365', label: '365 ngày (1 năm)' },
   { value: '730', label: '730 ngày (2 năm)' },
 ];
+
+function formatSubscriptionDays(days?: number | null, expiresAt?: string | null): string {
+  if (days && days > 0) {
+    if (days === 30) return '1 tháng (30 ngày)';
+    if (days === 90) return '3 tháng (90 ngày)';
+    if (days === 180) return '6 tháng (180 ngày)';
+    if (days === 365) return '1 năm (365 ngày)';
+    if (days === 730) return '2 năm (730 ngày)';
+    if (days % 365 === 0) return `${days / 365} năm (${days} ngày)`;
+    if (days % 30 === 0) return `${days / 30} tháng (${days} ngày)`;
+    return `${days} ngày`;
+  }
+  if (!expiresAt) return 'Vô thời hạn';
+  return '-';
+}
 
 const STAFF_ROLES = ['OWNER', 'ADMIN', 'A'];
 
@@ -168,7 +191,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
       const rem = getDaysRemaining(m.membership_expires_at);
       const matchExp =
         expFilter === 'all' ||
-        (expFilter === 'valid' && !rem.isExpired && !rem.isNear) ||
+        (expFilter === 'valid' && !rem.isExpired && !rem.isNear && rem.days !== 9999) ||
+        (expFilter === 'unlimited' && rem.days === 9999) ||
         (expFilter === 'near' && rem.isNear) ||
         (expFilter === 'expired' && rem.isExpired);
 
@@ -281,55 +305,51 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent
-          className="max-w-5xl w-[95vw] h-[90vh] max-h-[90vh] p-0 flex flex-col overflow-hidden gap-0 rounded-2xl border border-border bg-card shadow-2xl"
+          className="max-w-6xl xl:max-w-7xl w-[96vw] h-[88vh] max-h-[88vh] p-0 flex flex-col overflow-hidden gap-0 rounded-2xl border border-border bg-card shadow-2xl"
           showCloseButton={true}
         >
-          {/* Header */}
-          <div className="px-6 py-5 border-b border-border bg-card shrink-0 space-y-4">
+          {/* Header - Balanced & Compact */}
+          <div className="px-6 py-4 border-b border-border bg-card shrink-0 space-y-3">
+            {/* Top Bar: Title & Action buttons */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pr-8">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-primary/10 text-primary">
-                    <Users className="size-5" />
-                  </div>
-                  <h2 className="text-xl font-bold tracking-tight text-foreground">
-                    {currentTeam?.team_name || team.team_name || `Team #${team.id}`}
-                  </h2>
-                  <Badge variant="outline" className="font-mono text-xs">
-                    ID #{team.id}
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className="font-mono text-xs bg-muted/50 cursor-pointer hover:bg-muted"
-                    onClick={() => team.external_team_id && handleCopy(team.external_team_id, 'external-team-id')}
-                    title="Bấm để copy Canva Team ID"
-                  >
-                    Canva: {team.external_team_id ?? '-'}
-                    {copiedKey === 'external-team-id' ? (
-                      <Check className="size-3 ml-1 text-emerald-500" />
-                    ) : (
-                      <Copy className="size-3 ml-1 opacity-60" />
-                    )}
-                  </Badge>
-                  <Badge variant="secondary" className="font-semibold text-xs">
-                    Pool {currentTeam?.pool || team.pool}
-                  </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="size-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                  <Users className="size-4" />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Quản lý danh sách thành viên, ngày tham gia, gia hạn thời hạn và cấp phát chỗ.
-                </p>
+                <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
+                  {currentTeam?.team_name || team.team_name || `Team #${team.id}`}
+                </h2>
+                <Badge variant="secondary" appearance="light" size="sm" className="font-mono text-xs">
+                  #{team.id}
+                </Badge>
+                <button
+                  type="button"
+                  onClick={() => team.external_team_id && handleCopy(team.external_team_id, 'canva-id')}
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground hover:text-foreground px-2 py-0.5 rounded-md border border-border/80 bg-muted/40 transition-colors"
+                  title="Bấm để copy Canva ID"
+                >
+                  Canva: {team.external_team_id ?? '-'}
+                  {copiedKey === 'canva-id' ? (
+                    <Check className="size-3 text-emerald-500" />
+                  ) : (
+                    <Copy className="size-3 opacity-60" />
+                  )}
+                </button>
+                <Badge variant="secondary" appearance="light" size="sm" className="font-semibold text-xs px-2">
+                  Pool {currentTeam?.pool || team.pool}
+                </Badge>
               </div>
 
-              {/* Header Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
+              {/* Action Buttons in Single Line */}
+              <div className="flex items-center gap-1.5 shrink-0">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-8 text-xs"
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                   onClick={() => refetchRoster()}
                   disabled={rosterLoading}
                 >
-                  <RefreshCw className={`size-3.5 mr-1.5 ${rosterLoading ? 'animate-spin' : ''}`} />
+                  <RefreshCw className={cn('size-3.5 mr-1.5', rosterLoading && 'animate-spin')} />
                   Làm mới
                 </Button>
 
@@ -338,7 +358,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs"
+                      className="h-8 px-2.5 text-xs"
                       onClick={() => scanTeamMutation.mutate(teamId)}
                       disabled={scanTeamMutation.isPending}
                     >
@@ -349,7 +369,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-8 text-xs"
+                      className="h-8 px-2.5 text-xs"
                       onClick={() =>
                         setOpsPauseMutation.mutate({
                           teamId,
@@ -373,7 +393,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
 
                     <Button
                       size="sm"
-                      className="h-8 text-xs"
+                      className="h-8 px-3 text-xs"
                       onClick={() => setInviteModalOpen(true)}
                     >
                       <UserPlus className="size-3.5 mr-1.5" />
@@ -384,72 +404,94 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
               </div>
             </div>
 
-            {/* Quick Stats Bar */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-              <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 space-y-1">
+            {/* Row 2: 4 Evenly Divided Metric Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {/* Card 1: Dung lượng */}
+              <div className="h-16 rounded-xl border border-border/70 bg-muted/20 p-2.5 flex flex-col justify-between">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Dung lượng ghế</span>
-                  <span className="font-semibold text-foreground font-mono">
+                  <span className="font-medium">Dung lượng ghế</span>
+                  <span className="font-semibold text-foreground font-mono text-xs">
                     {currentMembersCount} / {capacity}
                   </span>
                 </div>
-                <Progress
-                  value={capacityPercent}
-                  className={`h-2 ${capacityPercent >= 90 ? 'bg-muted text-rose-500' : ''}`}
-                />
-              </div>
-
-              <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 flex items-center justify-between">
-                <div>
-                  <div className="text-xs text-muted-foreground">Lời mời đang chờ</div>
-                  <div className="text-lg font-bold font-mono text-foreground">
-                    {pendingInvites.length}
+                <div className="space-y-1">
+                  <Progress
+                    value={capacityPercent}
+                    className={cn('h-1.5', capacityPercent >= 90 ? 'bg-muted text-rose-500' : '')}
+                  />
+                  <div className="flex justify-between text-[10px] text-muted-foreground">
+                    <span>Đã cấp {capacityPercent}%</span>
+                    <span>Còn {Math.max(0, capacity - currentMembersCount)} chỗ</span>
                   </div>
                 </div>
-                <Clock3 className="size-5 text-amber-500/70" />
               </div>
 
-              <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 flex items-center justify-between">
+              {/* Card 2: Lời mời đang chờ */}
+              <div className="h-16 rounded-xl border border-border/70 bg-muted/20 p-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-medium">Lời mời chờ duyệt</span>
+                  <Clock3 className="size-3.5 text-amber-500/80" />
+                </div>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-base font-bold font-mono text-foreground leading-none">
+                    {pendingInvites.length}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">đang chờ nhận</span>
+                </div>
+              </div>
+
+              {/* Card 3: Trạng thái bán */}
+              <div className="h-16 rounded-xl border border-border/70 bg-muted/20 p-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-medium">Trạng thái bán</span>
+                  {currentTeam?.ops_paused ? (
+                    <Pause className="size-3.5 text-rose-500/80" />
+                  ) : (
+                    <CheckCircle2 className="size-3.5 text-emerald-500/80" />
+                  )}
+                </div>
                 <div>
-                  <div className="text-xs text-muted-foreground">Trạng thái bán</div>
                   <Badge
                     variant={currentTeam?.ops_paused ? 'destructive' : 'success'}
                     appearance="light"
-                    className="mt-0.5 text-[11px]"
+                    size="sm"
+                    className="font-medium gap-1 text-[11px] px-2"
                   >
+                    <span
+                      className={cn(
+                        'size-1.5 rounded-full shrink-0',
+                        currentTeam?.ops_paused ? 'bg-rose-500' : 'bg-emerald-500'
+                      )}
+                    />
                     {currentTeam?.ops_paused ? 'Đã tạm dừng' : 'Đang mở bán'}
                   </Badge>
                 </div>
-                {currentTeam?.ops_paused ? (
-                  <Pause className="size-5 text-rose-500/70" />
-                ) : (
-                  <CheckCircle2 className="size-5 text-emerald-500/70" />
-                )}
               </div>
 
-              <div className="p-2.5 rounded-lg border border-border/60 bg-muted/30 flex items-center justify-between">
-                <div>
-                  <div className="text-xs text-muted-foreground">Quét gần nhất</div>
-                  <div className="text-xs font-semibold text-foreground truncate mt-1">
-                    {formatRelativeTime(rosterData?.synced_at ?? currentTeam?.profile_synced_at)}
-                  </div>
+              {/* Card 4: Quét gần nhất */}
+              <div className="h-16 rounded-xl border border-border/70 bg-muted/20 p-2.5 flex flex-col justify-between">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span className="font-medium">Lần quét cuối</span>
+                  <Scan className="size-3.5 text-primary/80" />
                 </div>
-                <Scan className="size-5 text-primary/70" />
+                <div className="text-xs font-medium text-foreground truncate">
+                  {formatRelativeTime(rosterData?.synced_at ?? currentTeam?.profile_synced_at)}
+                </div>
               </div>
             </div>
           </div>
 
           {/* Main Content Area */}
-          <div className="flex-1 flex flex-col min-h-0 bg-muted/15">
+          <div className="flex-1 flex flex-col min-h-0 bg-muted/10">
             <Tabs defaultValue="members" className="flex-1 flex flex-col min-h-0">
               {/* Tab Header & Filter Row */}
-              <div className="px-6 py-3 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
-                <TabsList className="h-9">
-                  <TabsTrigger value="members" className="text-xs gap-1.5">
+              <div className="px-6 py-2.5 border-b border-border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
+                <TabsList className="h-8">
+                  <TabsTrigger value="members" className="text-xs gap-1.5 h-7">
                     <UserCheck className="size-3.5" />
                     Thành viên ({members.length})
                   </TabsTrigger>
-                  <TabsTrigger value="pending" className="text-xs gap-1.5">
+                  <TabsTrigger value="pending" className="text-xs gap-1.5 h-7">
                     <Clock className="size-3.5" />
                     Lời mời chờ ({pendingInvites.length})
                   </TabsTrigger>
@@ -457,10 +499,10 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
 
                 {/* Search & Actions */}
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative w-full sm:w-60">
+                  <div className="relative w-full sm:w-56">
                     <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                     <Input
-                      placeholder="Tìm theo email..."
+                      placeholder="Tìm theo email hoặc tên..."
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       className="pl-8 h-8 text-xs"
@@ -485,7 +527,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                     <SelectContent>
                       <SelectItem value="all">Tất cả hạn</SelectItem>
                       <SelectItem value="valid">Còn thời hạn</SelectItem>
-                      <SelectItem value="near">Sắp hết hạn (&le;3d)</SelectItem>
+                      <SelectItem value="unlimited">Vô thời hạn</SelectItem>
+                      <SelectItem value="near">Sắp hết (&le;3d)</SelectItem>
                       <SelectItem value="expired">Đã hết hạn</SelectItem>
                     </SelectContent>
                   </Select>
@@ -517,147 +560,221 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                   </div>
                 ) : filteredMembers.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-12 text-muted-foreground gap-2">
-                    <Users className="size-10 stroke-[1.5] text-muted-foreground/50" />
+                    <Users className="size-10 stroke-[1.5] text-muted-foreground/40" />
                     <p className="text-sm font-medium">Không tìm thấy thành viên phù hợp</p>
                     <p className="text-xs text-muted-foreground">Thử tìm kiếm với từ khoá khác hoặc xoá bộ lọc.</p>
                   </div>
                 ) : (
                   <div className="w-full">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/40 sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground">
+                      <thead className="bg-muted/30 sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground">
                         <tr>
-                          <th className="py-2.5 px-6">Email / Người dùng</th>
-                          <th className="py-2.5 px-4">Vai trò Canva</th>
-                          <th className="py-2.5 px-4">Ngày tham gia</th>
-                          <th className="py-2.5 px-4">Hạn sử dụng</th>
-                          <th className="py-2.5 px-6 text-right">Thao tác</th>
+                          <th className="py-2.5 px-6 text-center">Email</th>
+                          <th className="py-2.5 px-4 text-center">Tên khách hàng</th>
+                          <th className="py-2.5 px-4 text-center">Vai trò Canva</th>
+                          <th className="py-2.5 px-4 text-center">Ngày tham gia</th>
+                          <th className="py-2.5 px-4 text-center">Hạn sử dụng</th>
+                          <th className="py-2.5 px-4 text-center">Ngày hết hạn</th>
+                          <th className="py-2.5 px-6 text-center">Thao tác</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border/60">
+                      <tbody className="divide-y divide-border/50">
                         {filteredMembers.map((member, idx) => {
                           const rem = getDaysRemaining(member.membership_expires_at);
-                          const roleCfg = getCanvaRoleConfig(member.role || '-');
-                          const isStaff = STAFF_ROLES.includes((member.role ?? '').toUpperCase());
+                          const roleStr = (member.role ?? '').toUpperCase();
+                          const isOwner = roleStr === 'OWNER';
+                          const isAdmin = roleStr === 'ADMIN' || roleStr === 'A';
                           const initial = (member.display_name || member.email || '?')[0].toUpperCase();
 
                           return (
                             <tr
                               key={`${member.email}-${idx}`}
-                              className="hover:bg-muted/30 transition-colors group"
+                              className="hover:bg-muted/25 transition-colors group"
                             >
-                              {/* Member info */}
-                              <td className="py-3 px-6">
-                                <div className="flex items-center gap-3">
-                                  <div className="size-8 rounded-full bg-primary/10 text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                              {/* Email info */}
+                              <td className="py-2.5 px-6">
+                                <div className="flex items-center gap-2.5">
+                                  <div className="size-7 rounded-full bg-primary/10 text-primary font-semibold text-xs flex items-center justify-center shrink-0">
                                     {initial}
                                   </div>
-                                  <div className="min-w-0">
-                                    <div className="flex items-center gap-1.5 font-medium text-foreground">
-                                      <span className="truncate">
-                                        {maskEmail(member.email, canRevealEmail)}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopy(member.email, `email-${idx}`)}
-                                        className="text-muted-foreground hover:text-foreground p-0.5 rounded"
-                                        title="Copy email"
-                                      >
-                                        {copiedKey === `email-${idx}` ? (
-                                          <Check className="size-3 text-emerald-500" />
-                                        ) : (
-                                          <Copy className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                        )}
-                                      </button>
-                                    </div>
-                                    {member.display_name && (
-                                      <div className="text-[11px] text-muted-foreground truncate">
-                                        {member.display_name}
-                                      </div>
-                                    )}
+                                  <div className="flex items-center gap-1.5 font-medium text-foreground">
+                                    <span className="truncate">
+                                      {maskEmail(member.email, canRevealEmail)}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopy(member.email, `email-${idx}`)}
+                                      className="text-muted-foreground hover:text-foreground p-0.5 rounded"
+                                      title="Copy email"
+                                    >
+                                      {copiedKey === `email-${idx}` ? (
+                                        <Check className="size-3 text-emerald-500" />
+                                      ) : (
+                                        <Copy className="size-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                      )}
+                                    </button>
                                   </div>
                                 </div>
+                              </td>
+
+                              {/* Tên khách hàng (Cột mới riêng biệt) */}
+                              <td className="py-2.5 px-4">
+                                {member.display_name ? (
+                                  <span className="font-medium text-foreground text-xs">
+                                    {member.display_name}
+                                  </span>
+                                ) : (
+                                  <span className="text-muted-foreground/50 italic text-xs">-</span>
+                                )}
                               </td>
 
                               {/* Role */}
-                              <td className="py-3 px-4">
-                                <Badge
-                                  variant={isStaff ? 'secondary' : 'outline'}
-                                  className={`text-[11px] font-medium font-mono ${
-                                    isStaff ? 'bg-primary/10 text-primary border-primary/20' : ''
-                                  }`}
-                                >
-                                  {isStaff && <Shield className="size-3 mr-1" />}
-                                  {roleCfg.label}
-                                </Badge>
+                              <td className="py-2.5 px-4 text-center">
+                                {isOwner ? (
+                                  <Badge
+                                    variant="info"
+                                    appearance="light"
+                                    size="sm"
+                                    className="font-medium gap-1 text-[11px]"
+                                  >
+                                    <Shield className="size-3 text-violet-500" />
+                                    Chủ nhóm (Owner)
+                                  </Badge>
+                                ) : isAdmin ? (
+                                  <Badge
+                                    variant="primary"
+                                    appearance="light"
+                                    size="sm"
+                                    className="font-medium gap-1 text-[11px]"
+                                  >
+                                    <Shield className="size-3 text-blue-500" />
+                                    Quản trị viên (Admin)
+                                  </Badge>
+                                ) : (
+                                  <Badge
+                                    variant="secondary"
+                                    appearance="light"
+                                    size="sm"
+                                    className="font-normal text-muted-foreground text-[11px]"
+                                  >
+                                    Thành viên
+                                  </Badge>
+                                )}
                               </td>
 
                               {/* Joined Date */}
-                              <td className="py-3 px-4 text-muted-foreground whitespace-nowrap">
-                                {formatDateTime(member.joined_at ?? member.first_seen_at)}
+                              <td className="py-2.5 px-4 text-center text-muted-foreground whitespace-nowrap text-xs">
+                                {formatDate(member.joined_at ?? member.first_seen_at)}
                               </td>
 
-                              {/* Expiration */}
-                              <td className="py-3 px-4 whitespace-nowrap">
-                                <div className="space-y-0.5">
-                                  {member.membership_expires_at ? (
-                                    <>
-                                      <div className="text-xs font-medium text-foreground">
-                                        {formatDateTime(member.membership_expires_at)}
-                                      </div>
-                                      <Badge
-                                        variant={
-                                          rem.isExpired
-                                            ? 'destructive'
-                                            : rem.isNear
-                                            ? 'warning'
-                                            : 'outline'
-                                        }
-                                        className="text-[11px] font-mono"
-                                      >
-                                        {rem.label}
-                                      </Badge>
-                                    </>
-                                  ) : (
-                                    <Badge variant="outline" className="text-[11px] font-mono">
-                                      vô thời hạn
-                                    </Badge>
-                                  )}
-                                </div>
+                              {/* Hạn sử dụng (Gói tối đa) */}
+                              <td className="py-2.5 px-4 text-center whitespace-nowrap">
+                                <Badge
+                                  variant="secondary"
+                                  appearance="light"
+                                  size="sm"
+                                  className="font-medium text-xs px-2"
+                                >
+                                  {formatSubscriptionDays(member.subscription_days, member.membership_expires_at)}
+                                </Badge>
                               </td>
 
-                              {/* Actions */}
-                              <td className="py-3 px-6 text-right whitespace-nowrap">
-                                {canMutate ? (
-                                  <div className="flex items-center justify-end gap-1.5">
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 px-2 text-xs"
-                                      title="Sửa hạn sử dụng"
-                                      onClick={() => {
-                                        setEditExpTarget(member);
-                                        setExpMode('from_joined');
-                                        setNewExpDays('365');
-                                        setNewExpDate('');
-                                      }}
-                                    >
-                                      <Calendar className="size-3 mr-1" />
-                                      Sửa hạn
-                                    </Button>
-
-                                    <Button
-                                      variant="outline"
-                                      size="sm"
-                                      className="h-7 px-2 text-xs text-rose-500 hover:text-rose-600 hover:bg-rose-50"
-                                      title="Kick khỏi team"
-                                      onClick={() => {
-                                        setRemoveTarget(member);
-                                        setRemoveEmailConfirm('');
-                                      }}
-                                    >
-                                      <Trash2 className="size-3" />
-                                    </Button>
+                              {/* Ngày hết hạn */}
+                              <td className="py-2.5 px-4 text-center whitespace-nowrap">
+                                {member.membership_expires_at ? (
+                                  <div className="space-y-0.5">
+                                    <div className="text-xs font-mono text-foreground font-medium">
+                                      {formatDate(member.membership_expires_at)}
+                                    </div>
+                                    <div>
+                                      {rem.isExpired ? (
+                                        <Badge
+                                          variant="destructive"
+                                          appearance="light"
+                                          size="sm"
+                                          className="font-medium gap-1 text-[11px]"
+                                        >
+                                          <span className="size-1.5 rounded-full bg-rose-500 shrink-0" />
+                                          Hết hạn
+                                        </Badge>
+                                      ) : rem.isNear ? (
+                                        <Badge
+                                          variant="warning"
+                                          appearance="light"
+                                          size="sm"
+                                          className="font-medium gap-1 text-[11px]"
+                                        >
+                                          <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
+                                          Còn {rem.days} ngày
+                                        </Badge>
+                                      ) : (
+                                        <Badge
+                                          variant="success"
+                                          appearance="light"
+                                          size="sm"
+                                          className="font-medium gap-1 text-[11px]"
+                                        >
+                                          <span className="size-1.5 rounded-full bg-emerald-500 shrink-0" />
+                                          Còn {rem.days} ngày
+                                        </Badge>
+                                      )}
+                                    </div>
                                   </div>
+                                ) : (
+                                  <Badge
+                                    variant="secondary"
+                                    appearance="light"
+                                    size="sm"
+                                    className="font-normal text-muted-foreground text-[11px]"
+                                  >
+                                    Vô thời hạn
+                                  </Badge>
+                                )}
+                              </td>
+
+                              {/* Actions - 3 dots menu */}
+                              <td className="py-2.5 px-6 text-right whitespace-nowrap">
+                                {canMutate ? (
+                                  <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                      <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        className="size-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted data-[state=open]:bg-muted rounded-md"
+                                      >
+                                        <MoreHorizontal className="size-4" />
+                                        <span className="sr-only">Thao tác</span>
+                                      </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-44 z-[80]">
+                                      <DropdownMenuItem
+                                        onClick={() => {
+                                          setEditExpTarget(member);
+                                          setExpMode('from_joined');
+                                          setNewExpDays('365');
+                                          setNewExpDate('');
+                                        }}
+                                        className="cursor-pointer"
+                                      >
+                                        <Calendar className="size-4 mr-2" />
+                                        Sửa hạn dùng
+                                      </DropdownMenuItem>
+
+                                      <DropdownMenuSeparator />
+
+                                      <DropdownMenuItem
+                                        variant="destructive"
+                                        onClick={() => {
+                                          setRemoveTarget(member);
+                                          setRemoveEmailConfirm('');
+                                        }}
+                                        className="cursor-pointer text-destructive focus:text-destructive"
+                                      >
+                                        <Trash2 className="size-4 mr-2" />
+                                        Xoá khỏi team
+                                      </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                  </DropdownMenu>
                                 ) : (
                                   <span className="text-muted-foreground text-xs">-</span>
                                 )}
@@ -675,55 +792,66 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
               <TabsContent value="pending" className="flex-1 m-0 overflow-y-auto p-0 flex flex-col">
                 {filteredPending.length === 0 ? (
                   <div className="flex-1 flex flex-col items-center justify-center p-12 text-muted-foreground gap-2">
-                    <Clock3 className="size-10 stroke-[1.5] text-muted-foreground/50" />
+                    <Clock3 className="size-10 stroke-[1.5] text-muted-foreground/40" />
                     <p className="text-sm font-medium">Không có lời mời nào đang chờ</p>
                     <p className="text-xs text-muted-foreground">Tất cả lời mời đã được chấp nhận hoặc chưa có lời mời mới.</p>
                   </div>
                 ) : (
                   <div className="w-full">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/40 sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground">
+                      <thead className="bg-muted/30 sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground">
                         <tr>
-                          <th className="py-2.5 px-6">Email lời mời</th>
-                          <th className="py-2.5 px-4">Vai trò Canva</th>
-                          <th className="py-2.5 px-4">Trạng thái</th>
-                          <th className="py-2.5 px-6 text-right">Thao tác</th>
+                          <th className="py-2.5 px-6 text-center">Email lời mời</th>
+                          <th className="py-2.5 px-4 text-center">Vai trò Canva</th>
+                          <th className="py-2.5 px-4 text-center">Trạng thái</th>
+                          <th className="py-2.5 px-6 text-center">Thao tác</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-border/60">
-                        {filteredPending.map((p, idx) => {
-                          const roleCfg = getCanvaRoleConfig(p.role || '-');
-                          return (
-                            <tr key={`${p.email}-${idx}`} className="hover:bg-muted/30 transition-colors">
-                              <td className="py-3 px-6 font-medium text-foreground">
-                                {maskEmail(p.email, canRevealEmail)}
-                              </td>
-                              <td className="py-3 px-4">
-                                <Badge variant="outline" className="font-mono text-xs">
-                                  {roleCfg.label}
-                                </Badge>
-                              </td>
-                              <td className="py-3 px-4">
-                                <Badge variant="warning" appearance="light" className="text-xs">
-                                  Đang chờ tham gia
-                                </Badge>
-                              </td>
-                              <td className="py-3 px-6 text-right">
-                                {canMutate && (
-                                  <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-7 text-xs text-rose-500 hover:text-rose-600 hover:bg-rose-50"
-                                    onClick={() => setPendingDeleteEmail(p.email)}
-                                  >
-                                    <Trash2 className="size-3 mr-1" />
-                                    Huỷ lời mời
-                                  </Button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
+                      <tbody className="divide-y divide-border/50">
+                        {filteredPending.map((p, idx) => (
+                          <tr key={`${p.email}-${idx}`} className="hover:bg-muted/25 transition-colors">
+                            <td className="py-2.5 px-6 font-medium text-foreground">
+                              {maskEmail(p.email, canRevealEmail)}
+                            </td>
+                            <td className="py-2.5 px-4 text-center">
+                              <Badge variant="secondary" appearance="light" size="sm" className="text-[11px]">
+                                {p.role === 'C' ? 'Brand Designer' : 'Thành viên'}
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-4 text-center">
+                              <Badge variant="warning" appearance="light" size="sm" className="text-[11px] gap-1">
+                                <span className="size-1.5 rounded-full bg-amber-500 shrink-0" />
+                                Đang chờ chấp nhận
+                              </Badge>
+                            </td>
+                            <td className="py-2.5 px-6 text-right">
+                              {canMutate && (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="size-7 p-0 text-muted-foreground hover:text-foreground hover:bg-muted data-[state=open]:bg-muted rounded-md"
+                                    >
+                                      <MoreHorizontal className="size-4" />
+                                      <span className="sr-only">Thao tác</span>
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end" className="w-40 z-[80]">
+                                    <DropdownMenuItem
+                                      variant="destructive"
+                                      onClick={() => setPendingDeleteEmail(p.email)}
+                                      className="cursor-pointer text-destructive focus:text-destructive"
+                                    >
+                                      <Trash2 className="size-4 mr-2" />
+                                      Huỷ lời mời
+                                    </DropdownMenuItem>
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
                       </tbody>
                     </table>
                   </div>
@@ -829,25 +957,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
           <form onSubmit={handleUpdateExpSubmit}>
             <DialogHeader>
               <DialogTitle>Sửa Hạn Dùng Thành Viên</DialogTitle>
-              <DialogDescription className="space-y-1 pt-1">
-                <div>
-                  Thành viên:{' '}
-                  <span className="font-semibold text-foreground">
-                    {maskEmail(editExpTarget?.email || '', canRevealEmail)}
-                  </span>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  Ngày tham gia:{' '}
-                  <span className="text-foreground font-medium">
-                    {formatDateTime(editExpTarget?.joined_at ?? editExpTarget?.first_seen_at)}
-                  </span>{' '}
-                  · Hạn hiện tại:{' '}
-                  <span className="text-foreground font-medium">
-                    {editExpTarget?.membership_expires_at
-                      ? formatDateTime(editExpTarget.membership_expires_at)
-                      : 'vô thời hạn'}
-                  </span>
-                </div>
+              <DialogDescription>
+                {maskEmail(editExpTarget?.email || '', canRevealEmail)}
               </DialogDescription>
             </DialogHeader>
 
@@ -862,10 +973,10 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="z-[80]">
-                    <SelectItem value="from_joined">Số ngày tính từ ngày tham gia (khuyên dùng)</SelectItem>
-                    <SelectItem value="extend">Cộng thêm số ngày vào hạn hiện tại</SelectItem>
-                    <SelectItem value="date">Chọn ngày hết hạn cụ thể</SelectItem>
-                    <SelectItem value="unlimited">Vô thời hạn (không tự kick)</SelectItem>
+                    <SelectItem value="from_joined">Tính từ ngày tham gia (khuyên dùng)</SelectItem>
+                    <SelectItem value="extend">Gia hạn thêm từ hôm nay</SelectItem>
+                    <SelectItem value="date">Chọn ngày cụ thể</SelectItem>
+                    <SelectItem value="unlimited">Vô thời hạn</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -910,7 +1021,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
               >
                 Huỷ
               </Button>
-              <Button type="submit" disabled={updateExpMutation.isPending || !buildExpChange()}>
+              <Button type="submit" disabled={updateExpMutation.isPending}>
                 {updateExpMutation.isPending ? 'Đang lưu...' : 'Lưu hạn'}
               </Button>
             </DialogFooter>

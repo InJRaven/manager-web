@@ -91,7 +91,7 @@ export function EventsPage() {
           const variant = isError ? 'destructive' : isSuccess ? 'success' : 'secondary';
 
           return (
-            <Badge variant={variant} className="font-mono text-xs">
+            <Badge variant={variant} appearance="light" size="sm" className="font-mono text-xs">
               {type}
             </Badge>
           );
