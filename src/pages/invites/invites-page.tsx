@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useInvitesQuery, useTeamsQuery, useInviteDetailQuery } from '@/queries/canva.queries';
+import { useInvitesQuery, useInviteDetailQuery } from '@/queries/canva.queries';
 import {
   useCreateInviteMutation,
   useReinviteOrderMutation,
@@ -8,7 +8,7 @@ import {
   useResolveInviteMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { InviteItem } from '@/schemas/canva.schemas';
+import { InviteItem, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -77,7 +77,6 @@ import {
   Calendar,
   XCircle,
   CheckCircle2,
-  ExternalLink,
   RotateCcw,
   Eye,
   AlertTriangle,
@@ -91,8 +90,9 @@ import {
 
 export function InvitesPage() {
   const { canMutate, canRevealEmail } = usePermission();
-  const { data: invites = [], isLoading, refetch } = useInvitesQuery();
-  const { data: teams = [] } = useTeamsQuery();
+  // reveal=true so reinvite can resend to the real email (BE drops it without
+  // the canva:email_reveal permission).
+  const { data: invites = [], isLoading, refetch } = useInvitesQuery({ reveal: true });
 
   const createInviteMutation = useCreateInviteMutation();
   const reinviteMutation = useReinviteOrderMutation();
@@ -115,9 +115,8 @@ export function InvitesPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [formOrderCode, setFormOrderCode] = useState('');
   const [formEmail, setFormEmail] = useState('');
-  const [formPool, setFormPool] = useState<'PRO' | 'EDU'>('PRO');
+  const [formPool, setFormPool] = useState<Pool>(DEFAULT_POOL);
   const [formDays, setFormDays] = useState('30');
-  const [formTeamId, setFormTeamId] = useState<string>('auto');
   const [formRunImmediately, setFormRunImmediately] = useState(true);
 
   // Extend Modal state
@@ -128,8 +127,8 @@ export function InvitesPage() {
   const [cancelTarget, setCancelTarget] = useState<InviteItem | null>(null);
 
   // Resolve Modal state
-  const [resolveTarget, setResolveTarget] = useState<InviteItem | null>(null);
-  const [resolveAction, setResolveAction] = useState<string>('mark_joined');
+  const [resolveTarget, setResolveTarget] = useState<{ order_code: string } | null>(null);
+  const [resolveAction, setResolveAction] = useState<'joined' | 'not_joined_expired'>('joined');
   const [resolveNote, setResolveNote] = useState('');
 
   // Auto generate random order code
@@ -138,12 +137,20 @@ export function InvitesPage() {
     setFormOrderCode(code);
   };
 
+  // Reinvite = next attempt for the same email (service re-invites from the
+  // expired attempt `attempt - 1`).
+  const handleReinvite = (orderCode: string, email: string | null | undefined, attempt: number | null) => {
+    if (!email) return;
+    reinviteMutation.mutate({ orderCode, email, attempt: (attempt ?? 1) + 1 });
+  };
+
   // Filtered invites
   const filteredInvites = useMemo(() => {
+    const q = search.toLowerCase();
     return invites.filter((item) => {
       const matchSearch =
-        item.order_code.toLowerCase().includes(search.toLowerCase()) ||
-        item.email.toLowerCase().includes(search.toLowerCase());
+        item.order_code.toLowerCase().includes(q) ||
+        (item.email ?? item.email_masked ?? '').toLowerCase().includes(q);
 
       const matchStatus = statusFilter === 'all' || item.status === statusFilter;
       const matchPool = poolFilter === 'all' || item.pool === poolFilter;
@@ -181,7 +188,9 @@ export function InvitesPage() {
         header: 'Email khách hàng',
         cell: ({ row }) => (
           <span className="font-medium text-foreground">
-            {maskEmail(row.original.email, canRevealEmail)}
+            {row.original.email
+              ? maskEmail(row.original.email, canRevealEmail)
+              : row.original.email_masked ?? '-'}
           </span>
         ),
       },
@@ -251,8 +260,8 @@ export function InvitesPage() {
                     size="sm"
                     className="h-8 px-2"
                     title="Gửi lại lời mời"
-                    disabled={reinviteMutation.isPending}
-                    onClick={() => reinviteMutation.mutate(item.order_code)}
+                    disabled={reinviteMutation.isPending || !item.email}
+                    onClick={() => handleReinvite(item.order_code, item.email, item.attempt)}
                   >
                     <RotateCcw className="size-3.5" />
                   </Button>
@@ -288,7 +297,7 @@ export function InvitesPage() {
         },
       },
     ],
-    [canMutate, canRevealEmail, reinviteMutation],
+    [canMutate, canRevealEmail, reinviteMutation.isPending],
   );
 
   const table = useReactTable({
@@ -313,9 +322,9 @@ export function InvitesPage() {
       {
         order_code: orderCode,
         email: formEmail.trim(),
+        attempt: 1,
         subscription_days: Number(formDays) || 30,
         pool: formPool,
-        team_id: formTeamId === 'auto' ? undefined : Number(formTeamId),
         run_immediately: formRunImmediately,
       },
       {
@@ -449,13 +458,15 @@ export function InvitesPage() {
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Email:</span>
                   <span className="font-medium text-foreground">
-                    {maskEmail(inviteDetail.email, canRevealEmail)}
+                    {inviteDetail.email ? maskEmail(inviteDetail.email, canRevealEmail) : '-'}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Gói gia hạn:</span>
                   <span className="font-medium text-foreground">
-                    {inviteDetail.subscription_days} ngày
+                    {inviteDetail.subscription_days
+                      ? `${inviteDetail.subscription_days} ngày`
+                      : 'Vĩnh viễn'}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -465,42 +476,37 @@ export function InvitesPage() {
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Team Canva:</span>
                   <span className="font-mono font-medium">
-                    {inviteDetail.team_id ? `Team #${inviteDetail.team_id}` : 'Chưa gán'}
+                    {inviteDetail.reservation.team_ref
+                      ? `Team #${inviteDetail.reservation.team_ref}`
+                      : 'Chưa gán'}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Giữ chỗ (Hold):</span>
-                  <span className="font-medium capitalize">{inviteDetail.hold_state}</span>
+                  <span className="font-medium capitalize">
+                    {inviteDetail.reservation.hold_state}
+                    {inviteDetail.reservation.hold_reason
+                      ? ` (${inviteDetail.reservation.hold_reason})`
+                      : ''}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Lần thử gửi:</span>
-                  <span className="font-mono font-medium">{inviteDetail.attempt}</span>
+                  <span className="font-mono font-medium">{inviteDetail.attempt ?? '-'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Tạo lúc:</span>
+                  <span className="text-muted-foreground">Vào team lúc:</span>
                   <span className="text-muted-foreground">
-                    {formatDateTime(inviteDetail.created_at)}
+                    {formatDateTime(inviteDetail.joined_at)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Hết hạn:</span>
+                  <span className="text-muted-foreground">
+                    {formatDateTime(inviteDetail.membership_expires_at)}
                   </span>
                 </div>
               </div>
-
-              {inviteDetail.invite_url && (
-                <div className="space-y-2">
-                  <Label className="text-xs">Đường dẫn mời Canva (Invite URL):</Label>
-                  <div className="flex items-center gap-2">
-                    <Input
-                      readOnly
-                      value={inviteDetail.invite_url}
-                      className="font-mono text-xs"
-                    />
-                    <Button variant="outline" size="sm" asChild>
-                      <a href={inviteDetail.invite_url} target="_blank" rel="noreferrer">
-                        <ExternalLink className="size-4" />
-                      </a>
-                    </Button>
-                  </div>
-                </div>
-              )}
 
               {/* History Timeline */}
               <div className="space-y-3">
@@ -512,14 +518,11 @@ export function InvitesPage() {
                     {inviteDetail.history.map((h, i) => (
                       <div key={i} className="relative space-y-0.5 text-xs">
                         <div className="absolute -left-[21px] top-1 size-2.5 rounded-full bg-primary" />
-                        <div className="font-medium text-foreground">{h.action}</div>
-                        <div className="text-muted-foreground line-clamp-2">
-                          {typeof h.details === 'string'
-                            ? h.details
-                            : JSON.stringify(h.details)}
+                        <div className="font-medium text-foreground">
+                          Lần thử #{h.attempt} • {getInviteStatusConfig(h.status).label}
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {formatDateTime(h.timestamp)}
+                        <div className="text-muted-foreground line-clamp-2">
+                          {h.email ? maskEmail(h.email, canRevealEmail) : '-'} • {h.pool}
                         </div>
                       </div>
                     ))}
@@ -538,8 +541,10 @@ export function InvitesPage() {
                     variant="outline"
                     size="sm"
                     className="flex-1"
-                    disabled={reinviteMutation.isPending}
-                    onClick={() => reinviteMutation.mutate(inviteDetail.order_code)}
+                    disabled={reinviteMutation.isPending || !inviteDetail.email}
+                    onClick={() =>
+                      handleReinvite(inviteDetail.order_code, inviteDetail.email, inviteDetail.attempt)
+                    }
                   >
                     <RotateCcw className="size-3.5 mr-1" />
                     Gửi lại mời
@@ -615,14 +620,17 @@ export function InvitesPage() {
                   <Label>Loại Pool</Label>
                   <Select
                     value={formPool}
-                    onValueChange={(v) => setFormPool(v as 'PRO' | 'EDU')}
+                    onValueChange={(v) => setFormPool(v as Pool)}
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="PRO">Pool PRO</SelectItem>
-                      <SelectItem value="EDU">Pool EDU</SelectItem>
+                      {POOLS.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          Pool {p}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -642,23 +650,6 @@ export function InvitesPage() {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Chỉ định Team (Tuỳ chọn)</Label>
-                <Select value={formTeamId} onValueChange={setFormTeamId}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Tự động phân bổ" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">Tự động chọn team trống nhất</SelectItem>
-                    {teams.map((t) => (
-                      <SelectItem key={t.id} value={String(t.id)}>
-                        {t.name} ({t.pool}) - {t.member_count}/500
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
               </div>
 
               <div className="flex items-center space-x-2 pt-2">
@@ -698,7 +689,7 @@ export function InvitesPage() {
           <DialogHeader>
             <DialogTitle>Gia Hạn Đơn Hàng</DialogTitle>
             <DialogDescription>
-              Mã đơn: <span className="font-mono font-semibold">{extendTarget?.order_code}</span> ({extendTarget?.email})
+              Mã đơn: <span className="font-mono font-semibold">{extendTarget?.order_code}</span> ({extendTarget?.email ?? extendTarget?.email_masked})
             </DialogDescription>
           </DialogHeader>
 
@@ -768,9 +759,10 @@ export function InvitesPage() {
               disabled={cancelMutation.isPending}
               onClick={() => {
                 if (cancelTarget) {
-                  cancelMutation.mutate(cancelTarget.order_code, {
-                    onSuccess: () => setCancelTarget(null),
-                  });
+                  cancelMutation.mutate(
+                    { orderCode: cancelTarget.order_code, pool: cancelTarget.pool },
+                    { onSuccess: () => setCancelTarget(null) },
+                  );
                 }
               }}
             >
@@ -796,14 +788,18 @@ export function InvitesPage() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>Hành động xử lý</Label>
-              <Select value={resolveAction} onValueChange={setResolveAction}>
+              <Select
+                value={resolveAction}
+                onValueChange={(v) => setResolveAction(v as 'joined' | 'not_joined_expired')}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="mark_joined">Đánh dấu đã tham gia (Joined)</SelectItem>
-                  <SelectItem value="mark_closed">Đóng đơn (Closed)</SelectItem>
-                  <SelectItem value="retry_queue">Đưa lại vào hàng đợi (Queue)</SelectItem>
+                  <SelectItem value="joined">Đánh dấu đã tham gia (Joined)</SelectItem>
+                  <SelectItem value="not_joined_expired">
+                    Khách không vào, đóng đơn hết hạn (Not joined)
+                  </SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -830,8 +826,8 @@ export function InvitesPage() {
                   resolveMutation.mutate(
                     {
                       orderCode: resolveTarget.order_code,
-                      action: resolveAction,
-                      note: resolveNote,
+                      resolution: resolveAction,
+                      note: resolveNote || undefined,
                     },
                     {
                       onSuccess: () => setResolveTarget(null),

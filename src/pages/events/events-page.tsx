@@ -50,7 +50,8 @@ export function EventsPage() {
   // Listen to live events via SSE
   useCanvaEventStream();
 
-  const { data: events = [], isLoading, refetch } = useEventsQuery({ limit: 100 });
+  const { data, isLoading, refetch } = useEventsQuery({ limit: 100 });
+  const events = useMemo(() => data?.items ?? [], [data]);
 
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -61,9 +62,9 @@ export function EventsPage() {
       const matchSearch =
         !search ||
         (evt.order_code && evt.order_code.toLowerCase().includes(search.toLowerCase())) ||
-        evt.event_type.toLowerCase().includes(search.toLowerCase());
+        evt.type.toLowerCase().includes(search.toLowerCase());
 
-      const matchType = typeFilter === 'all' || evt.event_type === typeFilter;
+      const matchType = typeFilter === 'all' || evt.type === typeFilter;
 
       return matchSearch && matchType;
     });
@@ -81,10 +82,10 @@ export function EventsPage() {
         ),
       },
       {
-        accessorKey: 'event_type',
+        accessorKey: 'type',
         header: 'Loại sự kiện',
         cell: ({ row }) => {
-          const type = row.original.event_type;
+          const type = row.original.type;
           const isError = type.includes('fail') || type.includes('alert');
           const isSuccess = type.includes('joined') || type.includes('sent');
           const variant = isError ? 'destructive' : isSuccess ? 'success' : 'secondary';
@@ -113,8 +114,7 @@ export function EventsPage() {
         header: 'Chi tiết thông điệp',
         cell: ({ row }) => {
           const payload = row.original.payload;
-          const text =
-            typeof payload === 'string' ? payload : JSON.stringify(payload);
+          const text = JSON.stringify(payload.detail ?? payload);
           return (
             <div className="font-mono text-xs text-muted-foreground max-w-md truncate">
               {text}
@@ -123,12 +123,12 @@ export function EventsPage() {
         },
       },
       {
-        accessorKey: 'created_at',
+        accessorKey: 'at',
         header: 'Thời gian phát sinh',
         cell: ({ row }) => (
           <div className="space-y-0.5 text-xs">
-            <div className="text-foreground">{formatDateTime(row.original.created_at)}</div>
-            <div className="text-muted-foreground">{formatRelativeTime(row.original.created_at)}</div>
+            <div className="text-foreground">{formatDateTime(row.original.at)}</div>
+            <div className="text-muted-foreground">{formatRelativeTime(row.original.at)}</div>
           </div>
         ),
       },
@@ -237,21 +237,17 @@ export function EventsPage() {
           <DialogHeader>
             <DialogTitle className="font-mono text-base flex items-center gap-2">
               <span>Sự kiện #{viewingEvent?.id}</span>
-              <Badge variant="outline">{viewingEvent?.event_type}</Badge>
+              <Badge variant="outline">{viewingEvent?.type}</Badge>
             </DialogTitle>
             <DialogDescription>
               Mã đơn: <span className="font-mono font-medium">{viewingEvent?.order_code || 'Không có'}</span> •{' '}
-              {formatDateTime(viewingEvent?.created_at)}
+              {formatDateTime(viewingEvent?.at)}
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-2">
             <pre className="rounded bg-muted p-4 text-xs font-mono overflow-x-auto max-h-96 whitespace-pre-wrap">
-              {viewingEvent
-                ? typeof viewingEvent.payload === 'string'
-                  ? viewingEvent.payload
-                  : JSON.stringify(viewingEvent.payload, null, 2)
-                : ''}
+              {viewingEvent ? JSON.stringify(viewingEvent.payload, null, 2) : ''}
             </pre>
           </div>
         </DialogContent>

@@ -1,11 +1,11 @@
 import { useState, useMemo } from 'react';
-import { useSessionsQuery } from '@/queries/canva.queries';
+import { useSessionsQuery, useTeamsQuery } from '@/queries/canva.queries';
 import {
   useImportSessionCookieMutation,
   usePauseAllTeamsForSessionMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { CanvaSession } from '@/schemas/canva.schemas';
+import { CanvaSession, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -73,6 +73,17 @@ import { formatRelativeTime } from '@/lib/canva-utils';
 export function AccountsPage() {
   const { isOwner, canImportCookie } = usePermission();
   const { data: sessions = [], isLoading, refetch } = useSessionsQuery();
+  // Sessions carry no team count; derive it from the teams list by account_id.
+  const { data: teams = [] } = useTeamsQuery();
+  const teamsCountByAccount = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const t of teams) {
+      if (t.account_id != null) {
+        counts.set(t.account_id, (counts.get(t.account_id) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [teams]);
 
   const importMutation = useImportSessionCookieMutation();
   const pauseAllMutation = usePauseAllTeamsForSessionMutation();
@@ -83,17 +94,18 @@ export function AccountsPage() {
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importLabel, setImportLabel] = useState('');
   const [importEmail, setImportEmail] = useState('');
-  const [importPool, setImportPool] = useState<'PRO' | 'EDU'>('PRO');
+  const [importPool, setImportPool] = useState<Pool>(DEFAULT_POOL);
   const [importCookieText, setImportCookieText] = useState('');
 
   // Pause all confirm state
   const [pauseSessionTarget, setPauseSessionTarget] = useState<CanvaSession | null>(null);
 
   const filteredSessions = useMemo(() => {
+    const q = search.toLowerCase();
     return sessions.filter((s) => {
       const matchSearch =
-        s.label.toLowerCase().includes(search.toLowerCase()) ||
-        s.owner_email.toLowerCase().includes(search.toLowerCase());
+        (s.label ?? '').toLowerCase().includes(q) ||
+        (s.owner_email ?? '').toLowerCase().includes(q);
       return matchSearch;
     });
   }, [sessions, search]);
@@ -120,24 +132,32 @@ export function AccountsPage() {
         header: 'Email chủ sở hữu',
         cell: ({ row }) => (
           <span className="font-medium text-foreground">
-            {row.original.owner_email}
+            {row.original.owner_email ?? '-'}
           </span>
         ),
       },
       {
-        accessorKey: 'pool',
-        header: 'Pool',
-        cell: ({ row }) => (
-          <Badge variant="outline" className="font-mono text-xs">
-            {row.original.pool}
-          </Badge>
-        ),
+        accessorKey: 'health',
+        header: 'Sức khoẻ',
+        cell: ({ row }) => {
+          const ok = row.original.health === 'ok';
+          return (
+            <Badge
+              variant={ok ? 'success' : 'destructive'}
+              appearance="light"
+              className="text-xs"
+              title={row.original.health_note ?? undefined}
+            >
+              {row.original.health}
+            </Badge>
+          );
+        },
       },
       {
-        accessorKey: 'status',
+        accessorKey: 'session_status',
         header: 'Trạng thái phiên',
         cell: ({ row }) => {
-          const s = row.original.status;
+          const s = row.original.session_status;
           const isValid = s === 'active' || s === 'valid';
           return (
             <Badge variant={isValid ? 'success' : 'destructive'} className="capitalize text-xs">
@@ -147,11 +167,11 @@ export function AccountsPage() {
         },
       },
       {
-        accessorKey: 'teams_count',
+        id: 'teams_count',
         header: 'Số Team',
         cell: ({ row }) => (
           <span className="font-mono text-xs font-semibold">
-            {row.original.teams_count ?? 0} team
+            {teamsCountByAccount.get(row.original.id) ?? 0} team
           </span>
         ),
       },
@@ -187,7 +207,7 @@ export function AccountsPage() {
         },
       },
     ],
-    [isOwner],
+    [isOwner, teamsCountByAccount],
   );
 
   const table = useReactTable({
@@ -317,14 +337,17 @@ export function AccountsPage() {
                   <Label>Loại Pool</Label>
                   <Select
                     value={importPool}
-                    onValueChange={(v) => setImportPool(v as 'PRO' | 'EDU')}
+                    onValueChange={(v) => setImportPool(v as Pool)}
                   >
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="PRO">Pool PRO</SelectItem>
-                      <SelectItem value="EDU">Pool EDU</SelectItem>
+                      {POOLS.map((p) => (
+                        <SelectItem key={p} value={p}>
+                          Pool {p}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>

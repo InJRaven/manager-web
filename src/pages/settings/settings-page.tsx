@@ -7,7 +7,7 @@ import {
 } from '@/queries/canva.mutations';
 import { useAuth } from '@/auth/context/auth-context';
 import { usePermission } from '@/hooks/use-permission';
-import { User, AuditLog } from '@/schemas/auth.schemas';
+import { User, AuditLog, TelegramLinkCode } from '@/schemas/auth.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -21,7 +21,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardTable, CardFooter } from '@/components/ui/card';
 import {
   Toolbar,
-  ToolbarActions,
   ToolbarDescription,
   ToolbarHeading,
   ToolbarPageTitle,
@@ -64,7 +63,14 @@ export function SettingsPage() {
   const { isOwner } = usePermission();
 
   const { data: users = [], isLoading: usersLoading, refetch: refetchUsers } = useUsersQuery();
-  const { data: auditLogs = [], isLoading: auditLoading, refetch: refetchAudit } = useAuditLogsQuery();
+  // BE /api/audit is paginated ({ items, total, page, page_size }, page_size <= 100);
+  // the grid paginates client-side over the latest 100 entries.
+  const {
+    data: auditData,
+    isLoading: auditLoading,
+    refetch: refetchAudit,
+  } = useAuditLogsQuery({ pageSize: 100 });
+  const auditLogs = useMemo(() => auditData?.items ?? [], [auditData]);
 
   const createUserMutation = useCreateUserMutation();
   const updateUserMutation = useUpdateUserMutation();
@@ -85,17 +91,13 @@ export function SettingsPage() {
   // 2FA Setup
   const [twoFaSetupData, setTwoFaSetupData] = useState<{
     secret: string;
-    qr_code?: string;
-    otpauth_url?: string;
+    otpauth_uri: string;
   } | null>(null);
   const [twoFaCode, setTwoFaCode] = useState('');
   const [twoFaLoading, setTwoFaLoading] = useState(false);
 
   // Telegram Code
-  const [telegramCode, setTelegramCode] = useState<{
-    link_code: string;
-    expires_at: string;
-  } | null>(null);
+  const [telegramCode, setTelegramCode] = useState<TelegramLinkCode | null>(null);
 
   // Audit payload viewer
   const [viewingAudit, setViewingAudit] = useState<AuditLog | null>(null);
@@ -144,11 +146,11 @@ export function SettingsPage() {
         ),
       },
       {
-        accessorKey: 'has_totp',
+        accessorKey: 'totp_enabled',
         header: '2FA OTP',
         cell: ({ row }) => (
           <span className="text-xs">
-            {row.original.has_totp ? (
+            {row.original.totp_enabled ? (
               <span className="text-emerald-500 font-medium">Đã bật</span>
             ) : (
               <span className="text-muted-foreground">Chưa bật</span>
@@ -339,7 +341,7 @@ export function SettingsPage() {
 
     try {
       setTwoFaLoading(true);
-      await adminAuthApi.verify2fa(twoFaSetupData.secret, twoFaCode.trim());
+      await adminAuthApi.verify2fa(twoFaCode.trim());
       toast.success('Kích hoạt 2FA thành công');
       setTwoFaSetupData(null);
       setTwoFaCode('');
@@ -352,7 +354,7 @@ export function SettingsPage() {
 
   const handleGenerateTelegramCode = () => {
     telegramLinkMutation.mutate(undefined, {
-      onSuccess: (data: any) => {
+      onSuccess: (data) => {
         setTelegramCode(data);
       },
     });
@@ -454,15 +456,9 @@ export function SettingsPage() {
                       Quét mã QR bên dưới hoặc sao chép mã khóa bí mật vào ứng dụng:
                     </div>
 
-                    {twoFaSetupData.qr_code && (
-                      <div className="flex justify-center p-2 bg-white rounded border inline-block">
-                        <img
-                          src={twoFaSetupData.qr_code}
-                          alt="2FA QR Code"
-                          className="size-40"
-                        />
-                      </div>
-                    )}
+                    <div className="p-2.5 bg-muted rounded font-mono text-xs break-all">
+                      URI: <span>{twoFaSetupData.otpauth_uri}</span>
+                    </div>
 
                     <div className="p-2.5 bg-muted rounded font-mono text-xs break-all">
                       Khóa bí mật: <span className="font-bold">{twoFaSetupData.secret}</span>
@@ -532,12 +528,12 @@ export function SettingsPage() {
                     Cú pháp gửi cho Bot:
                   </div>
                   <div className="p-3 bg-background rounded border font-mono text-base font-bold flex justify-between items-center">
-                    <span>/link {telegramCode.link_code}</span>
+                    <span>/link {telegramCode.code}</span>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        navigator.clipboard.writeText(`/link ${telegramCode.link_code}`);
+                        navigator.clipboard.writeText(`/link ${telegramCode.code}`);
                         toast.success('Đã sao chép lệnh');
                       }}
                     >
@@ -735,7 +731,7 @@ export function SettingsPage() {
             <div className="space-y-1">
               <span className="text-muted-foreground">Dữ liệu payload:</span>
               <pre className="rounded bg-muted p-3 font-mono overflow-x-auto max-h-60 whitespace-pre-wrap">
-                {viewingAudit?.payload}
+                {viewingAudit?.payload_masked ?? '-'}
               </pre>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   useHealthQuery,
-  useStockQuery,
+  useStockByPoolQueries,
   useTeamsQuery,
   useInvitesQuery,
   useExpiringMembersQuery,
@@ -13,6 +13,7 @@ import {
   useExtendMemberExpirationMutation,
 } from '@/queries/canva.mutations';
 import { useCanvaEventStream } from '@/hooks/use-canva-event-stream';
+import { DEFAULT_POOL, POOLS } from '@/schemas/canva.schemas';
 import { usePermission } from '@/hooks/use-permission';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import {
@@ -60,12 +61,19 @@ export function DashboardPage() {
 
   const { canMutate, canRevealEmail } = usePermission();
 
-  const { data: health, isLoading: healthLoading, refetch: refetchHealth } = useHealthQuery();
-  const { data: stock, isLoading: stockLoading } = useStockQuery();
+  // Health DB/worker/itoken stats are global; only `stock` inside it is per-pool.
+  const { data: health, isLoading: healthLoading, refetch: refetchHealth } =
+    useHealthQuery(DEFAULT_POOL);
+  const stockQueries = useStockByPoolQueries();
+  const stockLoading = stockQueries.some((q) => q.isLoading);
+  const totalAvailableSeats = stockQueries.reduce((sum, q) => sum + (q.data?.available ?? 0), 0);
   const { data: teams, isLoading: teamsLoading } = useTeamsQuery();
   const { data: invites, isLoading: invitesLoading } = useInvitesQuery();
-  const { data: expiringMembers, isLoading: expiringLoading } = useExpiringMembersQuery(3);
+  const { data: expiringMembers, isLoading: expiringLoading } = useExpiringMembersQuery({
+    withinDays: 3,
+  });
   const { data: recentEvents, isLoading: eventsLoading } = useEventsQuery({ limit: 20 });
+  const recentEventItems = recentEvents?.items ?? [];
 
   const scanAllMutation = useScanAllTeamsMutation();
   const sweepMutation = useTriggerExpireSweepMutation();
@@ -76,13 +84,18 @@ export function DashboardPage() {
 
   // Computations
   const totalTeams = teams?.length || 0;
-  const activeTeams = teams?.filter((t) => !t.ops_paused && t.health === 'healthy').length || 0;
+  const activeTeams = teams?.filter((t) => !t.ops_paused && t.health === 'ok').length || 0;
 
   const queuedOrders =
     invites?.filter((i) => ['queued', 'inviting', 'invited'].includes(i.status)).length || 0;
 
-  const totalHealthySessions = health?.sessions?.healthy ?? 0;
-  const totalSessions = health?.sessions?.total ?? 0;
+  const totalHealthySessions = health?.database.accounts_healthy ?? 0;
+  const totalSessions = health?.database.accounts_total ?? 0;
+  const unhealthySessions = totalSessions - totalHealthySessions;
+  const itokenStatus = health?.itoken_service.status;
+  const outboxLag = health
+    ? Math.max(0, health.database.outbox_latest_seq - health.database.outbox_acked_seq)
+    : 0;
 
   return (
     <div className="flex flex-col gap-5">
@@ -141,11 +154,18 @@ export function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {stockLoading ? '...' : stock?.available_seats ?? 0}
+              {stockLoading ? '...' : totalAvailableSeats}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Pool PRO: <span className="font-semibold text-foreground">{stock?.pools?.PRO?.available_seats ?? 0}</span> | EDU:{' '}
-              <span className="font-semibold text-foreground">{stock?.pools?.EDU?.available_seats ?? 0}</span>
+              {POOLS.map((pool, idx) => (
+                <span key={pool}>
+                  {idx > 0 ? ' | ' : 'Pool '}
+                  {pool}:{' '}
+                  <span className="font-semibold text-foreground">
+                    {stockQueries[idx]?.data?.available ?? 0}
+                  </span>
+                </span>
+              ))}
             </p>
           </CardContent>
         </Card>
@@ -177,9 +197,9 @@ export function DashboardPage() {
               {healthLoading ? '...' : `${totalHealthySessions} / ${totalSessions}`}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {health?.sessions?.expired ? (
+              {unhealthySessions > 0 ? (
                 <span className="text-rose-500 font-medium">
-                  {health.sessions.expired} tài khoản hết hạn cookie
+                  {unhealthySessions} tài khoản không ổn định
                 </span>
               ) : (
                 'Tất cả tài khoản ổn định'
@@ -215,15 +235,27 @@ export function DashboardPage() {
               </span>
             </div>
             <Badge
-              variant={health?.itoken?.status === 'ok' ? 'success' : 'destructive'}
+              variant={
+                itokenStatus === 'ok'
+                  ? 'success'
+                  : itokenStatus === 'skipped'
+                  ? 'secondary'
+                  : 'destructive'
+              }
               className="text-xs"
             >
-              {health?.itoken?.status === 'ok' ? 'Sẵn sàng' : 'Không phản hồi'}
+              {itokenStatus === 'ok'
+                ? 'Sẵn sàng'
+                : itokenStatus === 'skipped'
+                ? 'Không kiểm tra'
+                : 'Không phản hồi'}
             </Badge>
           </CardHeader>
-          <CardContent className="py-2 px-4 text-xs text-muted-foreground flex justify-between">
-            <span>Độ trễ phản hồi:</span>
-            <span className="font-medium text-foreground">{health?.itoken?.latency_ms ?? '-'} ms</span>
+          <CardContent className="py-2 px-4 text-xs text-muted-foreground flex justify-between gap-2">
+            <span>URL cấu hình:</span>
+            <span className="font-medium text-foreground truncate">
+              {health?.itoken_service.configured_url ?? '-'}
+            </span>
           </CardContent>
         </Card>
 
@@ -235,16 +267,18 @@ export function DashboardPage() {
               </span>
             </div>
             <Badge
-              variant={(health?.outbox?.pending_events ?? 0) > 10 ? 'warning' : 'secondary'}
+              variant={outboxLag > 10 ? 'warning' : 'secondary'}
               className="text-xs"
             >
-              Lag: {health?.outbox?.pending_events ?? 0} sự kiện
+              Lag: {outboxLag} sự kiện
             </Badge>
           </CardHeader>
           <CardContent className="py-2 px-4 text-xs text-muted-foreground flex justify-between">
-            <span>Sự kiện gần nhất:</span>
-            <span className="font-medium text-foreground">
-              {formatRelativeTime(health?.outbox?.last_dispatched_at)}
+            <span>Seq mới nhất / đã ACK:</span>
+            <span className="font-medium text-foreground font-mono">
+              {health
+                ? `#${health.database.outbox_latest_seq} / #${health.database.outbox_acked_seq}`
+                : '-'}
             </span>
           </CardContent>
         </Card>
@@ -276,7 +310,7 @@ export function DashboardPage() {
             ) : expiringMembers && expiringMembers.length > 0 ? (
               <div className="divide-y text-sm">
                 {expiringMembers.slice(0, 6).map((m, idx) => {
-                  const remaining = getDaysRemaining(m.expires_at);
+                  const remaining = getDaysRemaining(m.membership_expires_at);
                   return (
                     <div key={`${m.team_id}-${m.email}-${idx}`} className="p-3.5 flex items-center justify-between gap-2 hover:bg-muted/40 transition-colors">
                       <div className="min-w-0">
@@ -284,9 +318,9 @@ export function DashboardPage() {
                           {maskEmail(m.email, canRevealEmail)}
                         </div>
                         <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-                          <span>Team #{m.team_id}</span>
+                          <span>{m.team_name ?? `Team #${m.team_id}`}</span>
                           <span>•</span>
-                          <span>Hạn: {formatDateTime(m.expires_at)}</span>
+                          <span>Hạn: {formatDateTime(m.membership_expires_at)}</span>
                         </div>
                       </div>
 
@@ -349,10 +383,10 @@ export function DashboardPage() {
           <CardContent className="p-0">
             {eventsLoading ? (
               <div className="p-6 text-center text-sm text-muted-foreground">Đang tải dữ liệu...</div>
-            ) : recentEvents && recentEvents.length > 0 ? (
+            ) : recentEventItems.length > 0 ? (
               <div className="divide-y text-sm max-h-[380px] overflow-y-auto">
-                {recentEvents.slice(0, 8).map((evt) => {
-                  const isFail = evt.event_type.includes('fail') || evt.event_type.includes('alert');
+                {recentEventItems.slice(0, 8).map((evt) => {
+                  const isFail = evt.type.includes('fail') || evt.type.includes('alert');
                   return (
                     <div
                       key={evt.id}
@@ -366,7 +400,7 @@ export function DashboardPage() {
                             variant={isFail ? 'destructive' : 'secondary'}
                             className="text-xs"
                           >
-                            {evt.event_type}
+                            {evt.type}
                           </Badge>
                           {evt.order_code && (
                             <span className="font-mono text-xs text-foreground font-semibold">
@@ -375,14 +409,12 @@ export function DashboardPage() {
                           )}
                         </div>
                         <p className="text-xs text-muted-foreground line-clamp-1">
-                          {typeof evt.payload === 'string'
-                            ? evt.payload
-                            : JSON.stringify(evt.payload)}
+                          {JSON.stringify(evt.payload.detail ?? evt.payload)}
                         </p>
                       </div>
 
                       <div className="text-xs text-muted-foreground whitespace-nowrap shrink-0">
-                        {formatRelativeTime(evt.created_at)}
+                        {formatRelativeTime(evt.at)}
                       </div>
                     </div>
                   );

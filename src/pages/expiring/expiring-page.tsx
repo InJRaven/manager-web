@@ -75,7 +75,7 @@ export function ExpiringPage() {
     data: expiringMembers = [],
     isLoading,
     refetch,
-  } = useExpiringMembersQuery(Number(withinDays) || 7);
+  } = useExpiringMembersQuery({ withinDays: Number(withinDays) || 7 });
 
   const sweepMutation = useTriggerExpireSweepMutation();
   const extendMutation = useExtendMemberExpirationMutation();
@@ -112,20 +112,20 @@ export function ExpiringPage() {
               to={`/teams/${m.team_id}`}
               className="font-mono text-xs text-primary hover:underline font-semibold"
             >
-              Team #{m.team_id}
+              {m.team_name ?? `Team #${m.team_id}`}
             </Link>
           );
         },
       },
       {
-        accessorKey: 'expires_at',
+        accessorKey: 'membership_expires_at',
         header: 'Thời hạn sử dụng',
         cell: ({ row }) => {
-          const rem = getDaysRemaining(row.original.expires_at);
+          const rem = getDaysRemaining(row.original.membership_expires_at);
           return (
             <div className="space-y-0.5">
               <div className="text-xs font-medium text-foreground">
-                {formatDateTime(row.original.expires_at)}
+                {formatDateTime(row.original.membership_expires_at)}
               </div>
               <Badge
                 variant={rem.isExpired ? 'destructive' : rem.isNear ? 'warning' : 'outline'}
@@ -320,7 +320,7 @@ export function ExpiringPage() {
               Kick thành viên {kickTarget?.email}?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Thành viên này sẽ bị thu hồi quyền truy cập khỏi Team #{kickTarget?.team_id}.
+              Thành viên này sẽ bị thu hồi quyền truy cập khỏi {kickTarget?.team_name ?? `Team #${kickTarget?.team_id}`}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -334,6 +334,7 @@ export function ExpiringPage() {
                     {
                       teamId: kickTarget.team_id,
                       email: kickTarget.email,
+                      userId: kickTarget.user_id ?? undefined,
                     },
                     {
                       onSuccess: () => setKickTarget(null),

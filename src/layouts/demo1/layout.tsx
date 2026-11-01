@@ -5,6 +5,7 @@ import { formatPageTitle, getPageInfo } from '@/config/page-titles';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useSettings } from '@/providers/settings-provider';
 import { Container } from '@/components/common/container';
+import { RouteErrorBoundary } from '@/components/common/route-error-boundary';
 import { Footer } from './components/footer';
 import { Header } from './components/header';
 import { Sidebar } from './components/sidebar';
@@ -67,7 +68,9 @@ export function Demo1Layout() {
 
         <main className="grow pt-5 pb-8" role="content">
           <Container width="fluid" className="flex flex-col gap-5">
-            <Outlet />
+            <RouteErrorBoundary key={pathname}>
+              <Outlet />
+            </RouteErrorBoundary>
           </Container>
         </main>
 
