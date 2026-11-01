@@ -412,7 +412,9 @@ export function useCancelInviteMutation() {
       return res.data;
     },
     onSuccess: (_, { orderCode }) => {
-      toast.success(`Đã huỷ đơn ${orderCode}!`);
+      // Service only flags cancel_requested; the worker releases the seat on
+      // its next tick, so the status changes shortly after, not instantly.
+      toast.success(`Đã gửi yêu cầu huỷ đơn ${orderCode}, hệ thống sẽ cập nhật trong giây lát`);
       queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.invites.detail(orderCode) });
       queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });

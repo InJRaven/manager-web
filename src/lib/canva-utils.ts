@@ -81,6 +81,49 @@ export function maskEmail(email: string, reveal: boolean = false): string {
 }
 
 /**
+ * Statuses the service still holds a seat for (service ACTIVE_STATUSES).
+ * Only these can be cancelled; failed/closed/expired/cancelled are final and
+ * stay in the list as history (the service never deletes orders).
+ */
+export const ACTIVE_INVITE_STATUSES = ['queued', 'inviting', 'invited', 'revoking', 'vanished'];
+
+export function isInviteCancellable(status: string): boolean {
+  return ACTIVE_INVITE_STATUSES.includes(status);
+}
+
+/** Service only re-invites from an `expired` attempt. */
+export function isInviteReinvitable(status: string): boolean {
+  return status === 'expired';
+}
+
+/**
+ * Vietnamese label for invite `failure_reason` / event `detail.reason`.
+ */
+export function getFailureReasonLabel(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  switch (reason) {
+    case 'already_member':
+      return 'Email đã có trong team';
+    case 'email_active':
+      return 'Email đang có đơn khác chạy';
+    case 'max_attempts':
+      return 'Hết số lần thử';
+    case 'worker_error':
+      return 'Lỗi khi gửi lời mời';
+    case 'session_error':
+      return 'Cookie Canva lỗi/hết hạn';
+    case 'manual_intervention':
+      return 'Cần xử lý tay';
+    case 'order_busy':
+      return 'Đơn đang được xử lý';
+    case 'possible_unmatched_join':
+      return 'Có thể đã vào team nhưng chưa khớp';
+    default:
+      return reason;
+  }
+}
+
+/**
  * Map invite status to badge variants and Vietnamese labels
  */
 export function getInviteStatusConfig(status: string): {

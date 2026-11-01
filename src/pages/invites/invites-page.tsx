@@ -85,7 +85,10 @@ import {
   formatDateTime,
   formatRelativeTime,
   maskEmail,
+  getFailureReasonLabel,
   getInviteStatusConfig,
+  isInviteCancellable,
+  isInviteReinvitable,
 } from '@/lib/canva-utils';
 
 export function InvitesPage() {
@@ -199,10 +202,14 @@ export function InvitesPage() {
         header: 'Trạng thái',
         cell: ({ row }) => {
           const cfg = getInviteStatusConfig(row.original.status);
+          const reason = getFailureReasonLabel(row.original.failure_reason);
           return (
-            <Badge variant={cfg.variant} className="capitalize text-xs">
-              {cfg.label}
-            </Badge>
+            <div className="flex flex-col items-start gap-1">
+              <Badge variant={cfg.variant} className="capitalize text-xs">
+                {cfg.label}
+              </Badge>
+              {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
+            </div>
           );
         },
       },
@@ -255,16 +262,18 @@ export function InvitesPage() {
 
               {canMutate && (
                 <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2"
-                    title="Gửi lại lời mời"
-                    disabled={reinviteMutation.isPending || !item.email}
-                    onClick={() => handleReinvite(item.order_code, item.email, item.attempt)}
-                  >
-                    <RotateCcw className="size-3.5" />
-                  </Button>
+                  {isInviteReinvitable(item.status) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2"
+                      title="Gửi lại lời mời"
+                      disabled={reinviteMutation.isPending || !item.email}
+                      onClick={() => handleReinvite(item.order_code, item.email, item.attempt)}
+                    >
+                      <RotateCcw className="size-3.5" />
+                    </Button>
+                  )}
 
                   <Button
                     variant="outline"
@@ -279,7 +288,7 @@ export function InvitesPage() {
                     <Calendar className="size-3.5" />
                   </Button>
 
-                  {item.status !== 'cancelled' && item.status !== 'closed' && (
+                  {isInviteCancellable(item.status) && (
                     <Button
                       variant="outline"
                       size="sm"
