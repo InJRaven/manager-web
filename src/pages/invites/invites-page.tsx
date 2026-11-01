@@ -203,12 +203,19 @@ export function InvitesPage() {
         cell: ({ row }) => {
           const cfg = getInviteStatusConfig(row.original.status);
           const reason = getFailureReasonLabel(row.original.failure_reason);
+          // last_error carries the raw Canva/worker error behind e.g. worker_error.
+          const lastError = row.original.last_error;
           return (
-            <div className="flex flex-col items-start gap-1">
+            <div className="flex flex-col items-start gap-1 max-w-64">
               <Badge variant={cfg.variant} className="capitalize text-xs">
                 {cfg.label}
               </Badge>
               {reason && <span className="text-xs text-muted-foreground">{reason}</span>}
+              {lastError && (
+                <span className="text-xs text-destructive break-all line-clamp-2" title={lastError}>
+                  {lastError}
+                </span>
+              )}
             </div>
           );
         },
