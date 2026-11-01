@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router';
 import { formatPageTitle, getPageInfo } from '@/config/page-titles';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useSettings } from '@/providers/settings-provider';
+import { Container } from '@/components/common/container';
 import { Footer } from './components/footer';
 import { Header } from './components/header';
 import { Sidebar } from './components/sidebar';
@@ -64,8 +65,10 @@ export function Demo1Layout() {
       <div className="wrapper flex grow flex-col">
         <Header />
 
-        <main className="grow pt-5" role="content">
-          <Outlet />
+        <main className="grow pt-5 pb-8" role="content">
+          <Container width="fluid" className="flex flex-col gap-5">
+            <Outlet />
+          </Container>
         </main>
 
         <Footer />

@@ -75,3 +75,4 @@
   - `withCredentials: true` (tự động gửi cookie session và cookie CSRF).
   - Request Interceptor: Tự động trích xuất cookie `vhps_admin_csrf` và đính kèm header `X-CSRF-Token` cho các phương thức ghi (`POST`, `PUT`, `PATCH`, `DELETE`).
   - Response Interceptor: Chuẩn hoá lỗi về schema `{ code, message, detail? }`. Khi gặp lỗi `401 Unauthorized`, tự động dọn sạch cache query và chuyển hướng về trang đăng nhập.
+

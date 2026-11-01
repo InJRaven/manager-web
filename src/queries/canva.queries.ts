@@ -195,3 +195,4 @@ export function useAuditLogsQuery(filters?: { action?: string; channel?: string;
     staleTime: 30 * 1000,
   });
 }
+

@@ -15,17 +15,9 @@ export function UniversalIcon({
 }: UniversalIconProps) {
   if (!icon) return null;
 
-  // 1. If passed directly as a React component or element
-  if (
-    typeof icon === 'function' ||
-    (typeof icon === 'object' && React.isValidElement(icon))
-  ) {
-    const IconComp = icon as React.ComponentType<any>;
-    return <IconComp className={className} />;
-  }
-
+  // 1. If passed as a string
   if (typeof icon === 'string') {
-    // 2. Parse prefix: "provider:param1:param2"
+    // Parse prefix: "provider:param1:param2"
     if (icon.includes(':')) {
       const parts = icon.split(':');
       const provider = parts[0].toLowerCase();
@@ -66,11 +58,23 @@ export function UniversalIcon({
       }
     }
 
-    // 3. Fallback direct match in Lucide
+    // Direct match in KeenIcon if icon doesn't have prefix
+    // Fallback direct match in Lucide
     const DefaultLucide = (LucideIcons as Record<string, any>)[icon];
     if (DefaultLucide) {
       return <DefaultLucide className={className} />;
     }
+  }
+
+  // 2. If passed directly as an already-instantiated React element
+  if (React.isValidElement(icon)) {
+    return icon;
+  }
+
+  // 3. If passed as a React component (function, forwardRef object, memo, etc.)
+  if (typeof icon === 'function' || (typeof icon === 'object' && icon !== null)) {
+    const IconComp = icon as React.ComponentType<any>;
+    return <IconComp className={className} />;
   }
 
   return <LucideIcons.Circle className={className} />;

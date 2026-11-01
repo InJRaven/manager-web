@@ -21,3 +21,4 @@ export function usePermission() {
     canViewAudit: isOwner,
   };
 }
+

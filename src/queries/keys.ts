@@ -43,3 +43,4 @@ export const queryKeys = {
     list: (filters?: Record<string, any>) => [...queryKeys.audit.all, 'list', filters] as const,
   },
 };
+

@@ -65,22 +65,22 @@ export const MENU_SIDEBAR: MenuConfig = [
   },
   {
     title: 'Bảng điều khiển',
-    icon: LayoutGrid,
+    icon: 'keen:duotone:element-11',
     path: '/',
   },
   {
     title: 'Quản lý Teams',
-    icon: Users,
+    icon: 'keen:duotone:users',
     path: '/teams',
   },
   {
     title: 'Quản lý Đơn hàng',
-    icon: Send,
+    icon: 'keen:duotone:directbox-default',
     path: '/invites',
   },
   {
     title: 'Sắp hết hạn',
-    icon: Clock,
+    icon: 'keen:duotone:time',
     path: '/expiring',
   },
   {
@@ -88,17 +88,17 @@ export const MENU_SIDEBAR: MenuConfig = [
   },
   {
     title: 'Tài khoản Canva',
-    icon: Key,
+    icon: 'keen:duotone:key',
     path: '/accounts',
   },
   {
     title: 'Nhật ký sự kiện',
-    icon: Activity,
+    icon: 'keen:duotone:chart-line-star',
     path: '/events',
   },
   {
     title: 'Cài đặt & Bảo mật',
-    icon: Settings,
+    icon: 'keen:duotone:setting-2',
     path: '/settings',
   },
 ];

@@ -129,3 +129,4 @@ export function getCanvaRoleConfig(role: string): { label: string; badge: string
       return { label: role, badge: role };
   }
 }
+
