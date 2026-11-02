@@ -83,7 +83,9 @@ import {
   getCanvaRoleKind,
 } from '@/lib/canva-utils';
 
-type ExpMode = MemberExpirationChange['mode'];
+// 'test_10m' is a UI-only shortcut: an exact expiry 10 minutes from now, to
+// exercise the worker's auto-kick without waiting days.
+type ExpMode = MemberExpirationChange['mode'] | 'test_10m';
 
 const EXP_DAY_PRESETS = [
   { value: '30', label: '30 ngày (1 tháng)' },
@@ -263,6 +265,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
           : null;
       case 'unlimited':
         return { mode: 'unlimited' };
+      case 'test_10m':
+        return { mode: 'date', expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() };
     }
   };
 
@@ -1038,9 +1042,20 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                     <SelectItem value="extend">Gia hạn thêm từ hôm nay</SelectItem>
                     <SelectItem value="date">Chọn ngày cụ thể</SelectItem>
                     <SelectItem value="unlimited">Vô thời hạn</SelectItem>
+                    <SelectItem value="test_10m">Hết hạn sau 10 phút (test tự động kick)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
+
+              {expMode === 'test_10m' && (
+                <div className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs">
+                  <AlertTriangle className="size-4 shrink-0 text-warning" />
+                  <span>
+                    Thành viên này sẽ <strong>bị kick thật khỏi team Canva</strong> sau khoảng 10–11 phút
+                    (worker quét mỗi phút). Chỉ dùng với tài khoản test.
+                  </span>
+                </div>
+              )}
 
               {(expMode === 'from_joined' || expMode === 'extend') && (
                 <div className="space-y-2">
