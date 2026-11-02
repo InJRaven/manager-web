@@ -253,8 +253,15 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
     );
   };
 
+  const isTest10m =
+    expMode === 'test_10m' ||
+    ((expMode === 'from_joined' || expMode === 'extend') && newExpDays === 'test_10m');
+
   const buildExpChange = (): MemberExpirationChange | null => {
     const days = Number(newExpDays);
+    if (isTest10m) {
+      return { mode: 'date', expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() };
+    }
     switch (expMode) {
       case 'from_joined':
       case 'extend':
@@ -265,8 +272,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
           : null;
       case 'unlimited':
         return { mode: 'unlimited' };
-      case 'test_10m':
-        return { mode: 'date', expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString() };
+      default:
+        return null;
     }
   };
 
@@ -1047,7 +1054,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                 </Select>
               </div>
 
-              {expMode === 'test_10m' && (
+              {isTest10m && (
                 <div className="flex gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs">
                   <AlertTriangle className="size-4 shrink-0 text-warning" />
                   <span>
@@ -1070,6 +1077,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                           {p.label}
                         </SelectItem>
                       ))}
+                      <SelectItem value="test_10m">10 phút (test tự động kick)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
