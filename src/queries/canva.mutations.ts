@@ -244,6 +244,35 @@ export type MemberExpirationChange =
   | { mode: 'date'; expiresAt: string }
   | { mode: 'unlimited' };
 
+export function useUpdateMemberCustomerMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // Local label only; empty clears it.
+    mutationFn: async ({
+      teamId,
+      email,
+      customerName,
+    }: {
+      teamId: string | number;
+      email: string;
+      customerName: string;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/members/customer`, {
+        email,
+        customer_name: customerName.trim() || null,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { teamId }) => {
+      toast.success('Đã lưu tên khách hàng');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+    },
+    onError: (err: any) => {
+      toast.error(`Lưu tên khách hàng thất bại: ${err.message}`);
+    },
+  });
+}
+
 export function useUpdateMemberExpirationMutation() {
   const queryClient = useQueryClient();
   return useMutation({

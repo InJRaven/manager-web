@@ -170,6 +170,8 @@ export const RosterMemberSchema = z.object({
   email: z.string(),
   user_id: z.string().nullable().optional(),
   display_name: z.string().nullable().optional(),
+  // Admin-entered label stored in the service DB only (never sent to Canva).
+  customer_name: z.string().nullable().optional(),
   role: z.string().nullable().optional(),
   joined_at: z.string().nullable().optional(),
   first_seen_at: z.string().nullable().optional(),

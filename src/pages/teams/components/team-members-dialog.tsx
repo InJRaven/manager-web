@@ -7,6 +7,7 @@ import {
   useRemoveTeamMemberMutation,
   useUpdateMemberExpirationMutation,
   useDeletePendingInviteMutation,
+  useUpdateMemberCustomerMutation,
   type MemberExpirationChange,
 } from '@/queries/canva.mutations';
 import { toast } from 'sonner';
@@ -70,12 +71,16 @@ import {
   CheckCircle2,
   Clock3,
   MoreHorizontal,
+  Pencil,
+  X,
 } from 'lucide-react';
 import {
   formatDate,
   formatRelativeTime,
   maskEmail,
   getDaysRemaining,
+  getCanvaRoleConfig,
+  getCanvaRoleKind,
 } from '@/lib/canva-utils';
 
 type ExpMode = MemberExpirationChange['mode'];
@@ -132,6 +137,19 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
   const removeMemberMutation = useRemoveTeamMemberMutation();
   const updateExpMutation = useUpdateMemberExpirationMutation();
   const deletePendingMutation = useDeletePendingInviteMutation();
+  const updateCustomerMutation = useUpdateMemberCustomerMutation();
+
+  // Inline edit of the local customer name
+  const [editingNameEmail, setEditingNameEmail] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState('');
+
+  const saveCustomerName = (email: string) => {
+    if (!teamId) return;
+    updateCustomerMutation.mutate(
+      { teamId, email, customerName: nameDraft },
+      { onSuccess: () => setEditingNameEmail(null) },
+    );
+  };
 
   // Search & Filters
   const [search, setSearch] = useState('');
@@ -179,14 +197,14 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
       const matchSearch =
         !q ||
         m.email.toLowerCase().includes(q) ||
+        (m.customer_name && m.customer_name.toLowerCase().includes(q)) ||
         (m.display_name && m.display_name.toLowerCase().includes(q));
 
-      const roleStr = (m.role ?? '').toUpperCase();
-      const isStaff = STAFF_ROLES.includes(roleStr);
+      const kind = getCanvaRoleKind(m.role);
       const matchRole =
         roleFilter === 'all' ||
-        (roleFilter === 'staff' && isStaff) ||
-        (roleFilter === 'member' && !isStaff);
+        (roleFilter === 'staff' && (kind === 'owner' || kind === 'admin')) ||
+        roleFilter === kind;
 
       const rem = getDaysRemaining(m.membership_expires_at);
       const matchExp =
@@ -510,12 +528,13 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                   </div>
 
                   <Select value={roleFilter} onValueChange={setRoleFilter}>
-                    <SelectTrigger className="w-[120px] h-8 text-xs">
+                    <SelectTrigger className="w-[140px] h-8 text-xs">
                       <SelectValue placeholder="Vai trò" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">Tất cả vai trò</SelectItem>
-                      <SelectItem value="staff">Quản trị viên</SelectItem>
+                      <SelectItem value="staff">Owner / Admin</SelectItem>
+                      <SelectItem value="designer">Nhà thiết kế</SelectItem>
                       <SelectItem value="member">Thành viên</SelectItem>
                     </SelectContent>
                   </Select>
@@ -567,8 +586,9 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                 ) : (
                   <div className="w-full">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/30 sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground">
-                        <tr>
+                      {/* Solid bg on thead so scrolled rows don't show through the sticky header */}
+                      <thead className="bg-card sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground shadow-[0_1px_0_var(--border)]">
+                        <tr className="bg-muted/60">
                           <th className="py-2.5 px-6 text-center">Email</th>
                           <th className="py-2.5 px-4 text-center">Tên khách hàng</th>
                           <th className="py-2.5 px-4 text-center">Vai trò Canva</th>
@@ -581,10 +601,10 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                       <tbody className="divide-y divide-border/50">
                         {filteredMembers.map((member, idx) => {
                           const rem = getDaysRemaining(member.membership_expires_at);
-                          const roleStr = (member.role ?? '').toUpperCase();
-                          const isOwner = roleStr === 'OWNER';
-                          const isAdmin = roleStr === 'ADMIN' || roleStr === 'A';
-                          const initial = (member.display_name || member.email || '?')[0].toUpperCase();
+                          const roleCfg = getCanvaRoleConfig(member.role);
+                          const isOwner = roleCfg.kind === 'owner';
+                          const isAdmin = roleCfg.kind === 'admin';
+                          const initial = (member.customer_name || member.display_name || member.email || '?')[0].toUpperCase();
 
                           return (
                             <tr
@@ -617,49 +637,84 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                                 </div>
                               </td>
 
-                              {/* Tên khách hàng (Cột mới riêng biệt) */}
+                              {/* Tên khách hàng: nhãn lưu trong DB service, không phải tên Canva */}
                               <td className="py-2.5 px-4">
-                                {member.display_name ? (
-                                  <span className="font-medium text-foreground text-xs">
-                                    {member.display_name}
-                                  </span>
+                                {editingNameEmail === member.email ? (
+                                  <div className="flex items-center gap-1">
+                                    <Input
+                                      autoFocus
+                                      value={nameDraft}
+                                      onChange={(e) => setNameDraft(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') saveCustomerName(member.email);
+                                        if (e.key === 'Escape') setEditingNameEmail(null);
+                                      }}
+                                      placeholder="Tên khách hàng"
+                                      maxLength={200}
+                                      className="h-7 text-xs"
+                                      disabled={updateCustomerMutation.isPending}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => saveCustomerName(member.email)}
+                                      className="p-1 rounded text-emerald-500 hover:bg-muted"
+                                      title="Lưu (Enter)"
+                                    >
+                                      <Check className="size-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingNameEmail(null)}
+                                      className="p-1 rounded text-muted-foreground hover:bg-muted"
+                                      title="Huỷ (Esc)"
+                                    >
+                                      <X className="size-3.5" />
+                                    </button>
+                                  </div>
                                 ) : (
-                                  <span className="text-muted-foreground/50 italic text-xs">-</span>
+                                  <div className="flex items-center gap-1.5">
+                                    {member.customer_name ? (
+                                      <span className="font-medium text-foreground text-xs">
+                                        {member.customer_name}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground/60 italic text-xs">
+                                        Chưa đặt tên
+                                      </span>
+                                    )}
+                                    {canMutate && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingNameEmail(member.email);
+                                          setNameDraft(member.customer_name ?? '');
+                                        }}
+                                        className="p-0.5 rounded text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="Sửa tên khách hàng"
+                                      >
+                                        <Pencil className="size-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                                {member.display_name && (
+                                  <div className="text-[11px] text-muted-foreground truncate">
+                                    Canva: {member.display_name}
+                                  </div>
                                 )}
                               </td>
 
                               {/* Role */}
                               <td className="py-2.5 px-4 text-center">
-                                {isOwner ? (
-                                  <Badge
-                                    variant="info"
-                                    appearance="light"
-                                    size="sm"
-                                    className="font-medium gap-1 text-[11px]"
-                                  >
-                                    <Shield className="size-3 text-violet-500" />
-                                    Chủ nhóm (Owner)
-                                  </Badge>
-                                ) : isAdmin ? (
-                                  <Badge
-                                    variant="primary"
-                                    appearance="light"
-                                    size="sm"
-                                    className="font-medium gap-1 text-[11px]"
-                                  >
-                                    <Shield className="size-3 text-blue-500" />
-                                    Quản trị viên (Admin)
-                                  </Badge>
-                                ) : (
-                                  <Badge
-                                    variant="secondary"
-                                    appearance="light"
-                                    size="sm"
-                                    className="font-normal text-muted-foreground text-[11px]"
-                                  >
-                                    Thành viên
-                                  </Badge>
-                                )}
+                                <Badge
+                                  variant={roleCfg.variant}
+                                  appearance="light"
+                                  size="sm"
+                                  className="font-medium gap-1 text-[11px]"
+                                >
+                                  {(isOwner || isAdmin) && <Shield className="size-3" />}
+                                  {roleCfg.label}
+                                </Badge>
                               </td>
 
                               {/* Joined Date */}
@@ -799,8 +854,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                 ) : (
                   <div className="w-full">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-muted/30 sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground">
-                        <tr>
+                      <thead className="bg-card sticky top-0 border-b border-border z-10 font-semibold text-muted-foreground shadow-[0_1px_0_var(--border)]">
+                        <tr className="bg-muted/60">
                           <th className="py-2.5 px-6 text-center">Email lời mời</th>
                           <th className="py-2.5 px-4 text-center">Vai trò Canva</th>
                           <th className="py-2.5 px-4 text-center">Trạng thái</th>
@@ -814,8 +869,13 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                               {maskEmail(p.email, canRevealEmail)}
                             </td>
                             <td className="py-2.5 px-4 text-center">
-                              <Badge variant="secondary" appearance="light" size="sm" className="text-[11px]">
-                                {p.role === 'C' ? 'Brand Designer' : 'Thành viên'}
+                              <Badge
+                                variant={getCanvaRoleConfig(p.role).variant}
+                                appearance="light"
+                                size="sm"
+                                className="text-[11px]"
+                              >
+                                {getCanvaRoleConfig(p.role).label}
                               </Badge>
                             </td>
                             <td className="py-2.5 px-4 text-center">
@@ -908,8 +968,8 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="z-[80]">
-                      <SelectItem value="B">Thành viên (B)</SelectItem>
-                      <SelectItem value="C">Brand Designer (C)</SelectItem>
+                      <SelectItem value="B">Thành viên (Member)</SelectItem>
+                      <SelectItem value="C">Nhà thiết kế (Designer)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

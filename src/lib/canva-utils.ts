@@ -157,25 +157,50 @@ export function getInviteStatusConfig(status: string): {
   }
 }
 
+export type CanvaRoleKind = 'owner' | 'admin' | 'designer' | 'member';
+
 /**
- * Map Canva role B / C to label
+ * Normalize a Canva role. Roster members come back as OWNER / ADMIN / DESIGNER /
+ * MEMBER; invites and pending use the short codes B (member) / C (designer).
  */
-export function getCanvaRoleConfig(role: string): { label: string; badge: string } {
-  switch (role) {
-    case 'B':
-    case 'MEMBER':
-      return { label: 'Thành viên (Member)', badge: 'B' };
-    case 'C':
-    case 'DESIGNER':
-      return { label: 'Thành viên (Brand Designer)', badge: 'C' };
-    case 'ADMIN':
-    case 'Admin':
-      return { label: 'Quản trị viên (Admin)', badge: 'Admin' };
+export function getCanvaRoleKind(role: string | null | undefined): CanvaRoleKind | null {
+  switch ((role ?? '').toUpperCase()) {
     case 'OWNER':
     case 'A':
-      return { label: 'Chủ sở hữu (Owner)', badge: 'Owner' };
+      return 'owner';
+    case 'ADMIN':
+      return 'admin';
+    case 'DESIGNER':
+    case 'C':
+      return 'designer';
+    case 'MEMBER':
+    case 'B':
+      return 'member';
     default:
-      return { label: role, badge: role };
+      return null;
+  }
+}
+
+/**
+ * Map Canva role (OWNER / ADMIN / DESIGNER / MEMBER / B / C) to label + badge variant
+ */
+export function getCanvaRoleConfig(role: string | null | undefined): {
+  kind: CanvaRoleKind | null;
+  label: string;
+  variant: 'info' | 'primary' | 'success' | 'secondary';
+} {
+  const kind = getCanvaRoleKind(role);
+  switch (kind) {
+    case 'owner':
+      return { kind, label: 'Chủ nhóm (Owner)', variant: 'info' };
+    case 'admin':
+      return { kind, label: 'Quản trị viên (Admin)', variant: 'primary' };
+    case 'designer':
+      return { kind, label: 'Nhà thiết kế (Designer)', variant: 'success' };
+    case 'member':
+      return { kind, label: 'Thành viên (Member)', variant: 'secondary' };
+    default:
+      return { kind, label: role || '-', variant: 'secondary' };
   }
 }
 
