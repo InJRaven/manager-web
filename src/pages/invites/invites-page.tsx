@@ -339,7 +339,7 @@ export function InvitesPage() {
         order_code: orderCode,
         email: formEmail.trim(),
         attempt: 1,
-        subscription_days: Number(formDays) || 30,
+        subscription_days: Number(formDays),
         pool: formPool,
         run_immediately: formRunImmediately,
       },
@@ -663,6 +663,7 @@ export function InvitesPage() {
                       <SelectItem value="90">90 ngày (3 tháng)</SelectItem>
                       <SelectItem value="180">180 ngày (6 tháng)</SelectItem>
                       <SelectItem value="365">365 ngày (1 năm)</SelectItem>
+                      <SelectItem value="0">Vô thời hạn</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>

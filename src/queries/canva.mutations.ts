@@ -161,7 +161,7 @@ export function useInviteToTeamMutation() {
       teamId: string | number;
       email: string;
       role?: CanvaRole;
-      // 0 / undefined = not sent (BE requires >= 1 when present).
+      // 0 = unlimited (sent explicitly so the service default doesn't apply).
       subscriptionDays?: number;
       orderCode?: string;
     }) => {
@@ -169,7 +169,7 @@ export function useInviteToTeamMutation() {
         email,
         role,
         order_code: orderCode || undefined,
-        subscription_days: subscriptionDays && subscriptionDays > 0 ? subscriptionDays : undefined,
+        subscription_days: subscriptionDays,
       });
       return res.data;
     },
@@ -366,8 +366,8 @@ export function useCreateInviteMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     // BE InviteCreateRequest. `attempt` is the email-submit idempotency key
-    // (required, >= 1). `subscription_days` must be >= 1 when sent; 0 is
-    // dropped so the service applies its default / unlimited.
+    // (required, >= 1). `subscription_days`: 0 = unlimited, omitted = service
+    // default (CANVA_DEFAULT_SUBSCRIPTION_DAYS).
     mutationFn: async ({
       subscription_days,
       ...payload
@@ -382,7 +382,7 @@ export function useCreateInviteMutation() {
     }) => {
       const res = await apiClient.post('/canva/invites', {
         ...payload,
-        subscription_days: subscription_days && subscription_days > 0 ? subscription_days : undefined,
+        subscription_days,
       });
       return res.data;
     },

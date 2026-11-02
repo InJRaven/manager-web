@@ -240,7 +240,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
         teamId,
         email: inviteEmail.trim(),
         role: inviteRole,
-        subscriptionDays: Number(inviteDays) || 30,
+        subscriptionDays: Number(inviteDays),
       },
       {
         onSuccess: () => {
@@ -986,6 +986,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                           {p.label}
                         </SelectItem>
                       ))}
+                      <SelectItem value="0">Vô thời hạn</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
