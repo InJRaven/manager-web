@@ -1,11 +1,10 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import { useTeamsQuery, useSessionsQuery } from '@/queries/canva.queries';
+import { useTeamsQuery } from '@/queries/canva.queries';
 import {
   useScanTeamMutation,
   useScanAllTeamsMutation,
   useSetTeamOpsPauseMutation,
-  useCreateManualTeamMutation,
   useImportSessionCookieMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
@@ -80,7 +79,6 @@ import {
   Play,
   Pause,
   Scan,
-  Key,
   Users,
   MoreHorizontal,
 } from 'lucide-react';
@@ -89,15 +87,13 @@ import { TeamMembersDialog } from './components/team-members-dialog';
 
 export function TeamsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { canMutate, isOwner, canImportCookie } = usePermission();
+  const { canMutate, canImportCookie } = usePermission();
 
   const { data: teams = [], isLoading, refetch } = useTeamsQuery();
-  const { data: sessions = [] } = useSessionsQuery();
 
   const scanTeamMutation = useScanTeamMutation();
   const scanAllMutation = useScanAllTeamsMutation();
   const setOpsPauseMutation = useSetTeamOpsPauseMutation();
-  const createTeamMutation = useCreateManualTeamMutation();
   const importCookieMutation = useImportSessionCookieMutation();
 
   // Search & Filter state
@@ -119,13 +115,6 @@ export function TeamsPage() {
     }
   }, [searchParams, teams]);
 
-  // Create Team Dialog state
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [newTeamName, setNewTeamName] = useState('');
-  const [newTeamPool, setNewTeamPool] = useState<Pool>(DEFAULT_POOL);
-  const [newTeamCanvaId, setNewTeamCanvaId] = useState('');
-  const [newTeamSessionId, setNewTeamSessionId] = useState<string>('');
-
   // Import Cookie Dialog state (unified account management)
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [importPool, setImportPool] = useState<Pool>(DEFAULT_POOL);
@@ -133,13 +122,6 @@ export function TeamsPage() {
 
   // Ops pause confirmation
   const [pauseTarget, setPauseTarget] = useState<{ team: CanvaTeam; pause: boolean } | null>(null);
-
-  // Auto-select first session if available
-  useEffect(() => {
-    if (sessions.length > 0 && !newTeamSessionId) {
-      setNewTeamSessionId(String(sessions[0].id));
-    }
-  }, [sessions, newTeamSessionId]);
 
   // Filtered data
   const filteredTeams = useMemo(() => {
@@ -375,30 +357,6 @@ export function TeamsPage() {
     },
   });
 
-  const handleCreateTeamSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const accountId = Number(newTeamSessionId);
-    if (!newTeamName.trim() || !newTeamCanvaId.trim() || !accountId) return;
-
-    createTeamMutation.mutate(
-      {
-        account_id: accountId,
-        external_team_id: newTeamCanvaId.trim(),
-        team_name: newTeamName.trim(),
-        pool: newTeamPool,
-        capacity_detected: 50,
-        sheet_enabled: true,
-      },
-      {
-        onSuccess: () => {
-          setCreateDialogOpen(false);
-          setNewTeamName('');
-          setNewTeamCanvaId('');
-        },
-      },
-    );
-  };
-
   const handleImportCookieSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!importCookieText.trim()) return;
@@ -447,22 +405,12 @@ export function TeamsPage() {
             </Button>
           )}
 
+          {/* One entry point: the cookie carries the team, so importing it
+              creates (or updates) the team and scans it. */}
           {canImportCookie && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setImportDialogOpen(true)}
-              className="gap-1.5"
-            >
-              <Key className="size-3.5 text-primary" />
-              Nhập Cookie Canva
-            </Button>
-          )}
-
-          {isOwner && (
-            <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
+            <Button size="sm" onClick={() => setImportDialogOpen(true)}>
               <Plus className="size-4 mr-1.5" />
-              Thêm Team
+              Thêm tài khoản / Team
             </Button>
           )}
         </ToolbarActions>
@@ -540,130 +488,14 @@ export function TeamsPage() {
         }}
       />
 
-      {/* Create Team Dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent>
-          <form onSubmit={handleCreateTeamSubmit}>
-            <DialogHeader>
-              <DialogTitle>Thêm Team Canva Mới</DialogTitle>
-              <DialogDescription>
-                Thêm một team từ tài khoản Canva vào hệ thống để quản trị và tự động gán đơn.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor="teamName">Tên hiển thị của Team</Label>
-                <Input
-                  id="teamName"
-                  placeholder="Ví dụ: Team Canva Pro #10"
-                  value={newTeamName}
-                  onChange={(e) => setNewTeamName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="canvaId">Canva Team ID (UUID)</Label>
-                <Input
-                  id="canvaId"
-                  placeholder="Nhập Team ID từ đường dẫn Canva"
-                  value={newTeamCanvaId}
-                  onChange={(e) => setNewTeamCanvaId(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Loại Pool</Label>
-                  <Select
-                    value={newTeamPool}
-                    onValueChange={(v) => setNewTeamPool(v as Pool)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POOLS.map((p) => (
-                        <SelectItem key={p} value={p}>
-                          Pool {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="sessionId">Tài khoản Canva mẹ</Label>
-                    {canImportCookie && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCreateDialogOpen(false);
-                          setImportDialogOpen(true);
-                        }}
-                        className="text-[11px] text-primary hover:underline font-medium"
-                      >
-                        + Thêm tài khoản
-                      </button>
-                    )}
-                  </div>
-                  {sessions.length > 0 ? (
-                    <Select
-                      value={newTeamSessionId}
-                      onValueChange={setNewTeamSessionId}
-                    >
-                      <SelectTrigger id="sessionId">
-                        <SelectValue placeholder="Chọn tài khoản Canva" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sessions.map((s) => (
-                          <SelectItem key={s.id} value={String(s.id)}>
-                            {s.label || `Acc #${s.id}`} ({s.owner_email || 'No email'})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <Input
-                      id="sessionId"
-                      type="number"
-                      placeholder="Nhập ID tài khoản (account_id)"
-                      value={newTeamSessionId}
-                      onChange={(e) => setNewTeamSessionId(e.target.value)}
-                      required
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setCreateDialogOpen(false)}
-              >
-                Huỷ
-              </Button>
-              <Button type="submit" disabled={createTeamMutation.isPending}>
-                {createTeamMutation.isPending ? 'Đang tạo...' : 'Tạo Team'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       {/* Import Cookie Modal (Unified Canva Account) */}
       <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <form onSubmit={handleImportCookieSubmit}>
             <DialogHeader>
-              <DialogTitle>Nhập Cookie Tài Khoản Canva Mới</DialogTitle>
+              <DialogTitle>Thêm Tài Khoản / Team Canva</DialogTitle>
               <DialogDescription>
-                Chỉ cần dán cookie. Tên team, email và tên chủ tài khoản được tự lấy từ Canva sau khi nhập. Cookie được mã hoá trên backend.
+                Chỉ cần dán cookie: team được tự tạo (hoặc cập nhật nếu đã có), tên team, email và tên chủ tài khoản được lấy từ Canva. Tài khoản có nhiều team thì chuyển sang từng team trên Canva rồi lấy cookie và nhập lần lượt. Cookie được mã hoá trên backend.
               </DialogDescription>
             </DialogHeader>
 
