@@ -207,6 +207,24 @@ export function useDeletePendingInviteMutation() {
   });
 }
 
+// Deletes selected rows (ids) or the whole membership history (all).
+export function useDeleteHistoryMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: { ids?: number[]; all?: boolean }) => {
+      const res = await apiClient.post('/canva/history/delete', payload);
+      return res.data as { deleted: number };
+    },
+    onSuccess: (data) => {
+      toast.success(`Đã xoá ${data.deleted} dòng lịch sử`);
+      queryClient.invalidateQueries({ queryKey: queryKeys.history.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Xoá lịch sử thất bại: ${err.message}`);
+    },
+  });
+}
+
 export function useRemoveTeamMemberMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -214,20 +232,24 @@ export function useRemoveTeamMemberMutation() {
       teamId,
       email,
       userId,
+      reason,
     }: {
       teamId: string | number;
       email?: string;
       userId?: string;
+      reason?: string;
     }) => {
       const res = await apiClient.post(`/canva/teams/${teamId}/members/remove`, {
         email,
         user_id: userId,
+        reason: reason?.trim() || undefined,
       });
       return res.data;
     },
     onSuccess: (_, { teamId }) => {
       toast.success('Đã xoá thành viên khỏi team!');
       queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.history.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.members.expiringAll });
       queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });

@@ -76,6 +76,11 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/expiring',
   },
   {
+    title: 'Lịch sử kick / mời',
+    icon: 'keen:duotone:book-open',
+    path: '/history',
+  },
+  {
     heading: 'QUẢN TRỊ HỆ THỐNG',
   },
   {

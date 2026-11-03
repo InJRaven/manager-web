@@ -11,6 +11,7 @@ import { TeamsPage } from '@/pages/teams/teams-page';
 import { InvitesPage } from '@/pages/invites/invites-page';
 import { ExpiringPage } from '@/pages/expiring/expiring-page';
 import { EventsPage } from '@/pages/events/events-page';
+import { HistoryPage } from '@/pages/history/history-page';
 import { SettingsPage } from '@/pages/settings/settings-page';
 
 function TeamRedirect() {
@@ -37,6 +38,7 @@ export function AppRoutingSetup() {
             <Route path="/expiring" element={<ExpiringPage />} />
             <Route path="/accounts" element={<Navigate to="/teams" replace />} />
             <Route path="/events" element={<EventsPage />} />
+            <Route path="/history" element={<HistoryPage />} />
             <Route path="/settings" element={<SettingsPage />} />
           </Route>
         </Route>

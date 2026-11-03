@@ -1,4 +1,4 @@
-import { queryOptions, useQueries, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQueries, useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/api/client';
 import { queryKeys } from './keys';
 import {
@@ -22,6 +22,8 @@ import {
   CanvaEventListResponseSchema,
   ExpiringMember,
   ExpiringMembersResponseSchema,
+  HistoryResponse,
+  HistoryResponseSchema,
 } from '@/schemas/canva.schemas';
 import { z } from 'zod';
 import {
@@ -211,6 +213,39 @@ export function useUsersQuery() {
       return UserListResponseSchema.parse(res.data).users;
     },
     staleTime: 60 * 1000,
+  });
+}
+
+// Membership history (server-side paging/filtering).
+export interface HistoryFilters {
+  teamId?: number;
+  email?: string;
+  action?: string;
+  since?: string;
+  until?: string;
+  limit: number;
+  offset: number;
+}
+
+export function useHistoryQuery(filters: HistoryFilters) {
+  return useQuery({
+    queryKey: queryKeys.history.list(filters),
+    queryFn: async (): Promise<HistoryResponse> => {
+      const res = await apiClient.get('/canva/history', {
+        params: {
+          team_id: filters.teamId,
+          email: filters.email || undefined,
+          action: filters.action,
+          since: filters.since,
+          until: filters.until,
+          limit: filters.limit,
+          offset: filters.offset,
+        },
+      });
+      return HistoryResponseSchema.parse(res.data);
+    },
+    placeholderData: keepPreviousData,
+    staleTime: 15 * 1000,
   });
 }
 

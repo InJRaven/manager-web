@@ -177,6 +177,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
 
   const [removeTarget, setRemoveTarget] = useState<RosterMember | null>(null);
   const [removeEmailConfirm, setRemoveEmailConfirm] = useState('');
+  const [removeReason, setRemoveReason] = useState('');
   const [pendingDeleteEmail, setPendingDeleteEmail] = useState<string | null>(null);
 
   const members = useMemo(() => rosterData?.members ?? [], [rosterData]);
@@ -833,6 +834,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                                         onClick={() => {
                                           setRemoveTarget(member);
                                           setRemoveEmailConfirm('');
+                                          setRemoveReason('');
                                         }}
                                         className="cursor-pointer text-destructive focus:text-destructive"
                                       >
@@ -1221,6 +1223,19 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                   className="text-xs"
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="removeReason" className="text-xs font-semibold">
+                  Lý do kick (lưu vào Lịch sử):
+                </Label>
+                <Input
+                  id="removeReason"
+                  placeholder="Ví dụ: Không gia hạn, đổi sang team khác..."
+                  value={removeReason}
+                  onChange={(e) => setRemoveReason(e.target.value)}
+                  maxLength={500}
+                  className="text-xs"
+                />
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1234,7 +1249,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
               onClick={() => {
                 if (removeTarget && teamId) {
                   removeMemberMutation.mutate(
-                    { teamId, email: removeTarget.email },
+                    { teamId, email: removeTarget.email, reason: removeReason },
                     { onSuccess: () => setRemoveTarget(null) },
                   );
                 }

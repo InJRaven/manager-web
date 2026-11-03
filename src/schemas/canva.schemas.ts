@@ -133,6 +133,40 @@ export type ImportSessionFormValues = z.infer<typeof ImportSessionFormSchema>;
 
 // ==================== Teams & Roster ====================
 // GET /canva/teams -> { teams: CanvaTeam[] }
+// ==================== Membership history ====================
+// GET /canva/history -> { items, total, limit, offset }. Team/owner/member names
+// are snapshots taken when the event happened.
+export const HISTORY_ACTIONS = ['invited', 'joined', 'kicked', 'expired_kicked', 'left'] as const;
+export type HistoryAction = (typeof HISTORY_ACTIONS)[number];
+
+export const HistoryItemSchema = z.object({
+  id: z.number(),
+  at: z.string(),
+  action: z.string(),
+  member_email: z.string(),
+  member_name: z.string().nullable().optional(),
+  customer_name: z.string().nullable().optional(),
+  team_id: z.number().nullable(),
+  team_name: z.string().nullable(),
+  external_team_id: z.string().nullable(),
+  pool: z.string().nullable(),
+  owner_email: z.string().nullable(),
+  owner_name: z.string().nullable().optional(),
+  order_code: z.string().nullable(),
+  actor: z.string().nullable(),
+  reason: z.string().nullable(),
+  note: z.string().nullable().optional(),
+});
+export type HistoryItem = z.infer<typeof HistoryItemSchema>;
+
+export const HistoryResponseSchema = z.object({
+  items: z.array(HistoryItemSchema),
+  total: z.number(),
+  limit: z.number(),
+  offset: z.number(),
+});
+export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
+
 export const CanvaTeamSchema = z.object({
   id: z.number(),
   account_id: z.number().nullable(),
