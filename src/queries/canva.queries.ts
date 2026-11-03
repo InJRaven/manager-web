@@ -23,7 +23,12 @@ import {
   ExpiringMember,
   ExpiringMembersResponseSchema,
 } from '@/schemas/canva.schemas';
+import { z } from 'zod';
 import {
+  Role,
+  RoleSchema,
+  Shop,
+  ShopSchema,
   User,
   UserListResponseSchema,
   AuditListResponse,
@@ -206,6 +211,31 @@ export function useUsersQuery() {
       return UserListResponseSchema.parse(res.data).users;
     },
     staleTime: 60 * 1000,
+  });
+}
+
+// Roles and shops come from the admin DB; both need users:manage.
+export function useRolesQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.roles.all,
+    queryFn: async (): Promise<Role[]> => {
+      const res = await apiClient.get('/roles');
+      return z.array(RoleSchema).parse(res.data);
+    },
+    staleTime: 5 * 60 * 1000,
+    enabled,
+  });
+}
+
+export function useShopsQuery(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.shops.all,
+    queryFn: async (): Promise<Shop[]> => {
+      const res = await apiClient.get('/shops');
+      return z.array(ShopSchema).parse(res.data);
+    },
+    staleTime: 5 * 60 * 1000,
+    enabled,
   });
 }
 

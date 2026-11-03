@@ -503,7 +503,12 @@ export function useResolveInviteMutation() {
 export function useCreateUserMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { username: string; password: string; role: UserRole }) => {
+    mutationFn: async (payload: {
+      username: string;
+      password: string;
+      role: UserRole;
+      shop_id?: number | null;
+    }) => {
       const res = await apiClient.post('/users', payload);
       return res.data;
     },
@@ -525,7 +530,7 @@ export function useUpdateUserMutation() {
       data,
     }: {
       userId: number;
-      data: { role?: UserRole; is_active?: boolean };
+      data: { role?: UserRole; shop_id?: number | null; is_active?: boolean };
     }) => {
       const res = await apiClient.patch(`/users/${userId}`, data);
       return res.data;

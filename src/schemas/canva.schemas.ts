@@ -42,8 +42,10 @@ export const EventTypeEnum = z.enum([
 ]);
 export type EventType = z.infer<typeof EventTypeEnum>;
 
-export const UserRoleEnum = z.enum(['owner', 'operator', 'viewer']);
+// Role codes live in the admin DB (GET /api/roles); 'owner' is the main admin.
+export const UserRoleEnum = z.string().min(1);
 export type UserRole = z.infer<typeof UserRoleEnum>;
+export const SUPER_ADMIN_ROLE = 'owner';
 
 // Canva team role: B = member, C = brand designer.
 export const CanvaRoleEnum = z.enum(['B', 'C']);

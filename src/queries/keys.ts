@@ -39,6 +39,12 @@ export const queryKeys = {
     all: ['users'] as const,
     list: () => [...queryKeys.users.all, 'list'] as const,
   },
+  roles: {
+    all: ['roles'] as const,
+  },
+  shops: {
+    all: ['shops'] as const,
+  },
   audit: {
     all: ['audit'] as const,
     list: (filters?: Record<string, any>) => [...queryKeys.audit.all, 'list', filters] as const,

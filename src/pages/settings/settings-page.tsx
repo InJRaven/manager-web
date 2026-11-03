@@ -1,5 +1,10 @@
 import { useState, useMemo } from 'react';
-import { useUsersQuery, useAuditLogsQuery } from '@/queries/canva.queries';
+import {
+  useUsersQuery,
+  useAuditLogsQuery,
+  useRolesQuery,
+  useShopsQuery,
+} from '@/queries/canva.queries';
 import {
   useCreateUserMutation,
   useUpdateUserMutation,
@@ -8,6 +13,7 @@ import {
 import { useAuth } from '@/auth/context/auth-context';
 import { usePermission } from '@/hooks/use-permission';
 import { User, AuditLog, TelegramLinkCode } from '@/schemas/auth.schemas';
+import { SUPER_ADMIN_ROLE } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -53,6 +59,7 @@ import {
   CheckCircle,
   Copy,
   Lock,
+  Pencil,
 } from 'lucide-react';
 import { formatDateTime, formatRelativeTime } from '@/lib/canva-utils';
 import { adminAuthApi } from '@/auth/adapters/admin-backend';
@@ -63,6 +70,13 @@ export function SettingsPage() {
   const { isOwner } = usePermission();
 
   const { data: users = [], isLoading: usersLoading, refetch: refetchUsers } = useUsersQuery();
+  const { data: roles = [] } = useRolesQuery(isOwner);
+  const { data: shops = [] } = useShopsQuery(isOwner);
+  const roleNames = useMemo(
+    () => Object.fromEntries(roles.map((r) => [r.code, r.name])) as Record<string, string>,
+    [roles],
+  );
+  const activeShops = useMemo(() => shops.filter((s) => s.is_active), [shops]);
   // BE /api/audit is paginated ({ items, total, page, page_size }, page_size <= 100);
   // the grid paginates client-side over the latest 100 entries.
   const {
@@ -80,7 +94,13 @@ export function SettingsPage() {
   const [createUserOpen, setCreateUserOpen] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [newRole, setNewRole] = useState<'owner' | 'operator' | 'viewer'>('viewer');
+  const [newRole, setNewRole] = useState('viewer');
+  const [newShopId, setNewShopId] = useState('');
+
+  // Edit role/shop Modal
+  const [editUser, setEditUser] = useState<User | null>(null);
+  const [editRole, setEditRole] = useState('');
+  const [editShopId, setEditShopId] = useState('');
 
   // Change Password Form
   const [curPassword, setCurPassword] = useState('');
@@ -121,17 +141,35 @@ export function SettingsPage() {
       },
       {
         accessorKey: 'role',
-        header: 'Vai trò (Role)',
+        header: 'Vai trò',
         cell: ({ row }) => {
           const role = row.original.role;
           const variant =
-            role === 'owner' ? 'destructive' : role === 'operator' ? 'primary' : 'outline';
+            role === SUPER_ADMIN_ROLE
+              ? 'destructive'
+              : role === 'shop_owner'
+                ? 'primary'
+                : 'outline';
           return (
-            <Badge variant={variant} className="capitalize text-xs font-mono">
-              {role}
+            <Badge variant={variant} className="text-xs">
+              {roleNames[role] ?? role}
             </Badge>
           );
         },
+      },
+      {
+        id: 'shop',
+        header: 'Shop',
+        cell: ({ row }) =>
+          row.original.role === SUPER_ADMIN_ROLE ? (
+            <span className="text-xs text-muted-foreground">Tất cả shop</span>
+          ) : row.original.shop ? (
+            <Badge variant="info" appearance="light" className="text-xs">
+              {row.original.shop.name}
+            </Badge>
+          ) : (
+            <span className="text-xs text-destructive">Chưa gán shop</span>
+          ),
       },
       {
         accessorKey: 'is_active',
@@ -180,6 +218,19 @@ export function SettingsPage() {
                 variant="outline"
                 size="sm"
                 className="h-8 text-xs"
+                onClick={() => {
+                  setEditUser(u);
+                  setEditRole(u.role);
+                  setEditShopId(u.shop ? String(u.shop.id) : '');
+                }}
+              >
+                <Pencil className="size-3.5 mr-1" />
+                Vai trò / Shop
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
                 onClick={() =>
                   updateUserMutation.mutate({
                     userId: u.id,
@@ -194,7 +245,7 @@ export function SettingsPage() {
         },
       },
     ],
-    [user?.id, updateUserMutation],
+    [user?.id, updateUserMutation, roleNames],
   );
 
   const usersTable = useReactTable({
@@ -285,20 +336,44 @@ export function SettingsPage() {
   const handleCreateUserSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUsername.trim() || !newPassword.trim()) return;
+    const isAdminRole = newRole === SUPER_ADMIN_ROLE;
+    if (!isAdminRole && !newShopId) {
+      toast.error('Vui lòng chọn shop cho tài khoản này');
+      return;
+    }
 
     createUserMutation.mutate(
       {
         username: newUsername.trim(),
         password: newPassword.trim(),
         role: newRole,
+        shop_id: isAdminRole ? null : Number(newShopId),
       },
       {
         onSuccess: () => {
           setCreateUserOpen(false);
           setNewUsername('');
           setNewPassword('');
+          setNewShopId('');
         },
       },
+    );
+  };
+
+  const handleEditUserSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUser) return;
+    const isAdminRole = editRole === SUPER_ADMIN_ROLE;
+    if (!isAdminRole && !editShopId) {
+      toast.error('Vui lòng chọn shop cho tài khoản này');
+      return;
+    }
+    updateUserMutation.mutate(
+      {
+        userId: editUser.id,
+        data: { role: editRole, shop_id: isAdminRole ? null : Number(editShopId) },
+      },
+      { onSuccess: () => setEditUser(null) },
     );
   };
 
@@ -565,7 +640,7 @@ export function SettingsPage() {
                   <div>
                     <h3 className="text-sm font-semibold">Danh Sách Quản Trị Viên</h3>
                     <p className="text-xs text-muted-foreground">
-                      Phân quyền: Owner (toàn quyền), Operator (thao tác), Viewer (chỉ xem).
+                      Mỗi tài khoản (trừ Admin chính) thuộc một shop và chỉ thấy dữ liệu của shop đó.
                     </p>
                   </div>
 
@@ -671,21 +746,16 @@ export function SettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <Label>Phân quyền vai trò</Label>
-                <Select
-                  value={newRole}
-                  onValueChange={(v) => setNewRole(v as 'owner' | 'operator' | 'viewer')}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="viewer">Viewer (Chỉ xem, ẩn email)</SelectItem>
-                    <SelectItem value="operator">Operator (Cấp ghế, mời, gia hạn, kick)</SelectItem>
-                    <SelectItem value="owner">Owner (Toàn quyền, quản lý user & audit)</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Vai trò</Label>
+                <RoleSelect value={newRole} onChange={setNewRole} roles={roles} />
               </div>
+
+              {newRole !== SUPER_ADMIN_ROLE && (
+                <div className="space-y-2">
+                  <Label>Thuộc shop</Label>
+                  <ShopSelect value={newShopId} onChange={setNewShopId} shops={activeShops} />
+                </div>
+              )}
             </div>
 
             <DialogFooter>
@@ -694,6 +764,42 @@ export function SettingsPage() {
               </Button>
               <Button type="submit" disabled={createUserMutation.isPending}>
                 {createUserMutation.isPending ? 'Đang tạo...' : 'Tạo tài khoản'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Role / Shop Dialog */}
+      <Dialog open={Boolean(editUser)} onOpenChange={(open) => !open && setEditUser(null)}>
+        <DialogContent>
+          <form onSubmit={handleEditUserSubmit}>
+            <DialogHeader>
+              <DialogTitle>Vai trò & shop · {editUser?.username}</DialogTitle>
+              <DialogDescription>
+                Tài khoản sẽ bị đăng xuất để áp dụng vai trò / shop mới.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Vai trò</Label>
+                <RoleSelect value={editRole} onChange={setEditRole} roles={roles} />
+              </div>
+              {editRole !== SUPER_ADMIN_ROLE && (
+                <div className="space-y-2">
+                  <Label>Thuộc shop</Label>
+                  <ShopSelect value={editShopId} onChange={setEditShopId} shops={activeShops} />
+                </div>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditUser(null)}>
+                Huỷ
+              </Button>
+              <Button type="submit" disabled={updateUserMutation.isPending}>
+                {updateUserMutation.isPending ? 'Đang lưu...' : 'Lưu'}
               </Button>
             </DialogFooter>
           </form>
@@ -738,5 +844,58 @@ export function SettingsPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+function RoleSelect({
+  value,
+  onChange,
+  roles,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  roles: { code: string; name: string; description?: string | null }[];
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger>
+        <SelectValue placeholder="Chọn vai trò" />
+      </SelectTrigger>
+      <SelectContent>
+        {roles.map((r) => (
+          <SelectItem key={r.code} value={r.code}>
+            {r.name}
+            {r.description ? (
+              <span className="text-muted-foreground"> — {r.description}</span>
+            ) : null}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+function ShopSelect({
+  value,
+  onChange,
+  shops,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  shops: { id: number; name: string; code: string }[];
+}) {
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger>
+        <SelectValue placeholder="Chọn shop" />
+      </SelectTrigger>
+      <SelectContent>
+        {shops.map((s) => (
+          <SelectItem key={s.id} value={String(s.id)}>
+            {s.name} ({s.code})
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

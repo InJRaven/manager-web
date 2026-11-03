@@ -128,8 +128,6 @@ export function TeamsPage() {
 
   // Import Cookie Dialog state (unified account management)
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importLabel, setImportLabel] = useState('');
-  const [importEmail, setImportEmail] = useState('');
   const [importPool, setImportPool] = useState<Pool>(DEFAULT_POOL);
   const [importCookieText, setImportCookieText] = useState('');
 
@@ -403,12 +401,12 @@ export function TeamsPage() {
 
   const handleImportCookieSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!importCookieText.trim() || !importEmail.trim() || !importLabel.trim()) return;
+    if (!importCookieText.trim()) return;
 
+    // Label, owner email/name and the team are detected by the service from
+    // the cookie and the first roster scan.
     importCookieMutation.mutate(
       {
-        label: importLabel.trim(),
-        owner_email: importEmail.trim(),
         pool: importPool,
         cookie_text: importCookieText.trim(),
       },
@@ -416,8 +414,6 @@ export function TeamsPage() {
         onSuccess: () => {
           setImportDialogOpen(false);
           setImportCookieText('');
-          setImportEmail('');
-          setImportLabel('');
         },
       },
     );
@@ -667,53 +663,28 @@ export function TeamsPage() {
             <DialogHeader>
               <DialogTitle>Nhập Cookie Tài Khoản Canva Mới</DialogTitle>
               <DialogDescription>
-                Dán chuỗi cookie xác thực Canva (chứa c_user, xs, v.v.). Chuỗi cookie sẽ được mã hoá an toàn trên backend.
+                Chỉ cần dán cookie. Tên team, email và tên chủ tài khoản được tự lấy từ Canva sau khi nhập. Cookie được mã hoá trên backend.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label htmlFor="sessionLabel">Tên nhãn gợi nhớ</Label>
-                <Input
-                  id="sessionLabel"
-                  placeholder="Ví dụ: Acc Canva Pro #01"
-                  value={importLabel}
-                  onChange={(e) => setImportLabel(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="sessionEmail">Email đăng nhập Canva</Label>
-                  <Input
-                    id="sessionEmail"
-                    type="email"
-                    placeholder="admin@domain.com"
-                    value={importEmail}
-                    onChange={(e) => setImportEmail(e.target.value)}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Loại Pool</Label>
-                  <Select
-                    value={importPool}
-                    onValueChange={(v) => setImportPool(v as Pool)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {POOLS.map((p) => (
-                        <SelectItem key={p} value={p}>
-                          Pool {p}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                <Label>Loại Pool</Label>
+                <Select
+                  value={importPool}
+                  onValueChange={(v) => setImportPool(v as Pool)}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {POOLS.map((p) => (
+                      <SelectItem key={p} value={p}>
+                        Pool {p}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-2">

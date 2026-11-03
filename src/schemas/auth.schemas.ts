@@ -1,11 +1,20 @@
 import { z } from 'zod';
 import { UserRoleEnum } from './canva.schemas';
 
+export const ShopRefSchema = z.object({
+  id: z.number(),
+  code: z.string(),
+  name: z.string(),
+});
+export type ShopRef = z.infer<typeof ShopRefSchema>;
+
 // BE UserListItem (GET /api/users -> { users, total }, POST/PATCH /api/users)
 export const UserSchema = z.object({
   id: z.number(),
   username: z.string(),
   role: UserRoleEnum,
+  // null for the main admin, who sees every shop
+  shop: ShopRefSchema.nullable().optional(),
   is_active: z.boolean(),
   totp_enabled: z.boolean(),
   created_at: z.string(),
@@ -24,7 +33,10 @@ export const MeSchema = z.object({
   id: z.number(),
   username: z.string(),
   role: z.string(),
+  role_name: z.string().nullable().optional(),
   permissions: z.array(z.string()),
+  shop: ShopRefSchema.nullable().optional(),
+  is_super_admin: z.boolean().optional(),
   totp_enabled: z.boolean(),
   is_active: z.boolean(),
   created_at: z.string(),
@@ -59,6 +71,27 @@ export const CreateUserFormSchema = z.object({
   role: UserRoleEnum.default('viewer'),
 });
 export type CreateUserFormValues = z.infer<typeof CreateUserFormSchema>;
+
+// BE RoleItem (GET /api/roles)
+export const RoleSchema = z.object({
+  code: z.string(),
+  name: z.string(),
+  description: z.string().nullable().optional(),
+  is_system: z.boolean(),
+  permissions: z.array(z.string()),
+  user_count: z.number().default(0),
+});
+export type Role = z.infer<typeof RoleSchema>;
+
+// BE ShopItem (GET /api/shops)
+export const ShopSchema = z.object({
+  id: z.number(),
+  code: z.string(),
+  name: z.string(),
+  is_active: z.boolean(),
+  user_count: z.number().default(0),
+});
+export type Shop = z.infer<typeof ShopSchema>;
 
 // BE AuditLogItem (GET /api/audit -> { items, total, page, page_size })
 export const AuditLogSchema = z.object({
