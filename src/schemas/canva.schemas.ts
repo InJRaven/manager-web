@@ -327,7 +327,7 @@ export const CreateInviteSchema = z.object({
   attempt: z.coerce.number().min(1).default(1),
   pool: PoolEnum,
   user_ref: z.string().optional(),
-  subscription_days: z.coerce.number().min(0, 'Số ngày >= 0 (0 = vĩnh viễn)').default(30),
+  subscription_days: z.coerce.number().min(0, 'Số ngày >= 0 (0 = vĩnh viễn)').default(365),
   run_immediately: z.boolean().default(false),
 });
 export type CreateInviteValues = z.infer<typeof CreateInviteSchema>;

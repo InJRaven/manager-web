@@ -420,6 +420,8 @@ export function useCreateInviteMutation() {
       attempt: number;
       pool: Pool;
       user_ref?: string;
+      // Canva role for the invite: 'B' = Member, 'C' = Designer.
+      role?: CanvaRole;
       subscription_days?: number;
       run_immediately?: boolean;
     }) => {

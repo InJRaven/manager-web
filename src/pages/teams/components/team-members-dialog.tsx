@@ -163,7 +163,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<CanvaRole>('B');
-  const [inviteDays, setInviteDays] = useState('30');
+  const [inviteDays, setInviteDays] = useState('365');
 
   const [editExpTarget, setEditExpTarget] = useState<RosterMember | null>(null);
   const [expMode, setExpMode] = useState<ExpMode>('from_joined');

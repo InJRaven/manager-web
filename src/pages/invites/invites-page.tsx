@@ -8,7 +8,7 @@ import {
   useResolveInviteMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { InviteItem } from '@/schemas/canva.schemas';
+import { CanvaRole, InviteItem } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -122,7 +122,8 @@ export function InvitesPage() {
   const { data: pools = [] } = usePoolsQuery();
   const [formPoolChoice, setFormPool] = useState('');
   const formPool = formPoolChoice || pools[0]?.pool || '';
-  const [formDays, setFormDays] = useState('30');
+  const [formDays, setFormDays] = useState('365');
+  const [formRole, setFormRole] = useState<CanvaRole>('B');
   const [formRunImmediately, setFormRunImmediately] = useState(true);
 
   // Extend Modal state
@@ -344,6 +345,7 @@ export function InvitesPage() {
         attempt: 1,
         subscription_days: Number(formDays),
         pool: formPool,
+        role: formRole,
         run_immediately: formRunImmediately,
       },
       {
@@ -670,6 +672,19 @@ export function InvitesPage() {
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Vai trò Canva</Label>
+                <Select value={formRole} onValueChange={(v) => setFormRole(v as CanvaRole)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="B">Thành viên (Member)</SelectItem>
+                    <SelectItem value="C">Nhà thiết kế (Designer)</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="flex items-center space-x-2 pt-2">
