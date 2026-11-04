@@ -5,13 +5,21 @@ import { z } from 'zod';
 // `/api/events` route. Keep them in sync with those sources.
 
 // ==================== Pools ====================
-// The two pools the shop sells. Use these wherever a pool is chosen.
-// Pool values coming back from the service are typed as plain strings because
-// legacy rows may still carry other values (e.g. `canva_default`).
-export const POOLS = ['PRO', 'EDU'] as const;
-export const PoolEnum = z.enum(POOLS);
-export type Pool = z.infer<typeof PoolEnum>;
-export const DEFAULT_POOL: Pool = 'PRO';
+// Each shop owns one pool per plan (TU_PRO, HA_EDU, ...); the main admin also
+// sees the unassigned PRO / EDU. The list the user may pick from comes from
+// GET /canva/pools (usePoolsQuery), never from a hard-coded list.
+export const PoolEnum = z.string().min(1, 'Chọn shop / gói');
+export type Pool = string;
+
+export const PoolOptionSchema = z.object({
+  pool: z.string(),
+  kind: z.string(),
+  shop_code: z.string().nullable(),
+  shop_name: z.string().nullable(),
+  label: z.string(),
+});
+export type PoolOption = z.infer<typeof PoolOptionSchema>;
+export const PoolOptionsResponseSchema = z.object({ pools: z.array(PoolOptionSchema) });
 
 // ==================== Enums ====================
 export const InviteStatusEnum = z.enum([
@@ -127,7 +135,7 @@ export const ImportSessionFormSchema = z.object({
   label: z.string().optional(),
   owner_email: z.string().email('Email không hợp lệ').optional().or(z.literal('')),
   owner_name: z.string().optional(),
-  pool: PoolEnum.default(DEFAULT_POOL),
+  pool: PoolEnum,
 });
 export type ImportSessionFormValues = z.infer<typeof ImportSessionFormSchema>;
 
@@ -196,7 +204,7 @@ export const CreateTeamSchema = z.object({
   account_id: z.coerce.number().int().positive('Chọn tài khoản Canva'),
   external_team_id: z.string().min(1, 'External Team ID không được để trống'),
   team_name: z.string().min(1, 'Tên Team không được để trống'),
-  pool: PoolEnum.default(DEFAULT_POOL),
+  pool: PoolEnum,
   capacity_detected: z.coerce.number().default(50),
   sheet_enabled: z.boolean().default(true),
 });
@@ -317,7 +325,7 @@ export const CreateInviteSchema = z.object({
   order_code: z.string().min(1, 'Mã đơn không được để trống'),
   email: z.string().email('Email không hợp lệ'),
   attempt: z.coerce.number().min(1).default(1),
-  pool: PoolEnum.default(DEFAULT_POOL),
+  pool: PoolEnum,
   user_ref: z.string().optional(),
   subscription_days: z.coerce.number().min(0, 'Số ngày >= 0 (0 = vĩnh viễn)').default(30),
   run_immediately: z.boolean().default(false),

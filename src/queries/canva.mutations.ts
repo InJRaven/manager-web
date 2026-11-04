@@ -225,6 +225,27 @@ export function useDeleteHistoryMutation() {
   });
 }
 
+// Assign a team to a shop = move it to that shop's pool (main admin only).
+export function useSetTeamPoolMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ teamId, pool }: { teamId: number; pool: Pool }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/pool`, { pool });
+      return res.data;
+    },
+    onSuccess: () => {
+      toast.success('Đã chuyển team sang shop mới');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.stock.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.invites.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.history.all });
+    },
+    onError: (err: any) => {
+      toast.error(`Chuyển shop thất bại: ${err.message}`);
+    },
+  });
+}
+
 export function useRemoveTeamMemberMutation() {
   const queryClient = useQueryClient();
   return useMutation({

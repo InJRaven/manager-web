@@ -34,12 +34,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const mapUserToModel = (u: Me): UserModel => {
     const role = u.role || 'viewer';
     const roleList = [role];
-    const permList =
-      role === 'owner'
-        ? ['*']
-        : role === 'operator'
-        ? ['mutate', 'reveal_email', 'trigger_sweep', 'cancel_invite']
-        : ['view'];
+    // Permissions come from role_permissions via /auth/me; the main admin keeps '*'.
+    const permList = role === 'owner' ? ['*', ...(u.permissions ?? [])] : (u.permissions ?? []);
 
     return {
       id: u.id,

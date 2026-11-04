@@ -1,14 +1,15 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useSearchParams } from 'react-router';
-import { useTeamsQuery } from '@/queries/canva.queries';
+import { usePoolsQuery, useTeamsQuery } from '@/queries/canva.queries';
 import {
   useScanTeamMutation,
   useScanAllTeamsMutation,
   useSetTeamOpsPauseMutation,
   useImportSessionCookieMutation,
+  useSetTeamPoolMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { CanvaTeam, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
+import { CanvaTeam } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -81,13 +82,15 @@ import {
   Scan,
   Users,
   MoreHorizontal,
+  Store,
 } from 'lucide-react';
-import { formatRelativeTime } from '@/lib/canva-utils';
+import { formatRelativeTime, poolLabel } from '@/lib/canva-utils';
 import { TeamMembersDialog } from './components/team-members-dialog';
 
 export function TeamsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { canMutate, canImportCookie } = usePermission();
+  const { canMutate, canImportCookie, isOwner } = usePermission();
+  const { data: pools = [] } = usePoolsQuery();
 
   const { data: teams = [], isLoading, refetch } = useTeamsQuery();
 
@@ -117,7 +120,13 @@ export function TeamsPage() {
 
   // Import Cookie Dialog state (unified account management)
   const [importDialogOpen, setImportDialogOpen] = useState(false);
-  const [importPool, setImportPool] = useState<Pool>(DEFAULT_POOL);
+  const [importPoolChoice, setImportPool] = useState('');
+  const importPool = importPoolChoice || pools[0]?.pool || '';
+
+  // Assign / move a team to a shop (main admin)
+  const [moveTarget, setMoveTarget] = useState<CanvaTeam | null>(null);
+  const [movePool, setMovePool] = useState('');
+  const setTeamPoolMutation = useSetTeamPoolMutation();
   const [importCookieText, setImportCookieText] = useState('');
 
   // Ops pause confirmation
@@ -171,19 +180,22 @@ export function TeamsPage() {
       },
       {
         accessorKey: 'pool',
-        header: () => <div className="text-center">Pool</div>,
-        cell: ({ row }) => (
-          <div className="flex justify-center">
-            <Badge
-              variant="secondary"
-              appearance="light"
-              size="sm"
-              className="font-semibold font-mono px-2"
-            >
-              {row.original.pool}
-            </Badge>
-          </div>
-        ),
+        header: () => <div className="text-center">Shop / Gói</div>,
+        cell: ({ row }) => {
+          const opt = pools.find((p) => p.pool === row.original.pool);
+          return (
+            <div className="flex justify-center">
+              <Badge
+                variant={opt?.shop_code ? 'primary' : 'secondary'}
+                appearance="light"
+                size="sm"
+                className="font-semibold px-2 whitespace-nowrap"
+              >
+                {poolLabel(pools, row.original.pool)}
+              </Badge>
+            </div>
+          );
+        },
       },
       {
         accessorKey: 'capacity',
@@ -333,6 +345,19 @@ export function TeamsPage() {
                       </DropdownMenuItem>
                     </>
                   )}
+
+                  {isOwner && (
+                    <DropdownMenuItem
+                      onClick={() => {
+                        setMoveTarget(team);
+                        setMovePool(team.pool);
+                      }}
+                      className="cursor-pointer"
+                    >
+                      <Store className="size-4 text-primary mr-2" />
+                      Gán / chuyển shop
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>
@@ -340,7 +365,7 @@ export function TeamsPage() {
         },
       },
     ],
-    [canMutate, scanTeamMutation],
+    [canMutate, scanTeamMutation, isOwner, pools],
   );
 
   const table = useReactTable({
@@ -436,10 +461,10 @@ export function TeamsPage() {
                   <SelectValue placeholder="Chọn Pool" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tất cả Pool</SelectItem>
-                  {POOLS.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      Pool {p}
+                  <SelectItem value="all">Tất cả shop / gói</SelectItem>
+                  {pools.map((p) => (
+                    <SelectItem key={p.pool} value={p.pool}>
+                      {p.label}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -488,6 +513,51 @@ export function TeamsPage() {
         }}
       />
 
+      {/* Assign / move team to a shop */}
+      <Dialog open={Boolean(moveTarget)} onOpenChange={(open) => !open && setMoveTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Gán team cho shop</DialogTitle>
+            <DialogDescription>
+              {moveTarget?.team_name || `Team #${moveTarget?.id}`} — đang thuộc{' '}
+              <strong>{poolLabel(pools, moveTarget?.pool)}</strong>. Đơn và lịch sử của team đi theo team.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label>Chuyển sang</Label>
+            <Select value={movePool} onValueChange={setMovePool}>
+              <SelectTrigger>
+                <SelectValue placeholder="Chọn shop / gói" />
+              </SelectTrigger>
+              <SelectContent>
+                {pools.map((p) => (
+                  <SelectItem key={p.pool} value={p.pool}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setMoveTarget(null)}>
+              Huỷ
+            </Button>
+            <Button
+              disabled={!movePool || movePool === moveTarget?.pool || setTeamPoolMutation.isPending}
+              onClick={() =>
+                moveTarget &&
+                setTeamPoolMutation.mutate(
+                  { teamId: moveTarget.id, pool: movePool },
+                  { onSuccess: () => setMoveTarget(null) },
+                )
+              }
+            >
+              {setTeamPoolMutation.isPending ? 'Đang chuyển...' : 'Lưu'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Import Cookie Modal (Unified Canva Account) */}
       <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
         <DialogContent className="sm:max-w-lg">
@@ -501,22 +571,22 @@ export function TeamsPage() {
 
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>Loại Pool</Label>
-                <Select
-                  value={importPool}
-                  onValueChange={(v) => setImportPool(v as Pool)}
-                >
+                <Label>Thuộc shop / Gói</Label>
+                <Select value={importPool} onValueChange={setImportPool}>
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Chọn shop / gói" />
                   </SelectTrigger>
                   <SelectContent>
-                    {POOLS.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        Pool {p}
+                    {pools.map((p) => (
+                      <SelectItem key={p.pool} value={p.pool}>
+                        {p.label}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                <p className="text-[11px] text-muted-foreground">
+                  Đơn của shop nào chỉ được xếp vào team của shop đó.
+                </p>
               </div>
 
               <div className="space-y-2">

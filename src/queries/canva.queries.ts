@@ -5,7 +5,8 @@ import {
   Health,
   HealthSchema,
   Pool,
-  POOLS,
+  PoolOption,
+  PoolOptionsResponseSchema,
   Stock,
   StockSchema,
   CanvaSession,
@@ -37,11 +38,25 @@ import {
   AuditListResponseSchema,
 } from '@/schemas/auth.schemas';
 
-// ==================== Health & Stock ====================
-// Both endpoints are per-pool; call once per pool (see POOLS).
-export function useHealthQuery(pool: Pool) {
+// ==================== Pools ====================
+// Pools this user may use, labelled by shop ("Sếp Tú · PRO").
+export function usePoolsQuery() {
   return useQuery({
-    queryKey: queryKeys.health.status(pool),
+    queryKey: queryKeys.pools.all,
+    queryFn: async (): Promise<PoolOption[]> => {
+      const res = await apiClient.get('/canva/pools');
+      return PoolOptionsResponseSchema.parse(res.data).pools;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+// ==================== Health & Stock ====================
+// Both endpoints are per-pool; call once per pool (see usePoolsQuery).
+export function useHealthQuery(pool: Pool | undefined) {
+  return useQuery({
+    enabled: Boolean(pool),
+    queryKey: queryKeys.health.status(pool ?? ''),
     queryFn: async (): Promise<Health> => {
       const res = await apiClient.get('/canva/health', { params: { pool } });
       return HealthSchema.parse(res.data);
@@ -67,10 +82,10 @@ export function useStockQuery(pool: Pool) {
   return useQuery(stockQueryOptions(pool));
 }
 
-// One stock query per pool, in POOLS order.
-export function useStockByPoolQueries() {
+// One stock query per pool, in the given order.
+export function useStockByPoolQueries(pools: Pool[]) {
   return useQueries({
-    queries: POOLS.map((pool) => stockQueryOptions(pool)),
+    queries: pools.map((pool) => stockQueryOptions(pool)),
   });
 }
 

@@ -6,6 +6,7 @@ import {
   useInvitesQuery,
   useExpiringMembersQuery,
   useEventsQuery,
+  usePoolsQuery,
 } from '@/queries/canva.queries';
 import {
   useScanAllTeamsMutation,
@@ -13,7 +14,6 @@ import {
   useExtendMemberExpirationMutation,
 } from '@/queries/canva.mutations';
 import { useCanvaEventStream } from '@/hooks/use-canva-event-stream';
-import { DEFAULT_POOL, POOLS } from '@/schemas/canva.schemas';
 import { usePermission } from '@/hooks/use-permission';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import {
@@ -62,9 +62,10 @@ export function DashboardPage() {
   const { canMutate, canRevealEmail } = usePermission();
 
   // Health DB/worker/itoken stats are global; only `stock` inside it is per-pool.
+  const { data: pools = [] } = usePoolsQuery();
   const { data: health, isLoading: healthLoading, refetch: refetchHealth } =
-    useHealthQuery(DEFAULT_POOL);
-  const stockQueries = useStockByPoolQueries();
+    useHealthQuery(pools[0]?.pool);
+  const stockQueries = useStockByPoolQueries(pools.map((p) => p.pool));
   const stockLoading = stockQueries.some((q) => q.isLoading);
   const totalAvailableSeats = stockQueries.reduce((sum, q) => sum + (q.data?.available ?? 0), 0);
   const { data: teams, isLoading: teamsLoading } = useTeamsQuery();
@@ -157,10 +158,10 @@ export function DashboardPage() {
               {stockLoading ? '...' : totalAvailableSeats}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              {POOLS.map((pool, idx) => (
-                <span key={pool}>
-                  {idx > 0 ? ' | ' : 'Pool '}
-                  {pool}:{' '}
+              {pools.map((p, idx) => (
+                <span key={p.pool}>
+                  {idx > 0 ? ' | ' : ''}
+                  {p.label}:{' '}
                   <span className="font-semibold text-foreground">
                     {stockQueries[idx]?.data?.available ?? 0}
                   </span>

@@ -42,6 +42,9 @@ export const queryKeys = {
   roles: {
     all: ['roles'] as const,
   },
+  pools: {
+    all: ['pools'] as const,
+  },
   history: {
     all: ['history'] as const,
     list: (filters?: Record<string, any>) => [...queryKeys.history.all, 'list', filters] as const,

@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useInvitesQuery, useInviteDetailQuery } from '@/queries/canva.queries';
+import { useInvitesQuery, useInviteDetailQuery, usePoolsQuery } from '@/queries/canva.queries';
 import {
   useCreateInviteMutation,
   useReinviteOrderMutation,
@@ -8,7 +8,7 @@ import {
   useResolveInviteMutation,
 } from '@/queries/canva.mutations';
 import { usePermission } from '@/hooks/use-permission';
-import { InviteItem, POOLS, Pool, DEFAULT_POOL } from '@/schemas/canva.schemas';
+import { InviteItem } from '@/schemas/canva.schemas';
 import {
   ColumnDef,
   getCoreRowModel,
@@ -89,6 +89,7 @@ import {
   getInviteStatusConfig,
   isInviteCancellable,
   isInviteReinvitable,
+  poolLabel,
 } from '@/lib/canva-utils';
 
 export function InvitesPage() {
@@ -118,7 +119,9 @@ export function InvitesPage() {
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [formOrderCode, setFormOrderCode] = useState('');
   const [formEmail, setFormEmail] = useState('');
-  const [formPool, setFormPool] = useState<Pool>(DEFAULT_POOL);
+  const { data: pools = [] } = usePoolsQuery();
+  const [formPoolChoice, setFormPool] = useState('');
+  const formPool = formPoolChoice || pools[0]?.pool || '';
   const [formDays, setFormDays] = useState('30');
   const [formRunImmediately, setFormRunImmediately] = useState(true);
 
@@ -222,10 +225,10 @@ export function InvitesPage() {
       },
       {
         accessorKey: 'pool',
-        header: 'Pool',
+        header: 'Shop / Gói',
         cell: ({ row }) => (
-          <Badge variant="outline" className="font-mono text-xs">
-            {row.original.pool}
+          <Badge variant="outline" className="text-xs whitespace-nowrap">
+            {poolLabel(pools, row.original.pool)}
           </Badge>
         ),
       },
@@ -415,13 +418,16 @@ export function InvitesPage() {
               </Select>
 
               <Select value={poolFilter} onValueChange={setPoolFilter}>
-                <SelectTrigger className="w-[130px] h-9 text-xs">
-                  <SelectValue placeholder="Pool" />
+                <SelectTrigger className="w-[170px] h-9 text-xs">
+                  <SelectValue placeholder="Shop / Gói" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tất cả Pool</SelectItem>
-                  <SelectItem value="PRO">Pool PRO</SelectItem>
-                  <SelectItem value="EDU">Pool EDU</SelectItem>
+                  <SelectItem value="all">Tất cả shop / gói</SelectItem>
+                  {pools.map((p) => (
+                    <SelectItem key={p.pool} value={p.pool}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -486,8 +492,8 @@ export function InvitesPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Pool:</span>
-                  <Badge variant="outline">{inviteDetail.pool}</Badge>
+                  <span className="text-muted-foreground">Shop / Gói:</span>
+                  <Badge variant="outline">{poolLabel(pools, inviteDetail.pool)}</Badge>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Team Canva:</span>
@@ -633,18 +639,15 @@ export function InvitesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Loại Pool</Label>
-                  <Select
-                    value={formPool}
-                    onValueChange={(v) => setFormPool(v as Pool)}
-                  >
+                  <Label>Shop / Gói</Label>
+                  <Select value={formPool} onValueChange={setFormPool}>
                     <SelectTrigger>
-                      <SelectValue />
+                      <SelectValue placeholder="Chọn shop / gói" />
                     </SelectTrigger>
                     <SelectContent>
-                      {POOLS.map((p) => (
-                        <SelectItem key={p} value={p}>
-                          Pool {p}
+                      {pools.map((p) => (
+                        <SelectItem key={p.pool} value={p.pool}>
+                          {p.label}
                         </SelectItem>
                       ))}
                     </SelectContent>
