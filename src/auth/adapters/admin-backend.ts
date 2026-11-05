@@ -10,6 +10,8 @@ export interface LoginParams {
   username: string;
   password: string;
   totp_code?: string;
+  // Keep the session 30 days (sliding) instead of 12 hours.
+  remember?: boolean;
 }
 
 // Mirrors BE `LoginResponse` (POST /api/auth/login). The session itself is an

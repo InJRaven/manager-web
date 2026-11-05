@@ -22,6 +22,7 @@ export interface AuthContextType {
     identifier: string,
     password: string,
     audience?: 'web' | 'extension',
+    remember?: boolean,
   ) => Promise<LoginResult>;
   login2fa: (
     challengeToken: string,

@@ -86,7 +86,7 @@ export function SignInPage() {
       setErrorMessage(null);
 
       // Sign in using InJ Auth Context
-      const result = await login(values.identifier.trim(), values.password, 'web');
+      const result = await login(values.identifier.trim(), values.password, 'web', Boolean(values.rememberMe));
 
       // Check if 2FA is required before touching accessToken
       if (result && 'twoFactorRequired' in result && result.twoFactorRequired) {
@@ -360,7 +360,7 @@ export function SignInPage() {
                     />
                   </FormControl>
                   <FormLabel className="text-sm font-normal cursor-pointer">
-                    Remember me
+                    Ghi nhớ đăng nhập (30 ngày)
                   </FormLabel>
                 </div>
               </div>

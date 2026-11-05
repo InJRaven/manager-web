@@ -27,7 +27,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const initStarted = useRef(false);
 
   // In-memory credential stash for 2FA challenge transition
-  const pendingCredentials = useRef<{ identifier: string; password: string } | null>(null);
+  const pendingCredentials = useRef<{
+    identifier: string;
+    password: string;
+    remember: boolean;
+  } | null>(null);
 
   const isAdmin = roles.includes('owner') || user?.role === 'owner' || user?.is_admin === true;
 
@@ -113,16 +117,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
     identifier: string,
     password: string,
     _audience?: 'web' | 'extension',
+    remember = false,
   ): Promise<LoginResult> => {
     try {
       setLoading(true);
       const res = await adminAuthApi.login({
         username: identifier.trim(),
         password,
+        remember,
       });
 
       if (res.requires_2fa) {
-        pendingCredentials.current = { identifier: identifier.trim(), password };
+        pendingCredentials.current = { identifier: identifier.trim(), password, remember };
         return {
           twoFactorRequired: true,
           challengeToken: identifier.trim(),
@@ -152,6 +158,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         username: creds.identifier,
         password: creds.password,
         totp_code: code,
+        remember: creds.remember,
       });
 
       if (res.requires_2fa) {
