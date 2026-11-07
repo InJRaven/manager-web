@@ -103,6 +103,29 @@ export function TeamsPage() {
   const [search, setSearch] = useState('');
   const [selectedPool, setSelectedPool] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [accountFilter, setAccountFilter] = useState<string>('all');
+
+  // Canva accounts (one cookie can own several teams), with their team count.
+  const accounts = useMemo(() => {
+    const byId = new Map<string, { key: string; email: string; name: string; count: number }>();
+    for (const t of teams) {
+      const key = String(t.account_id ?? 'none');
+      const cur = byId.get(key);
+      if (cur) cur.count += 1;
+      else
+        byId.set(key, {
+          key,
+          email: t.owner_email || t.account_label || `Tài khoản #${t.account_id ?? '?'}`,
+          name: t.owner_name || '',
+          count: 1,
+        });
+    }
+    return [...byId.values()].sort((a, b) => a.email.localeCompare(b.email));
+  }, [teams]);
+  const teamsPerAccount = useMemo(
+    () => new Map(accounts.map((a) => [a.key, a.count])),
+    [accounts],
+  );
 
   // Selected team for members dialog
   const [selectedTeamForMembers, setSelectedTeamForMembers] = useState<CanvaTeam | null>(null);
@@ -139,9 +162,13 @@ export function TeamsPage() {
       const matchSearch =
         (team.team_name ?? '').toLowerCase().includes(q) ||
         (team.external_team_id ?? '').toLowerCase().includes(q) ||
+        (team.owner_email ?? '').toLowerCase().includes(q) ||
+        (team.owner_name ?? '').toLowerCase().includes(q) ||
         String(team.id).includes(search);
 
       const matchPool = selectedPool === 'all' || team.pool === selectedPool;
+      const matchAccount =
+        accountFilter === 'all' || String(team.account_id ?? 'none') === accountFilter;
 
       const matchStatus =
         statusFilter === 'all' ||
@@ -149,13 +176,52 @@ export function TeamsPage() {
         (statusFilter === 'paused' && team.ops_paused) ||
         (statusFilter === 'unhealthy' && team.health !== 'ok');
 
-      return matchSearch && matchPool && matchStatus;
-    });
-  }, [teams, search, selectedPool, statusFilter]);
+      return matchSearch && matchPool && matchStatus && matchAccount;
+    })
+      // Teams of the same account sit together, then by team name.
+      .sort(
+        (a, b) =>
+          (a.owner_email ?? a.account_label ?? '').localeCompare(b.owner_email ?? b.account_label ?? '') ||
+          (a.account_id ?? 0) - (b.account_id ?? 0) ||
+          (a.team_name ?? '').localeCompare(b.team_name ?? ''),
+      );
+  }, [teams, search, selectedPool, statusFilter, accountFilter]);
 
   // TanStack Table Columns
   const columns = useMemo<ColumnDef<CanvaTeam>[]>(
     () => [
+      {
+        id: 'account',
+        header: 'Tài khoản (chủ team)',
+        cell: ({ row }) => {
+          const team = row.original;
+          const n = teamsPerAccount.get(String(team.account_id ?? 'none')) ?? 1;
+          return (
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-sm truncate max-w-[240px]" title={team.owner_email ?? ''}>
+                  {team.owner_email || team.account_label || `Tài khoản #${team.account_id ?? '?'}`}
+                </span>
+                {n > 1 && (
+                  <button
+                    type="button"
+                    className="shrink-0"
+                    title="Chỉ xem các team của tài khoản này"
+                    onClick={() => setAccountFilter(String(team.account_id ?? 'none'))}
+                  >
+                    <Badge variant="info" appearance="light" size="sm" className="text-[10px] px-1.5">
+                      {n} team
+                    </Badge>
+                  </button>
+                )}
+              </div>
+              {team.owner_name && (
+                <div className="text-xs text-muted-foreground truncate max-w-[240px]">{team.owner_name}</div>
+              )}
+            </div>
+          );
+        },
+      },
       {
         accessorKey: 'team_name',
         header: 'Tên Team & ID',
@@ -365,7 +431,7 @@ export function TeamsPage() {
         },
       },
     ],
-    [canMutate, scanTeamMutation, isOwner, pools],
+    [canMutate, scanTeamMutation, isOwner, pools, teamsPerAccount],
   );
 
   const table = useReactTable({
@@ -449,7 +515,7 @@ export function TeamsPage() {
               <div className="relative w-full sm:w-72">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                 <Input
-                  placeholder="Tìm theo tên team hoặc Canva ID..."
+                  placeholder="Tìm theo team, email chủ, Canva ID..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-9 h-9 text-xs"
@@ -470,6 +536,20 @@ export function TeamsPage() {
                 </SelectContent>
               </Select>
 
+              <Select value={accountFilter} onValueChange={setAccountFilter}>
+                <SelectTrigger className="w-[220px] h-9 text-xs">
+                  <SelectValue placeholder="Tài khoản" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Tất cả tài khoản ({accounts.length})</SelectItem>
+                  {accounts.map((a) => (
+                    <SelectItem key={a.key} value={a.key}>
+                      {a.email} · {a.count} team
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[150px] h-9 text-xs">
                   <SelectValue placeholder="Trạng thái" />
@@ -484,7 +564,8 @@ export function TeamsPage() {
             </div>
 
             <div className="text-xs text-muted-foreground font-medium">
-              Tổng số: <strong className="text-foreground">{filteredTeams.length}</strong> teams
+              <strong className="text-foreground">{accounts.length}</strong> tài khoản •{' '}
+              <strong className="text-foreground">{filteredTeams.length}</strong> teams
             </div>
           </CardHeader>
 

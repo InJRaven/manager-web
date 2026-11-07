@@ -178,6 +178,10 @@ export type HistoryResponse = z.infer<typeof HistoryResponseSchema>;
 export const CanvaTeamSchema = z.object({
   id: z.number(),
   account_id: z.number().nullable(),
+  // Canva account (cookie) the team was imported from; one account can own several teams.
+  account_label: z.string().nullable().optional(),
+  owner_email: z.string().nullable().optional(),
+  owner_name: z.string().nullable().optional(),
   external_team_id: z.string().nullable(),
   team_name: z.string().nullable(),
   plan_name: z.string().nullable(),
