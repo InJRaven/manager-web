@@ -731,7 +731,15 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
 
                               {/* Joined Date */}
                               <td className="py-2.5 px-4 text-center text-muted-foreground whitespace-nowrap text-xs">
-                                {formatDate(member.joined_at ?? member.first_seen_at)}
+                                <div>{formatDate(member.joined_at ?? member.first_seen_at)}</div>
+                                {member.last_active_at && (
+                                  <div
+                                    className="text-[10px] text-muted-foreground/70"
+                                    title="Lần cuối thành viên dùng Canva trong team"
+                                  >
+                                    Hoạt động: {formatDate(member.last_active_at)}
+                                  </div>
+                                )}
                               </td>
 
                               {/* Hạn sử dụng (Gói tối đa) */}

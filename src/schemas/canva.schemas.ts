@@ -223,6 +223,8 @@ export const RosterMemberSchema = z.object({
   order_code: z.string().nullable().optional(),
   subscription_days: z.number().nullable().optional(),
   membership_expires_at: z.string().nullable().optional(),
+  // Last Canva activity in the team (Pro teams only). Not the join date.
+  last_active_at: z.string().nullable().optional(),
 });
 export type RosterMember = z.infer<typeof RosterMemberSchema>;
 
