@@ -721,9 +721,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                                         {member.customer_name}
                                       </span>
                                     ) : (
-                                      <span className="text-muted-foreground/60 italic text-xs">
-                                        Chưa đặt tên
-                                      </span>
+                                      <span className="text-muted-foreground/60 text-xs">—</span>
                                     )}
                                     {canMutate && (
                                       <button
@@ -738,11 +736,6 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                                         <Pencil className="size-3" />
                                       </button>
                                     )}
-                                  </div>
-                                )}
-                                {member.display_name && (
-                                  <div className="text-[11px] text-muted-foreground truncate">
-                                    Canva: {member.display_name}
                                   </div>
                                 )}
                               </td>
@@ -819,14 +812,6 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                                         <Pencil className="size-3" />
                                       </button>
                                     )}
-                                  </div>
-                                )}
-                                {member.last_active_at && (
-                                  <div
-                                    className="text-[10px] text-muted-foreground/70"
-                                    title="Lần cuối thành viên dùng Canva trong team"
-                                  >
-                                    Hoạt động: {formatDate(member.last_active_at)}
                                   </div>
                                 )}
                               </td>
