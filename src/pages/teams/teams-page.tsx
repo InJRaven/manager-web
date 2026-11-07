@@ -84,7 +84,7 @@ import {
   MoreHorizontal,
   Store,
 } from 'lucide-react';
-import { formatRelativeTime, poolBadgeVariant, poolLabel } from '@/lib/canva-utils';
+import { formatRelativeTime, poolBadgeClass, poolLabel } from '@/lib/canva-utils';
 import { TeamMembersDialog } from './components/team-members-dialog';
 
 export function TeamsPage() {
@@ -251,10 +251,9 @@ export function TeamsPage() {
           return (
             <div className="flex justify-center">
               <Badge
-                variant={poolBadgeVariant(pools, row.original.pool)}
-                appearance="light"
+                variant="outline"
                 size="sm"
-                className="font-semibold px-2 whitespace-nowrap"
+                className={cn('font-semibold px-2 whitespace-nowrap', poolBadgeClass(pools, row.original.pool))}
               >
                 {poolLabel(pools, row.original.pool)}
               </Badge>

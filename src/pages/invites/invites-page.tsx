@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils';
 import { useState, useMemo } from 'react';
 import { useInvitesQuery, useInviteDetailQuery, usePoolsQuery } from '@/queries/canva.queries';
 import {
@@ -89,7 +90,7 @@ import {
   getInviteStatusConfig,
   isInviteCancellable,
   isInviteReinvitable,
-  poolBadgeVariant,
+  poolBadgeClass,
   poolLabel,
 } from '@/lib/canva-utils';
 
@@ -230,9 +231,8 @@ export function InvitesPage() {
         header: 'Shop',
         cell: ({ row }) => (
           <Badge
-            variant={poolBadgeVariant(pools, row.original.pool)}
-            appearance="light"
-            className="text-xs whitespace-nowrap"
+            variant="outline"
+            className={cn('text-xs font-semibold whitespace-nowrap', poolBadgeClass(pools, row.original.pool))}
           >
             {poolLabel(pools, row.original.pool)}
           </Badge>
@@ -500,7 +500,7 @@ export function InvitesPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shop:</span>
-                  <Badge variant={poolBadgeVariant(pools, inviteDetail.pool)} appearance="light">
+                  <Badge variant="outline" className={cn('font-semibold', poolBadgeClass(pools, inviteDetail.pool))}>
                     {poolLabel(pools, inviteDetail.pool)}
                   </Badge>
                 </div>

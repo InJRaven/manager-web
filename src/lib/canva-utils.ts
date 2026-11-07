@@ -211,17 +211,23 @@ export function poolLabel(options: { pool: string; label: string }[] | undefined
   return options?.find((o) => o.pool === pool)?.label ?? pool;
 }
 
-// One badge colour per shop, so shops are told apart at a glance. Green and
-// red stay free for status badges; pools of no shop are grey.
-const SHOP_BADGE_VARIANTS = ['primary', 'info', 'warning'] as const;
-export type ShopBadgeVariant = (typeof SHOP_BADGE_VARIANTS)[number] | 'secondary';
+// One badge colour per shop, so shops are told apart at a glance, with text
+// that stays readable in light and dark mode. Green and red stay free for
+// status badges; pools of no shop are grey. Use with <Badge variant="outline">.
+const SHOP_BADGE_CLASSES = [
+  'bg-blue-50 text-blue-800 border-blue-300 dark:bg-blue-500/20 dark:text-blue-100 dark:border-blue-400/50',
+  'bg-violet-50 text-violet-800 border-violet-300 dark:bg-violet-500/20 dark:text-violet-100 dark:border-violet-400/50',
+  'bg-amber-50 text-amber-900 border-amber-300 dark:bg-amber-500/20 dark:text-amber-100 dark:border-amber-400/50',
+];
+const NO_SHOP_BADGE_CLASS =
+  'bg-zinc-100 text-zinc-700 border-zinc-300 dark:bg-zinc-500/20 dark:text-zinc-200 dark:border-zinc-400/40';
 
-export function poolBadgeVariant(
+export function poolBadgeClass(
   options: { pool: string; shop_code?: string | null }[] | undefined,
   pool?: string | null,
-): ShopBadgeVariant {
+): string {
   const shops = [...new Set((options ?? []).map((o) => o.shop_code).filter(Boolean))];
   const code = options?.find((o) => o.pool === pool)?.shop_code;
   const i = code ? shops.indexOf(code) : -1;
-  return i < 0 ? 'secondary' : SHOP_BADGE_VARIANTS[i % SHOP_BADGE_VARIANTS.length];
+  return i < 0 ? NO_SHOP_BADGE_CLASS : SHOP_BADGE_CLASSES[i % SHOP_BADGE_CLASSES.length];
 }
