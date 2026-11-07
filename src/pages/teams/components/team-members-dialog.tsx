@@ -8,6 +8,7 @@ import {
   useUpdateMemberExpirationMutation,
   useDeletePendingInviteMutation,
   useUpdateMemberCustomerMutation,
+  useUpdateMemberJoinedAtMutation,
   type MemberExpirationChange,
 } from '@/queries/canva.mutations';
 import { toast } from 'sonner';
@@ -85,6 +86,15 @@ import {
   poolLabel,
 } from '@/lib/canva-utils';
 
+// ISO timestamp -> 'YYYY-MM-DD' in the viewer's local time, for <input type="date">.
+function toLocalDateInput(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 // 'test_10m' is a UI-only shortcut: an exact expiry 10 minutes from now, to
 // exercise the worker's auto-kick without waiting days.
 type ExpMode = MemberExpirationChange['mode'] | 'test_10m';
@@ -143,6 +153,18 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
   const updateExpMutation = useUpdateMemberExpirationMutation();
   const deletePendingMutation = useDeletePendingInviteMutation();
   const updateCustomerMutation = useUpdateMemberCustomerMutation();
+  const updateJoinedMutation = useUpdateMemberJoinedAtMutation();
+
+  // Inline edit of the real join date (checked by the admin on Canva)
+  const [editingJoinEmail, setEditingJoinEmail] = useState<string | null>(null);
+  const [joinDraft, setJoinDraft] = useState('');
+  const saveJoinedAt = (email: string) => {
+    if (!teamId || !joinDraft) return;
+    updateJoinedMutation.mutate(
+      { teamId, email, date: joinDraft },
+      { onSuccess: () => setEditingJoinEmail(null) },
+    );
+  };
 
   // Inline edit of the local customer name
   const [editingNameEmail, setEditingNameEmail] = useState<string | null>(null);
@@ -740,7 +762,65 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
 
                               {/* Joined Date */}
                               <td className="py-2.5 px-4 text-center text-muted-foreground whitespace-nowrap text-xs">
-                                <div>{formatDate(member.joined_at ?? member.first_seen_at)}</div>
+                                {editingJoinEmail === member.email ? (
+                                  <div className="flex items-center justify-center gap-1">
+                                    <Input
+                                      type="date"
+                                      autoFocus
+                                      value={joinDraft}
+                                      max={toLocalDateInput(new Date().toISOString())}
+                                      onChange={(e) => setJoinDraft(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') saveJoinedAt(member.email);
+                                        if (e.key === 'Escape') setEditingJoinEmail(null);
+                                      }}
+                                      className="h-7 w-[130px] text-xs"
+                                      disabled={updateJoinedMutation.isPending}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => saveJoinedAt(member.email)}
+                                      className="p-1 rounded text-emerald-500 hover:bg-muted"
+                                      title="Lưu (Enter)"
+                                    >
+                                      <Check className="size-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingJoinEmail(null)}
+                                      className="p-1 rounded text-muted-foreground hover:bg-muted"
+                                      title="Huỷ (Esc)"
+                                    >
+                                      <X className="size-3.5" />
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex items-center justify-center gap-1">
+                                    <span
+                                      className={cn(member.joined_at_manual && 'text-foreground font-medium')}
+                                      title={
+                                        member.joined_at_manual
+                                          ? 'Ngày tham gia đã được kiểm tra và nhập tay'
+                                          : 'Ngày hệ thống tự ghi nhận (có thể chưa chính xác)'
+                                      }
+                                    >
+                                      {formatDate(member.joined_at ?? member.first_seen_at)}
+                                    </span>
+                                    {canMutate && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setEditingJoinEmail(member.email);
+                                          setJoinDraft(toLocalDateInput(member.joined_at ?? member.first_seen_at));
+                                        }}
+                                        className="p-0.5 rounded text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity"
+                                        title="Sửa ngày tham gia"
+                                      >
+                                        <Pencil className="size-3" />
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
                                 {member.last_active_at && (
                                   <div
                                     className="text-[10px] text-muted-foreground/70"

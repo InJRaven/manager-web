@@ -316,6 +316,35 @@ export function useUpdateMemberCustomerMutation() {
   });
 }
 
+export function useUpdateMemberJoinedAtMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // date = 'YYYY-MM-DD' as picked by the admin, taken as midnight Vietnam time.
+    mutationFn: async ({
+      teamId,
+      email,
+      date,
+    }: {
+      teamId: string | number;
+      email: string;
+      date: string;
+    }) => {
+      const res = await apiClient.post(`/canva/teams/${teamId}/members/joined-at`, {
+        email,
+        joined_at: `${date}T00:00:00+07:00`,
+      });
+      return res.data;
+    },
+    onSuccess: (_, { teamId }) => {
+      toast.success('Đã lưu ngày tham gia');
+      queryClient.invalidateQueries({ queryKey: queryKeys.teams.roster(teamId) });
+    },
+    onError: (err: any) => {
+      toast.error(`Lưu ngày tham gia thất bại: ${err.message}`);
+    },
+  });
+}
+
 export function useUpdateMemberExpirationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
