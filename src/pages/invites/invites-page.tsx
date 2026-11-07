@@ -226,7 +226,7 @@ export function InvitesPage() {
       },
       {
         accessorKey: 'pool',
-        header: 'Shop / Gói',
+        header: 'Shop',
         cell: ({ row }) => (
           <Badge variant="outline" className="text-xs whitespace-nowrap">
             {poolLabel(pools, row.original.pool)}
@@ -421,10 +421,10 @@ export function InvitesPage() {
 
               <Select value={poolFilter} onValueChange={setPoolFilter}>
                 <SelectTrigger className="w-[170px] h-9 text-xs">
-                  <SelectValue placeholder="Shop / Gói" />
+                  <SelectValue placeholder="Shop" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tất cả shop / gói</SelectItem>
+                  <SelectItem value="all">Tất cả shop</SelectItem>
                   {pools.map((p) => (
                     <SelectItem key={p.pool} value={p.pool}>
                       {p.label}
@@ -494,7 +494,7 @@ export function InvitesPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Shop / Gói:</span>
+                  <span className="text-muted-foreground">Shop:</span>
                   <Badge variant="outline">{poolLabel(pools, inviteDetail.pool)}</Badge>
                 </div>
                 <div className="flex justify-between">
@@ -641,10 +641,10 @@ export function InvitesPage() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label>Shop / Gói</Label>
+                  <Label>Shop</Label>
                   <Select value={formPool} onValueChange={setFormPool}>
                     <SelectTrigger>
-                      <SelectValue placeholder="Chọn shop / gói" />
+                      <SelectValue placeholder="Chọn shop" />
                     </SelectTrigger>
                     <SelectContent>
                       {pools.map((p) => (

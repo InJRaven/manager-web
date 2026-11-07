@@ -5,10 +5,10 @@ import { z } from 'zod';
 // `/api/events` route. Keep them in sync with those sources.
 
 // ==================== Pools ====================
-// Each shop owns one pool per plan (TU_PRO, HA_EDU, ...); the main admin also
-// sees the unassigned PRO / EDU. The list the user may pick from comes from
+// Each shop owns one pool (TU, HA, ...; Pro and Edu teams share it); the main admin
+// also sees UNASSIGNED. The list the user may pick from comes from
 // GET /canva/pools (usePoolsQuery), never from a hard-coded list.
-export const PoolEnum = z.string().min(1, 'Chọn shop / gói');
+export const PoolEnum = z.string().min(1, 'Chọn shop');
 export type Pool = string;
 
 export const PoolOptionSchema = z.object({

@@ -39,7 +39,7 @@ import {
 } from '@/schemas/auth.schemas';
 
 // ==================== Pools ====================
-// Pools this user may use, labelled by shop ("Sếp Tú · PRO").
+// Pools this user may use: one per shop, labelled by shop name.
 export function usePoolsQuery() {
   return useQuery({
     queryKey: queryKeys.pools.all,

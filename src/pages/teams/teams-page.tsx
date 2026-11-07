@@ -246,7 +246,7 @@ export function TeamsPage() {
       },
       {
         accessorKey: 'pool',
-        header: () => <div className="text-center">Shop / Gói</div>,
+        header: () => <div className="text-center">Shop</div>,
         cell: ({ row }) => {
           const opt = pools.find((p) => p.pool === row.original.pool);
           return (
@@ -527,7 +527,7 @@ export function TeamsPage() {
                   <SelectValue placeholder="Chọn Pool" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tất cả shop / gói</SelectItem>
+                  <SelectItem value="all">Tất cả shop</SelectItem>
                   {pools.map((p) => (
                     <SelectItem key={p.pool} value={p.pool}>
                       {p.label}
@@ -608,7 +608,7 @@ export function TeamsPage() {
             <Label>Chuyển sang</Label>
             <Select value={movePool} onValueChange={setMovePool}>
               <SelectTrigger>
-                <SelectValue placeholder="Chọn shop / gói" />
+                <SelectValue placeholder="Chọn shop" />
               </SelectTrigger>
               <SelectContent>
                 {pools.map((p) => (
@@ -652,10 +652,10 @@ export function TeamsPage() {
 
             <div className="space-y-4 py-4">
               <div className="space-y-2">
-                <Label>Thuộc shop / Gói</Label>
+                <Label>Thuộc shop</Label>
                 <Select value={importPool} onValueChange={setImportPool}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Chọn shop / gói" />
+                    <SelectValue placeholder="Chọn shop" />
                   </SelectTrigger>
                   <SelectContent>
                     {pools.map((p) => (

@@ -205,7 +205,7 @@ export function getCanvaRoleConfig(role: string | null | undefined): {
 }
 
 
-// "Sếp Tú · PRO" for a pool code, falling back to the raw code.
+// Shop name ("Sếp Tú") for a pool code, falling back to the raw code.
 export function poolLabel(options: { pool: string; label: string }[] | undefined, pool?: string | null): string {
   if (!pool) return '-';
   return options?.find((o) => o.pool === pool)?.label ?? pool;
