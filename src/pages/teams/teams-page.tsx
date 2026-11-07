@@ -87,6 +87,12 @@ import {
 import { formatRelativeTime, poolBadgeClass, poolLabel } from '@/lib/canva-utils';
 import { TeamMembersDialog } from './components/team-members-dialog';
 
+// Free seats an order could take right now (0 when paused or unhealthy).
+function sellableSeats(team: CanvaTeam): number {
+  if (team.ops_paused || team.health !== 'ok') return 0;
+  return Math.max(0, team.free_seats ?? 0);
+}
+
 export function TeamsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { canMutate, canImportCookie, isOwner } = usePermission();
@@ -178,9 +184,11 @@ export function TeamsPage() {
 
       return matchSearch && matchPool && matchStatus && matchAccount;
     })
-      // Teams of the same account sit together, then by team name.
+      // Teams that can take orders now come first, most free seats first; the
+      // rest (full, paused, unhealthy) keep one account's teams together.
       .sort(
         (a, b) =>
+          sellableSeats(b) - sellableSeats(a) ||
           (a.owner_email ?? a.account_label ?? '').localeCompare(b.owner_email ?? b.account_label ?? '') ||
           (a.account_id ?? 0) - (b.account_id ?? 0) ||
           (a.team_name ?? '').localeCompare(b.team_name ?? ''),
@@ -281,6 +289,14 @@ export function TeamsPage() {
                 value={percent}
                 className={cn('h-1.5', isNearFull ? 'bg-muted text-rose-500' : '')}
               />
+              <div
+                className={cn(
+                  'text-[11px] font-medium',
+                  team.free_seats > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground',
+                )}
+              >
+                {team.free_seats > 0 ? `Còn ${team.free_seats} ghế trống` : 'Hết ghế'}
+              </div>
             </div>
           );
         },
