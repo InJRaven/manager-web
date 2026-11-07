@@ -84,7 +84,7 @@ import {
   MoreHorizontal,
   Store,
 } from 'lucide-react';
-import { formatRelativeTime, poolLabel } from '@/lib/canva-utils';
+import { formatRelativeTime, poolBadgeVariant, poolLabel } from '@/lib/canva-utils';
 import { TeamMembersDialog } from './components/team-members-dialog';
 
 export function TeamsPage() {
@@ -248,11 +248,10 @@ export function TeamsPage() {
         accessorKey: 'pool',
         header: () => <div className="text-center">Shop</div>,
         cell: ({ row }) => {
-          const opt = pools.find((p) => p.pool === row.original.pool);
           return (
             <div className="flex justify-center">
               <Badge
-                variant={opt?.shop_code ? 'primary' : 'secondary'}
+                variant={poolBadgeVariant(pools, row.original.pool)}
                 appearance="light"
                 size="sm"
                 className="font-semibold px-2 whitespace-nowrap"

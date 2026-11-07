@@ -89,6 +89,7 @@ import {
   getInviteStatusConfig,
   isInviteCancellable,
   isInviteReinvitable,
+  poolBadgeVariant,
   poolLabel,
 } from '@/lib/canva-utils';
 
@@ -228,7 +229,11 @@ export function InvitesPage() {
         accessorKey: 'pool',
         header: 'Shop',
         cell: ({ row }) => (
-          <Badge variant="outline" className="text-xs whitespace-nowrap">
+          <Badge
+            variant={poolBadgeVariant(pools, row.original.pool)}
+            appearance="light"
+            className="text-xs whitespace-nowrap"
+          >
             {poolLabel(pools, row.original.pool)}
           </Badge>
         ),
@@ -317,7 +322,7 @@ export function InvitesPage() {
         },
       },
     ],
-    [canMutate, canRevealEmail, reinviteMutation.isPending],
+    [canMutate, canRevealEmail, reinviteMutation.isPending, pools],
   );
 
   const table = useReactTable({
@@ -495,7 +500,9 @@ export function InvitesPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shop:</span>
-                  <Badge variant="outline">{poolLabel(pools, inviteDetail.pool)}</Badge>
+                  <Badge variant={poolBadgeVariant(pools, inviteDetail.pool)} appearance="light">
+                    {poolLabel(pools, inviteDetail.pool)}
+                  </Badge>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Team Canva:</span>

@@ -210,3 +210,18 @@ export function poolLabel(options: { pool: string; label: string }[] | undefined
   if (!pool) return '-';
   return options?.find((o) => o.pool === pool)?.label ?? pool;
 }
+
+// One badge colour per shop, so shops are told apart at a glance. Green and
+// red stay free for status badges; pools of no shop are grey.
+const SHOP_BADGE_VARIANTS = ['primary', 'info', 'warning'] as const;
+export type ShopBadgeVariant = (typeof SHOP_BADGE_VARIANTS)[number] | 'secondary';
+
+export function poolBadgeVariant(
+  options: { pool: string; shop_code?: string | null }[] | undefined,
+  pool?: string | null,
+): ShopBadgeVariant {
+  const shops = [...new Set((options ?? []).map((o) => o.shop_code).filter(Boolean))];
+  const code = options?.find((o) => o.pool === pool)?.shop_code;
+  const i = code ? shops.indexOf(code) : -1;
+  return i < 0 ? 'secondary' : SHOP_BADGE_VARIANTS[i % SHOP_BADGE_VARIANTS.length];
+}
