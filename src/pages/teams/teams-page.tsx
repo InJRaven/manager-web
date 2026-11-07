@@ -199,42 +199,11 @@ export function TeamsPage() {
   const columns = useMemo<ColumnDef<CanvaTeam>[]>(
     () => [
       {
-        id: 'account',
-        header: 'Tài khoản (chủ team)',
+        accessorKey: 'team_name',
+        header: 'Team / Email chủ',
         cell: ({ row }) => {
           const team = row.original;
           const n = teamsPerAccount.get(String(team.account_id ?? 'none')) ?? 1;
-          return (
-            <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-medium text-sm truncate max-w-[240px]" title={team.owner_email ?? ''}>
-                  {team.owner_email || team.account_label || `Tài khoản #${team.account_id ?? '?'}`}
-                </span>
-                {n > 1 && (
-                  <button
-                    type="button"
-                    className="shrink-0"
-                    title="Chỉ xem các team của tài khoản này"
-                    onClick={() => setAccountFilter(String(team.account_id ?? 'none'))}
-                  >
-                    <Badge variant="info" appearance="light" size="sm" className="text-[10px] px-1.5">
-                      {n} team
-                    </Badge>
-                  </button>
-                )}
-              </div>
-              {team.owner_name && (
-                <div className="text-xs text-muted-foreground truncate max-w-[240px]">{team.owner_name}</div>
-              )}
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: 'team_name',
-        header: 'Tên Team & ID',
-        cell: ({ row }) => {
-          const team = row.original;
           return (
             <div
               className="space-y-0.5 cursor-pointer group text-left select-none py-0.5"
@@ -245,8 +214,25 @@ export function TeamsPage() {
                 <Users className="size-3.5 text-primary/70 shrink-0" />
                 <span>{team.team_name ?? `Team #${team.id}`}</span>
               </div>
-              <div className="text-xs text-muted-foreground font-mono">
-                ID #{team.id} • Canva: {team.external_team_id ?? '-'}
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <span className="truncate max-w-[260px]" title={team.owner_name ?? undefined}>
+                  {team.owner_email || team.account_label || 'Chưa rõ email chủ'}
+                </span>
+                {n > 1 && (
+                  <button
+                    type="button"
+                    className="shrink-0"
+                    title="Chỉ xem các team của email này"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setAccountFilter(String(team.account_id ?? 'none'));
+                    }}
+                  >
+                    <Badge variant="outline" size="sm" className="text-[10px] px-1.5">
+                      {n} team
+                    </Badge>
+                  </button>
+                )}
               </div>
             </div>
           );
@@ -529,7 +515,7 @@ export function TeamsPage() {
               <div className="relative w-full sm:w-72">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                 <Input
-                  placeholder="Tìm theo team, email chủ, Canva ID..."
+                  placeholder="Tìm theo tên team hoặc email chủ..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="pl-9 h-9 text-xs"

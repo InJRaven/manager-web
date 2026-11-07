@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useTeamsQuery, useTeamRosterQuery } from '@/queries/canva.queries';
+import { usePoolsQuery, useTeamsQuery, useTeamRosterQuery } from '@/queries/canva.queries';
 import {
   useScanTeamMutation,
   useSetTeamOpsPauseMutation,
@@ -81,6 +81,8 @@ import {
   getDaysRemaining,
   getCanvaRoleConfig,
   getCanvaRoleKind,
+  poolBadgeClass,
+  poolLabel,
 } from '@/lib/canva-utils';
 
 // 'test_10m' is a UI-only shortcut: an exact expiry 10 minutes from now, to
@@ -125,6 +127,7 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
   // Fresh data queries
   const { data: teams = [] } = useTeamsQuery();
   const currentTeam = teams.find((t) => t.id === teamId) || team;
+  const { data: pools = [] } = usePoolsQuery();
 
   const {
     data: rosterData,
@@ -349,24 +352,30 @@ export function TeamMembersDialog({ team, open, onOpenChange }: TeamMembersDialo
                 <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
                   {currentTeam?.team_name || team.team_name || `Team #${team.id}`}
                 </h2>
-                <Badge variant="secondary" appearance="light" size="sm" className="font-mono text-xs">
-                  #{team.id}
-                </Badge>
-                <button
-                  type="button"
-                  onClick={() => team.external_team_id && handleCopy(team.external_team_id, 'canva-id')}
-                  className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground hover:text-foreground px-2 py-0.5 rounded-md border border-border/80 bg-muted/40 transition-colors"
-                  title="Bấm để copy Canva ID"
+                {(currentTeam?.owner_email || team.owner_email) && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(currentTeam?.owner_email || team.owner_email || '', 'owner-email')}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground px-2 py-0.5 rounded-md border border-border/80 bg-muted/40 transition-colors"
+                    title="Email chủ team — bấm để copy"
+                  >
+                    Chủ team: <span className="font-medium text-foreground">{currentTeam?.owner_email || team.owner_email}</span>
+                    {(currentTeam?.owner_name || team.owner_name) && (
+                      <span>({currentTeam?.owner_name || team.owner_name})</span>
+                    )}
+                    {copiedKey === 'owner-email' ? (
+                      <Check className="size-3 text-emerald-500" />
+                    ) : (
+                      <Copy className="size-3 opacity-60" />
+                    )}
+                  </button>
+                )}
+                <Badge
+                  variant="outline"
+                  size="sm"
+                  className={cn('font-semibold text-xs px-2', poolBadgeClass(pools, currentTeam?.pool || team.pool))}
                 >
-                  Canva: {team.external_team_id ?? '-'}
-                  {copiedKey === 'canva-id' ? (
-                    <Check className="size-3 text-emerald-500" />
-                  ) : (
-                    <Copy className="size-3 opacity-60" />
-                  )}
-                </button>
-                <Badge variant="secondary" appearance="light" size="sm" className="font-semibold text-xs px-2">
-                  Pool {currentTeam?.pool || team.pool}
+                  {poolLabel(pools, currentTeam?.pool || team.pool)}
                 </Badge>
               </div>
 
