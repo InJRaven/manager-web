@@ -43,5 +43,10 @@ export const queryKeys = {
     all: ['audit'] as const,
     list: (filters?: Record<string, any>) => [...queryKeys.audit.all, 'list', filters] as const,
   },
+  family: {
+    all: ['family'] as const,
+    state: () => [...queryKeys.family.all, 'state'] as const,
+    remoteBrowser: () => [...queryKeys.family.all, 'remote-browser'] as const,
+  },
 };
 

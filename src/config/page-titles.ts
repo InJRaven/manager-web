@@ -127,6 +127,13 @@ const ROUTE_TITLE_MAP: Record<string, PageInfo> = {
     category: 'Xác thực',
   },
 
+  // Family Hub
+  '/family': { title: 'Tổng quan Family', category: 'Family Hub' },
+  '/family/members': { title: 'Thành viên', category: 'Family Hub' },
+  '/family/groups': { title: 'Family', category: 'Family Hub' },
+  '/family/payments': { title: 'Thanh toán', category: 'Family Hub' },
+  '/family/bot': { title: 'Bot Telegram', category: 'Family Hub' },
+
   // Errors
   '/error/404': { title: 'Không tìm thấy trang', category: 'Lỗi' },
   '/error/500': { title: 'Lỗi máy chủ', category: 'Lỗi' },

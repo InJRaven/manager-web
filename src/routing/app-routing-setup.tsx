@@ -13,6 +13,13 @@ import { ExpiringPage } from '@/pages/expiring/expiring-page';
 import { EventsPage } from '@/pages/events/events-page';
 import { SettingsPage } from '@/pages/settings/settings-page';
 
+// Family Hub Pages (family-hub-api)
+import { FamilyOverviewPage } from '@/pages/family/family-overview-page';
+import { FamilyMembersPage } from '@/pages/family/family-members-page';
+import { FamilyGroupsPage } from '@/pages/family/family-groups-page';
+import { FamilyPaymentsPage } from '@/pages/family/family-payments-page';
+import { FamilyBotPage } from '@/pages/family/family-bot-page';
+
 function TeamRedirect() {
   const { id } = useParams<{ id: string }>();
   return <Navigate to={`/teams?teamId=${id}`} replace />;
@@ -38,6 +45,11 @@ export function AppRoutingSetup() {
             <Route path="/accounts" element={<Navigate to="/teams" replace />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/family" element={<FamilyOverviewPage />} />
+            <Route path="/family/members" element={<FamilyMembersPage />} />
+            <Route path="/family/groups" element={<FamilyGroupsPage />} />
+            <Route path="/family/payments" element={<FamilyPaymentsPage />} />
+            <Route path="/family/bot" element={<FamilyBotPage />} />
           </Route>
         </Route>
       </Route>

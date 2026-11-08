@@ -76,6 +76,34 @@ export const MENU_SIDEBAR: MenuConfig = [
     path: '/expiring',
   },
   {
+    heading: 'FAMILY HUB',
+  },
+  {
+    title: 'Tổng quan Family',
+    icon: 'keen:duotone:category',
+    path: '/family',
+  },
+  {
+    title: 'Thành viên',
+    icon: 'keen:duotone:people',
+    path: '/family/members',
+  },
+  {
+    title: 'Family',
+    icon: 'keen:duotone:home-2',
+    path: '/family/groups',
+  },
+  {
+    title: 'Thanh toán',
+    icon: 'keen:duotone:wallet',
+    path: '/family/payments',
+  },
+  {
+    title: 'Bot Telegram',
+    icon: 'keen:duotone:messages',
+    path: '/family/bot',
+  },
+  {
     heading: 'QUẢN TRỊ HỆ THỐNG',
   },
   {

@@ -8,9 +8,12 @@ Frontend Web quản trị hệ thống cấp ghế Canva Pro cho khách hàng th
 
 ```
 Trình duyệt ──(Cookie HttpOnly)──► Cloudflare / Caddy (:80)
-                                       ├── /api/*   ──► vhps-canva-admin-api (:8000)
-                                       └── còn lại  ──► vhps-canva-admin-web (:80, Nginx)
+                                       ├── /api/family/* ──► family-hub-api (:8100)
+                                       ├── /api/*        ──► vhps-canva-admin-api (:8000)
+                                       └── còn lại       ──► vhps-canva-admin-web (:80, Nginx)
 ```
+
+- **Family Hub** (menu `FAMILY HUB`, trang `/family/*`): quản lý family YouTube/Gemini Premium, gọi `family-hub-api` (repo `VietHaShop/family-hub-api`). Service đó dùng chung phiên đăng nhập của admin API; Caddy phải định tuyến `/api/family/*` trước `/api/*`. Khi dev, Vite proxy `/api/family` → `localhost:8100`.
 
 - **Strict Frontend Only**: Không có DB, không có backend Python/Node trong repo này.
 - **Bảo mật tuyệt đối**: Không chứa hoặc xử lý `CANVA_API_SECRET`. Mọi giao tiếp thông qua same-origin `/api/*` với cookie session HttpOnly `vhps_admin_session` và CSRF token `vhps_admin_csrf`.

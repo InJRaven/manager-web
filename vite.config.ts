@@ -14,6 +14,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // Family Hub service (family-hub-api); must come before the generic /api rule.
+      '/api/family': {
+        target: 'http://localhost:8100',
+        changeOrigin: false,
+      },
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: false,

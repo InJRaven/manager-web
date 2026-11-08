@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { apiClient } from '@/api/client';
+import { LOCAL_ERROR_META } from '@/hooks/use-invalidate';
 import { queryKeys } from './keys';
 import { CanvaRole, CreateTeamValues, Pool, UserRole } from '@/schemas/canva.schemas';
 import { TelegramLinkCode, TelegramLinkCodeSchema } from '@/schemas/auth.schemas';
@@ -42,6 +43,7 @@ export function useImportSessionCookieMutation() {
     onError: (err: any) => {
       toast.error(`Import thất bại: ${err.message || 'Lỗi không xác định'}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -59,6 +61,7 @@ export function usePauseAllTeamsForSessionMutation() {
     onError: (err: any) => {
       toast.error(`Thao tác thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -79,6 +82,7 @@ export function useCreateManualTeamMutation() {
     onError: (err: any) => {
       toast.error(`Tạo team thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -98,6 +102,7 @@ export function useScanTeamMutation() {
     onError: (err: any) => {
       toast.error(`Quét team thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -116,6 +121,7 @@ export function useScanAllTeamsMutation() {
     onError: (err: any) => {
       toast.error(`Quét tất cả teams thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -145,6 +151,7 @@ export function useSetTeamOpsPauseMutation() {
     onError: (err: any) => {
       toast.error(`Lỗi cập nhật trạng thái team: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -181,6 +188,7 @@ export function useInviteToTeamMutation() {
     onError: (err: any) => {
       toast.error(`Mời thành viên thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -204,6 +212,7 @@ export function useDeletePendingInviteMutation() {
     onError: (err: any) => {
       toast.error(`Xoá lời mời thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -235,6 +244,7 @@ export function useRemoveTeamMemberMutation() {
     onError: (err: any) => {
       toast.error(`Xoá thành viên thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -270,6 +280,7 @@ export function useUpdateMemberCustomerMutation() {
     onError: (err: any) => {
       toast.error(`Lưu tên khách hàng thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -310,6 +321,7 @@ export function useUpdateMemberExpirationMutation() {
     onError: (err: any) => {
       toast.error(`Cập nhật thời hạn thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -340,6 +352,7 @@ export function useExtendMemberExpirationMutation() {
     onError: (err: any) => {
       toast.error(`Gia hạn thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -359,6 +372,7 @@ export function useTriggerExpireSweepMutation() {
     onError: (err: any) => {
       toast.error(`Quét dọn thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -394,6 +408,7 @@ export function useCreateInviteMutation() {
     onError: (err: any) => {
       toast.error(`Tạo đơn thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -428,6 +443,7 @@ export function useReinviteOrderMutation() {
     onError: (err: any) => {
       toast.error(`Mời lại thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -446,6 +462,7 @@ export function useExtendInviteMutation() {
     onError: (err: any) => {
       toast.error(`Gia hạn thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -468,6 +485,7 @@ export function useCancelInviteMutation() {
     onError: (err: any) => {
       toast.error(`Huỷ đơn thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -497,6 +515,7 @@ export function useResolveInviteMutation() {
     onError: (err: any) => {
       toast.error(`Resolve thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -514,6 +533,7 @@ export function useCreateUserMutation() {
     onError: (err: any) => {
       toast.error(`Tạo user thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -537,6 +557,7 @@ export function useUpdateUserMutation() {
     onError: (err: any) => {
       toast.error(`Cập nhật thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }
 
@@ -549,5 +570,6 @@ export function useGenerateTelegramLinkCodeMutation() {
     onError: (err: any) => {
       toast.error(`Tạo mã liên kết thất bại: ${err.message}`);
     },
+    meta: LOCAL_ERROR_META,
   });
 }

@@ -19,6 +19,9 @@ export function usePermission() {
     canCreateTeam: isOwner,
     canManageUsers: isOwner,
     canViewAudit: isOwner,
+    // Family Hub (enforced again by family-hub-api)
+    canFamilyMutate: isOperator,
+    canFamilySecret: isOwner,
   };
 }
 

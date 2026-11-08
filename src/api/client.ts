@@ -1,10 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import { ApiError, toApiError } from '@/lib/api-error';
 
-export interface ApiError {
-  code: string;
-  message: string;
-  detail?: any;
-}
+export type { ApiError };
 
 function getCookie(name: string): string | null {
   const match = document.cookie.match(new RegExp('(^|;\\s*)(' + name + ')=([^;]*)'));
@@ -36,21 +33,17 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     let normalizedError: ApiError = {
+      status: error.response?.status,
       code: 'UNKNOWN_ERROR',
       message: 'Đã xảy ra lỗi không xác định. Vui lòng thử lại.',
     };
 
     if (error.response?.data) {
-      const data = error.response.data as any;
-      if (typeof data === 'object') {
-        normalizedError = {
-          code: data.code || `HTTP_${error.response.status}`,
-          message: data.message || data.detail || error.message,
-          detail: data.detail,
-        };
-      } else if (typeof data === 'string') {
-        normalizedError.message = data;
-      }
+      normalizedError = toApiError(
+        error.response.data,
+        error.response.status,
+        error.message || normalizedError.message,
+      );
     } else if (error.request) {
       normalizedError = {
         code: 'NETWORK_ERROR',
