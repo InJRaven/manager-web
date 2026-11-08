@@ -4,10 +4,23 @@ import { vi } from 'date-fns/locale';
 /**
  * Format ISO UTC string to Asia/Ho_Chi_Minh local display string
  */
+/**
+ * Backend timestamps are UTC, but some arrive without an offset (SQLite
+ * CURRENT_TIMESTAMP "2026-11-08 02:35:18", Postgres naive timestamps). Parsed
+ * as-is they would be read as local time, 7 hours off in Vietnam; treat them
+ * as UTC.
+ */
+export function parseServerDate(isoString: string): Date {
+  const s = isoString.trim().replace(' ', 'T');
+  const hasZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(s);
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(s);
+  return parseISO(hasZone || isDateOnly ? s : `${s}Z`);
+}
+
 export function formatDateTime(isoString?: string | null): string {
   if (!isoString) return '-';
   try {
-    const date = parseISO(isoString);
+    const date = parseServerDate(isoString);
     return format(date, 'dd/MM/yyyy HH:mm:ss');
   } catch {
     return isoString;
@@ -17,7 +30,7 @@ export function formatDateTime(isoString?: string | null): string {
 export function formatDate(isoString?: string | null): string {
   if (!isoString) return '-';
   try {
-    const date = parseISO(isoString);
+    const date = parseServerDate(isoString);
     return format(date, 'dd/MM/yyyy');
   } catch {
     return isoString;
@@ -27,7 +40,7 @@ export function formatDate(isoString?: string | null): string {
 export function formatRelativeTime(isoString?: string | null): string {
   if (!isoString) return '-';
   try {
-    const date = parseISO(isoString);
+    const date = parseServerDate(isoString);
     return formatDistanceToNow(date, { addSuffix: true, locale: vi });
   } catch {
     return isoString;
@@ -47,7 +60,7 @@ export function getDaysRemaining(expirationIso?: string | null): {
     return { days: 9999, label: 'Vô thời hạn', isExpired: false, isNear: false };
   }
   try {
-    const exp = new Date(expirationIso).getTime();
+    const exp = parseServerDate(expirationIso).getTime();
     const now = Date.now();
     const diffDays = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
 
